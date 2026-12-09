@@ -2267,9 +2267,10 @@ nothing is scored and nothing breaks.
 reach a device). Two switches in the config:
 - `notify.roles` — one push per settle, never per role: "3 new roles — Head of Software Product at
   Lila Sciences; …", Likely before Possible, opening `/jobs`. Only new (non-baseline), scored,
-  still-open, un-acted-on roles whose fit is in `notify.fits`. Nothing new = no push. 🔴 **Ships
-  `false`**: while it is off the same roles are marked `held` and the status section shows what
-  the push would have said, which is how the filter gets tuned first.
+  still-open, un-acted-on roles whose fit is in `notify.fits`. Nothing new = no push. **On since
+  2026-12-09** (the owner turned it on after reviewing the first run). Set it to `false` to tune
+  quietly: while it is off the same roles are marked `held` and the status section shows what the
+  push would have said. Turning it on never pushes the backlog — held and baseline roles are settled.
 - `notify.health` — a run that failed outright, a run where `failing_fraction` of boards failed,
   or nothing received for `stale_hours` (once a local day; never before the first run).
 `lib/jobs/tick.ts` does score → settle → stale check, after each ingest and on every poll cycle
