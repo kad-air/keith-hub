@@ -11,6 +11,8 @@
 //                                                   (needs node_modules for js-yaml; dev only)
 //   node scripts/jobs-collect.ts --out run.json     also write the payload to a file
 //   node scripts/jobs-collect.ts --no-cache         ignore the posting-detail cache
+//   node scripts/jobs-collect.ts --report           collect nothing: print what the hub holds —
+//                                                   last run, failing boards, roles by fit
 //
 // Environment (the launchd wrapper loads ~/.config/keith-hub-jobs/env):
 //   JOBS_HUB_URL        default https://hub.keithadair.com
@@ -110,7 +112,74 @@ async function deliver(payload: IngestPayload): Promise<boolean> {
   return false;
 }
 
+type ReportRole = {
+  company: string; title: string; fit: string; score: number | null; reason: string | null; pay: string | null;
+  location: string | null; workplace: string | null; remote: boolean | null; url: string; isNew: boolean;
+  goneAt: string | null; dismissedAt: string | null; appliedAt: string | null;
+};
+type Report = {
+  jobs: ReportRole[];
+  status: {
+    lastRun: { received_at: string; status: string; boards_ok: number; boards_total: number; candidates: number; new_count: number; gone_count: number; fatal: string | null } | null;
+    failedBoards: Array<{ company: string; error: string; failures: number }>;
+    emptyBoards: Array<{ company: string }>;
+    unscored: number;
+    scoreError: string | null;
+    alerts: { roles: boolean; health: boolean; fits: string[] };
+    thresholds: { likelyMin: number; possibleMin: number; minScore: number };
+  };
+};
+
+/** `--report`: what the hub holds right now, as text. Exit 1 if the hub has no healthy run. */
+async function report(): Promise<number> {
+  const res = await hubRequest("GET", "/api/jobs/collector/report");
+  if (!res.ok) {
+    console.error(`the hub refused the report request: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
+    return 1;
+  }
+  const data = (await res.json()) as Report;
+  const s = data.status;
+  if (flag("json")) {
+    console.log(JSON.stringify(data, null, 1));
+    return 0;
+  }
+  const open = data.jobs.filter((j) => !j.goneAt && !j.dismissedAt && !j.appliedAt);
+  const count = (fit: string) => open.filter((j) => j.fit === fit).length;
+  console.log(`Hub: ${HUB}`);
+  if (s.lastRun) {
+    console.log(
+      `Last run: ${s.lastRun.received_at} — ${s.lastRun.status} — ${s.lastRun.boards_ok} of ${s.lastRun.boards_total} boards read, ` +
+        `${s.lastRun.candidates} candidates, ${s.lastRun.new_count} new, ${s.lastRun.gone_count} removed`,
+    );
+    if (s.lastRun.fatal) console.log(`  fatal: ${s.lastRun.fatal}`);
+  } else console.log("Last run: none received yet");
+  console.log(`Alerts: roles ${s.alerts.roles ? "ON" : "off"} (${s.alerts.fits.join(" + ")}), health ${s.alerts.health ? "ON" : "off"}`);
+  console.log(`Lines: Likely ≥ $${s.thresholds.likelyMin / 1000}K, Possible ≥ $${s.thresholds.possibleMin / 1000}K posted base; match ≥ ${s.thresholds.minScore}`);
+  console.log(
+    `Open roles: ${count("likely")} likely, ${count("possible")} possible, ${count("unknown")} unknown, ${count("below")} below target, ` +
+      `${count("filtered")} not a match, ${count("unscored")} not scored yet`,
+  );
+  if (s.unscored > 0) console.log(`  ${s.unscored} waiting to be scored${s.scoreError ? ` — ${s.scoreError}` : ""}`);
+  for (const b of s.failedBoards) console.log(`  FAILING: ${b.company} (${b.failures} runs) — ${b.error}`);
+  if (s.emptyBoards.length) console.log(`  empty boards: ${s.emptyBoards.map((b) => b.company).join(", ")}`);
+  const shown = value("fits")?.split(",") ?? ["likely", "possible", "unknown"];
+  for (const fit of shown) {
+    const rows = open.filter((j) => j.fit === fit).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    if (rows.length === 0) continue;
+    console.log(`\n── ${fit.toUpperCase()} (${rows.length}) ──`);
+    for (const j of rows) {
+      const where = [j.location, j.workplace ?? (j.remote ? "remote ok" : null)].filter(Boolean).join(" · ");
+      console.log(`${j.isNew ? "NEW " : ""}${j.company} — ${j.title}`);
+      console.log(`    ${j.pay ?? "no posted range"} · ${where || "location not stated"}${j.score !== null ? ` · match ${j.score}` : ""}`);
+      if (j.reason) console.log(`    ${j.reason}`);
+      console.log(`    ${j.url}`);
+    }
+  }
+  return s.lastRun && s.lastRun.status !== "failed" ? 0 : 1;
+}
+
 async function main(): Promise<number> {
+  if (flag("report")) return report();
   const started = new Date();
   const host = os.hostname();
   const version = gitVersion();

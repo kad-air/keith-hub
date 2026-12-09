@@ -269,6 +269,7 @@ Hoops
 Jobs (see "Jobs")
 - `POST /api/jobs/ingest` — the collector delivers a run. HMAC-signed, exempt from middleware, fails closed.
 - `GET  /api/jobs/collector/config` — the watchlist + title filter for the collector. Same auth.
+- `GET  /api/jobs/collector/report` — the page's read model (roles with fit + status) for the Mini. Same auth, read-only.
 - `GET  /api/jobs` — everything the page shows (roles with computed fit + status).
 - `POST /api/jobs/[id]` — body `{ action }`: `save` / `unsave` / `dismiss` / `undismiss` / `applied` / `unapplied`.
 
@@ -2172,6 +2173,11 @@ its import graph and fails on any bare import; it runs from a checkout that neve
 - **`scripts/jobs-collector-install.sh`** sets all of it up; **`… --check` is the fail-loud check**
   (LaunchAgent loaded, secret present and private, the hub accepts this Mini's signature, a log
   newer than two days). `… --uninstall` removes the LaunchAgent only.
+- **What does the hub hold?** From the collector checkout, with the env file loaded:
+  `node scripts/jobs-collect.ts --report` prints the last run, failing and empty boards, and the
+  open roles by fit with the scorer's sentence (`--fits likely,possible,below,filtered`, `--json`).
+  No browser, no hub password; exits 1 if the hub has no healthy run. It reads
+  `GET /api/jobs/collector/report`, signed like the other machine routes and read-only.
 - By hand: `npm run jobs:collect -- --dry-run --local-config [--only key,key] [--platform Workday]`
   prints what it would send and posts nothing. `--only`/`--platform` make a **partial** run.
 
@@ -2217,8 +2223,8 @@ its import graph and fails on any bare import; it runs from a checkout that neve
   Avature; L3Harris → Radancy; Catalent is Workday behind Phenom; MachineMetrics, HighByte and
   LabWare have no ATS (page watch).
 
-**Auth for the two machine routes** (`lib/jobs/sign.ts`): `POST /api/jobs/ingest` and
-`GET /api/jobs/collector/config` are exempt from `middleware.ts` and verify an HMAC-SHA256 request
+**Auth for the three machine routes** (`lib/jobs/sign.ts`): `POST /api/jobs/ingest`,
+`GET /api/jobs/collector/config` and `GET /api/jobs/collector/report` are exempt from `middleware.ts` and verify an HMAC-SHA256 request
 signature themselves — `x-jobs-timestamp` + `x-jobs-signature: v1=HMAC(secret,
 "<ts>.<METHOD>.<path>.<sha256(body)>")`, five-minute window, timing-safe compare. Same family as
 `lib/auth.ts` (an HMAC over a shared secret, the secret never sent), per request rather than per

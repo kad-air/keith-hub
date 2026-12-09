@@ -387,6 +387,7 @@ const SECRET = "check-jobs-secret";
   const ingest = await import("../app/api/jobs/ingest/route.ts");
   const collectorConfig = await import("../app/api/jobs/collector/config/route.ts");
   const { middleware, config: mwConfig } = await import("../middleware.ts");
+  const matcher_ = (src: string) => new RegExp(`^${src}$`);
   const post = (body: string, headers: Record<string, string> = {}) =>
     ingest.POST(new NextRequest("http://localhost/api/jobs/ingest", { method: "POST", body, headers }));
 
@@ -409,7 +410,17 @@ const SECRET = "check-jobs-secret";
   eq(served.companies.length, config.companies.filter((c) => c.enabled).length, "…and serves the watchlist the hub has");
   assert(!JSON.stringify(served).includes(config.profile.slice(0, 40)), "…without the profile (the collector has no use for it)");
 
-  // The two machine routes are exempt from the cookie gate; nothing else under /api/jobs is.
+  const reportRoute = await import("../app/api/jobs/collector/report/route.ts");
+  const rep = (headers: Record<string, string> = {}) => reportRoute.GET(new NextRequest("http://localhost/api/jobs/collector/report", { headers }));
+  eq((await rep()).status, 401, "collector report route: unsigned → 401");
+  eq((await rep(signRequest(SECRET, "GET", "/api/jobs/collector/config", ""))).status, 401, "collector report route: a signature made for the config path → 401");
+  const repRes = await rep(signRequest(SECRET, "GET", "/api/jobs/collector/report", ""));
+  eq(repRes.status, 200, "collector report route: signed → 200");
+  assert(Array.isArray(((await repRes.json()) as { jobs: unknown[] }).jobs), "…and returns the page's read model");
+  eq(Object.keys(reportRoute).filter((k) => /^[A-Z]+$/.test(k)).join(","), "GET", "…and is read-only (GET is its only handler)");
+  assert(!matcher_(mwConfig.matcher[0]).test("/api/jobs/collector/report"), "middleware matcher leaves /api/jobs/collector/report to its own auth");
+
+  // The machine routes are exempt from the cookie gate; nothing else under /api/jobs is.
   const matcher = new RegExp(`^${mwConfig.matcher[0]}$`);
   assert(!matcher.test("/api/jobs/ingest"), "middleware matcher leaves /api/jobs/ingest to its own auth");
   assert(!matcher.test("/api/jobs/collector/config"), "middleware matcher leaves /api/jobs/collector/config to its own auth");
