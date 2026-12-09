@@ -276,10 +276,10 @@ async function main(): Promise<number> {
   return !delivered || fatal || mostlyFailed ? 1 : 0;
 }
 
-main().then(
-  (code) => process.exit(code),
-  (err) => {
-    console.error(err);
-    process.exit(1);
-  },
-);
+// Exit only once stdout has drained: `--report --json | jq` is a pipe, and
+// process.exit() straight away cut the JSON off mid-document.
+const exitWhenFlushed = (code: number) => process.stdout.write("", () => process.exit(code));
+main().then(exitWhenFlushed, (err) => {
+  console.error(err);
+  exitWhenFlushed(1);
+});
