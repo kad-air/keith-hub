@@ -1,0 +1,677 @@
+# Jobs — the watchlist and every tuning knob for the Jobs section (/jobs).
+#
+# This file is the whole admin panel. Edit it, merge to main, and the next
+# daily run uses it: the hub reads it directly, and the Mac Mini collector asks
+# the hub for it (so nothing has to change on the Mini).
+#
+#   Add a company ......... a new entry under `companies:` at the bottom
+#   Change the fit lines .. `fit:` just below (re-buckets every role at once)
+#   Loosen / tighten ...... `title_filter:` (what gets collected at all) and
+#                           `scoring.min_score` (what counts as a match)
+#   Turn alerts on ........ `notify.roles: true`
+#
+# `npm run check:jobs` (part of the build) refuses a file with a mistake in it,
+# so a typo here fails the deploy instead of the nightly run.
+# CLAUDE.md "Jobs" has the full story.
+
+# What the scoring pass is told about what you want. Plain English; this is
+# the text every candidate role is judged against.
+profile: |
+  A senior product and platform leader for software used in laboratories and
+  factories.
+
+  Level: Principal, Director, Senior Director, Head of, VP, Group Product
+  Manager, or a role of equivalent scope under another title.
+
+  Function: product or platform leadership in lab execution, LIMS and lab
+  informatics, lab automation, AI-for-science platforms, MES and manufacturing
+  systems, industrial software, or manufacturing digital / digital
+  transformation. Leading the product organisation, the platform, or the
+  digital/software strategy of a lab or manufacturing operation all count.
+  Engineering leadership of exactly such a platform is adjacent, not a miss.
+
+  Location: remote-friendly preferred; travel is fine; onsite roles are still
+  of interest.
+
+  Not wanted: individual-contributor engineering, sales and account roles,
+  marketing (including product marketing), legal, clinical and medical roles,
+  quality and regulatory, finance and HR, and warehouse or production-floor
+  operations management.
+
+# Compensation fit: a proxy for about $400K total comp, read off the posted
+# BASE range. Tops out at likely_min or more = Likely; at possible_min or more
+# = Possible; lower = Below target; no posted range = Unknown.
+fit:
+  likely_min: 300000
+  possible_min: 230000
+
+scoring:
+  model: claude-haiku-5-5
+  # The scoring pass gives every role 0-100 against the profile. Below this it
+  # is filed under "Not a match" (still listed, collapsed, so you can see what
+  # is being thrown away).
+  min_score: 60
+  # How many of your recent "not for me" roles, and how many saved/applied
+  # ones, are shown to the scoring pass as examples.
+  examples: 12
+  batch_size: 8
+
+notify:
+  # Push when new matching roles appear. OFF until the filter has been tuned:
+  # while it is off, the Jobs page says what each run would have sent.
+  roles: false
+  # Which fits earn a push.
+  fits: [likely, possible]
+  # Push when a run fails outright, most boards fail, or nothing arrives.
+  health: true
+  stale_hours: 36
+  # A run counts as "most boards failing" at this fraction.
+  failing_fraction: 0.5
+
+# The loose filter the collector applies to titles before anything else. A
+# title is collected when it matches one `level` pattern AND one `function`
+# pattern AND no `exclude` pattern. Patterns are regular expressions, matched
+# without regard to case. Keep this loose — the scoring pass does the judging.
+title_filter:
+  level:
+    - '\bdirector\b'
+    - '\bhead\b'
+    - '\b(vp|svp|evp|avp)\b'
+    - '\bvice[ -]president\b'
+    - '\bprincipal\b.*\b(product|program|platform)\b'
+    - '\b(product|program|platform)\b.*\bprincipal\b'
+    - '\bgroup (product|program) manager\b'
+    - '\bgeneral manager\b'
+    - '\bchief (product|digital|technology|information|data|ai)\b'
+  function:
+    # \b…\b matters: a bare 'product' also matches every 'Production' role.
+    - '\bproducts?\b'
+    - 'platform'
+    - 'software'
+    - 'digital'
+    - '\blims\b'
+    - 'informatics'
+    - '\bmes\b'
+    - 'manufactur'
+    - 'automation'
+    - '\b(ai|ml)\b'
+    - 'artificial intelligence|machine learning'
+    - '\bdata\b'
+    - 'analytics'
+    - 'technology'
+    - 'systems'
+    - '\blab(s|oratory|oratories)?\b'
+    - 'industrial'
+    - 'smart factory|factory'
+    - 'computational'
+  exclude:
+    - '\bsales\b'
+    - '\baccount (executive|manager|director|lead)\b'
+    - 'marketing'
+    - '\blegal\b|\bcounsel\b|attorney|paralegal'
+    - '\bclinical\b'
+    - '\bmedical (director|affairs|science|writer|information|officer|monitor|safety|education)\b|physician|\bnurs'
+    - '\bquality\b'
+    - 'warehouse'
+    - '\bintern(ship)?\b|\bco-?op\b'
+    - '\bprincipal\b.*\b(engineer|scientist|developer|architect|designer|researcher|technician)\b'
+
+collect:
+  # Boards too big to list whole (Workday, Radancy, Avature) are searched with
+  # these instead, and the title filter is applied to what comes back.
+  search_terms:
+    - director
+    - head of
+    - vice president
+    - principal product manager
+    - group product manager
+  # How much of each description the scoring pass sees.
+  excerpt_chars: 1500
+  workday:
+    # Workday rate-limits. All Workday boards share ONE serial queue with this
+    # gap between requests; raise it if boards start failing with HTTP 429.
+    delay_ms: 1500
+    # A search is read 20 results at a time for as long as the pages still hold
+    # senior titles (it stops after two pages without one). This is the ceiling.
+    max_pages_per_term: 25
+
+# Days a removed posting stays under "Recently removed".
+removed_days: 30
+
+# ── The watchlist ────────────────────────────────────────────────────────────
+#
+# To add a company, copy an entry and change it. Every entry needs:
+#   name       as you want it shown
+#   group      any label; used to describe the company to the scoring pass
+#   platform   what the board runs on, for the status table (free text)
+#   collector  how it is read — one of:
+#                greenhouse, lever, ashby, smartrecruiters, workable   (paste the board URL)
+#                workday        url = https://<tenant>.wd<N>.myworkdayjobs.com/<site>
+#                oracle         url = …/hcmUI/CandidateExperience/en/sites/<site>
+#                eightfold      + domain: (and public_host: for nicer links)
+#                teamtailor, pinpoint, kula, rippling, ukg, avature, radancy
+#                jobvite        + feed: (the c= value of the XML feed), board:
+#                wordpress      + route: (e.g. wp/v2/job)
+#                successfactors + query: / keep:
+#                page           anything else: the careers page itself is watched
+#                               (optional: link_pattern, rows_pattern, scope_pattern,
+#                               title_from: slug, render: chrome)
+#   url        the board a person would open
+# Optional: utah: true · notes: · key: (a short id; default is made from the
+# name — set it once and never change it, since roles are stored under it) ·
+# enabled: false (keep the entry, skip the board).
+companies:
+  # ── Lab & genomics ──────────────────────────────────────────────
+  - name: 'Illumina'
+    group: 'Lab & genomics'
+    platform: Workday
+    collector: workday
+    url: 'https://illumina.wd1.myworkdayjobs.com/illumina-careers'
+  - name: 'Pacific Biosciences'
+    group: 'Lab & genomics'
+    platform: Workday
+    collector: workday
+    url: 'https://pacbio.wd12.myworkdayjobs.com/PacBio-'
+  - name: 'Oxford Nanopore'
+    group: 'Lab & genomics'
+    platform: Oracle Cloud
+    collector: oracle
+    url: 'https://ejnh.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1'
+  - name: 'Element Biosciences'
+    group: 'Lab & genomics'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/elementbiosciences'
+  - name: 'Ultima Genomics'
+    group: 'Lab & genomics'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/ultimagenomics'
+  - name: '10x Genomics'
+    group: 'Lab & genomics'
+    platform: Kula
+    collector: kula
+    url: 'https://careers.kula.ai/10xgenomics'
+    notes: 'Moved off Greenhouse to Kula; 10xgenomics.com itself bot-checks scripts.'
+  - name: 'Guardant Health'
+    group: 'Lab & genomics'
+    platform: Workday
+    collector: workday
+    url: 'https://gh.wd1.myworkdayjobs.com/gh'
+    notes: 'Older SmartRecruiters board also exists; Workday is current.'
+  - name: 'GRAIL'
+    group: 'Lab & genomics'
+    platform: Lever
+    collector: lever
+    url: 'https://jobs.lever.co/grailbio'
+  - name: 'Exact Sciences'
+    group: 'Lab & genomics'
+    platform: Workday
+    collector: workday
+    url: 'https://exactsciences.wd1.myworkdayjobs.com/Exact_Sciences'
+    notes: 'Now part of Abbott: this board was empty when checked (2026-12-09) and the careers page points to Abbott''s, which is on this list.'
+  - name: 'Myriad Genetics'
+    group: 'Lab & genomics'
+    utah: true
+    platform: Oracle Cloud
+    collector: oracle
+    url: 'https://ekgn.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001'
+    notes: 'Salt Lake City HQ.'
+  - name: 'Tempus AI'
+    group: 'Lab & genomics'
+    platform: Workday
+    collector: workday
+    url: 'https://tempus.wd5.myworkdayjobs.com/Tempus_Careers'
+  - name: 'Foundation Medicine'
+    group: 'Lab & genomics'
+    platform: Oracle Cloud
+    collector: oracle
+    url: 'https://hcyc.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1'
+    notes: 'Roche company; some roles post on Roche''s Workday.'
+  - name: 'Caris Life Sciences'
+    group: 'Lab & genomics'
+    platform: Workday
+    collector: workday
+    url: 'https://carislifesciences.wd12.myworkdayjobs.com/CLS'
+  - name: 'BillionToOne'
+    group: 'Lab & genomics'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/billiontoone'
+  - name: 'Freenome'
+    group: 'Lab & genomics'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/freenome'
+  - name: 'Personalis'
+    group: 'Lab & genomics'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/personalisinc'
+    notes: 'Hires LIMS engineers in-house.'
+  - name: 'Veracyte'
+    group: 'Lab & genomics'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/veracyte'
+  - name: 'Adaptive Biotechnologies'
+    group: 'Lab & genomics'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/adaptivebiotechnologies'
+  - name: 'ARUP Laboratories'
+    group: 'Lab & genomics'
+    utah: true
+    platform: UKG
+    collector: ukg
+    url: 'https://recruiting2.ultipro.com/ARU1000ARUP/JobBoard/62cc791d-612e-42e6-909f-0de27efe2038'
+    notes: 'Salt Lake City.'
+  - name: 'Labcorp'
+    group: 'Lab & genomics'
+    platform: Workday
+    collector: workday
+    url: 'https://labcorp.wd1.myworkdayjobs.com/External'
+  - name: 'Quest Diagnostics'
+    group: 'Lab & genomics'
+    platform: Oracle Cloud
+    collector: oracle
+    url: 'https://hdox.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1'
+  - name: 'Recursion'
+    group: 'Lab & genomics'
+    utah: true
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/recursionpharmaceuticals'
+  - name: 'BioFire (bioMérieux)'
+    key: biofire
+    group: 'Lab & genomics'
+    utah: true
+    platform: Jobvite
+    collector: jobvite
+    url: 'https://jobs.jobvite.com/biofiredx'
+    feed: 'qm9aVfwk'
+    board: 'biofiredx'
+    notes: 'Salt Lake City. Left Taleo for Jobvite; this feed is the US jobs. careers.biomerieux.com bot-checks scripts.'
+  - name: 'Ginkgo Bioworks'
+    group: 'Lab & genomics'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/ginkgobioworks'
+  - name: 'Lila Sciences'
+    group: 'Lab & genomics'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/lilasciences'
+
+  # ── Lab informatics & automation vendors ────────────────────────
+  - name: 'Benchling'
+    group: 'Lab informatics & automation vendors'
+    platform: Ashby
+    collector: ashby
+    url: 'https://jobs.ashbyhq.com/benchling'
+  - name: 'LabVantage'
+    group: 'Lab informatics & automation vendors'
+    platform: Own site
+    collector: page
+    url: 'https://www.labvantage.com/who-we-are/careers/'
+    scope_pattern: '<main\b.*</main>'
+    link_pattern: '/wp-content/uploads/\d{4}/\d{2}/[^/]+\.pdf$'
+    notes: 'No ATS: each job is a PDF link on the careers page.'
+  - name: 'LabWare'
+    group: 'Lab informatics & automation vendors'
+    platform: Own site
+    collector: page
+    url: 'https://www.labware.com/about/careers'
+    rows_pattern: '<div class="filter-card[^>]*>.*?<h4[^>]*>(?<title>.*?)</h4>.*?<div class="tags">(?<location>.*?)</div>.*?href="(?<href>[^"]+)"'
+    detail: 'false'
+    notes: 'Hand-written cards on the careers page (North America applies through ADP, the rest by e-mail). The old /careers URL is gone.'
+  - name: 'Sapio Sciences'
+    group: 'Lab informatics & automation vendors'
+    platform: Lever
+    collector: lever
+    url: 'https://jobs.lever.co/sapiosciences'
+  - name: 'Dotmatics'
+    group: 'Lab informatics & automation vendors'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/dotmatics'
+  - name: 'TetraScience'
+    group: 'Lab informatics & automation vendors'
+    platform: Workable
+    collector: workable
+    url: 'https://apply.workable.com/tetrascience'
+  - name: 'Ganymede'
+    group: 'Lab informatics & automation vendors'
+    platform: Workable
+    collector: workable
+    url: 'https://apply.workable.com/ganymede'
+    notes: 'Small; board was empty when first checked.'
+  - name: 'Automata'
+    group: 'Lab informatics & automation vendors'
+    platform: Teamtailor
+    collector: teamtailor
+    url: 'https://careers.automata.tech'
+  - name: 'Synthace'
+    group: 'Lab informatics & automation vendors'
+    platform: Pinpoint
+    collector: pinpoint
+    url: 'https://synthace.pinpointhq.com'
+    notes: 'Left Teamtailor for Pinpoint; no open roles when checked.'
+  - name: 'Thermo Fisher Scientific'
+    group: 'Lab informatics & automation vendors'
+    platform: Workday
+    collector: workday
+    url: 'https://thermofisher.wd5.myworkdayjobs.com/ThermoFisherCareers'
+    notes: 'jobs.thermofisher.com is a Phenom front end over this Workday.'
+  - name: 'Revvity'
+    group: 'Lab informatics & automation vendors'
+    platform: Workday
+    collector: workday
+    url: 'https://revvity.wd103.myworkdayjobs.com/External'
+    notes: 'Includes Revvity Signals (lab informatics software).'
+
+  # ── MES & industrial software ───────────────────────────────────
+  - name: 'Inductive Automation'
+    group: 'MES & industrial software'
+    platform: Ashby
+    collector: ashby
+    url: 'https://jobs.ashbyhq.com/inductive-automation-llc'
+    notes: 'Ignition.'
+  - name: 'Sepasoft'
+    group: 'MES & industrial software'
+    platform: Own site
+    collector: wordpress
+    url: 'https://www.sepasoft.com/careers/'
+    route: 'wp/v2/pages?parent=216'
+    date_field: 'modified'
+    notes: 'WordPress: each job is a child page of the careers page.'
+  - name: 'Tulip'
+    group: 'MES & industrial software'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/tulip'
+  - name: 'Critical Manufacturing'
+    group: 'MES & industrial software'
+    platform: Workable
+    collector: workable
+    url: 'https://apply.workable.com/critical-manufacturing'
+  - name: 'Rockwell Automation (Plex)'
+    key: rockwell-automation
+    group: 'MES & industrial software'
+    platform: Workday
+    collector: workday
+    url: 'https://rockwellautomation.wd1.myworkdayjobs.com/External_Rockwell_Automation'
+    notes: 'Plex MES and FactoryTalk roles post here.'
+  - name: 'Siemens Digital Industries Software'
+    key: siemens
+    group: 'MES & industrial software'
+    platform: Avature
+    collector: avature
+    url: 'https://jobs.siemens.com/en_US/externaljobs'
+    notes: 'Opcenter MES. Siemens left Eightfold for Avature (all of Siemens, six results a page). Mendix posts separately on Lever.'
+  - name: 'Mendix (Siemens DISW)'
+    key: mendix
+    group: 'MES & industrial software'
+    platform: Lever
+    collector: lever
+    url: 'https://jobs.lever.co/mendix'
+    notes: 'Siemens Digital Industries Software''s low-code arm.'
+  - name: 'AVEVA'
+    group: 'MES & industrial software'
+    platform: Workday
+    collector: workday
+    url: 'https://aveva.wd3.myworkdayjobs.com/AVEVA_careers'
+  - name: 'Dassault Systèmes (DELMIA)'
+    key: dassault-delmia
+    group: 'MES & industrial software'
+    platform: Own site
+    collector: dassault
+    url: 'https://www.3ds.com/careers/jobs'
+    category: 'Products/DELMIA'
+    notes: '3ds.com''s own search; narrowed to postings tagged with a DELMIA product.'
+  - name: 'GE Vernova (Proficy)'
+    key: ge-vernova
+    group: 'MES & industrial software'
+    platform: Workday
+    collector: workday
+    url: 'https://gevernova.wd5.myworkdayjobs.com/Vernova_ExternalSite'
+    notes: 'Proficy MES lives in GE Vernova software.'
+  - name: 'Honeywell'
+    group: 'MES & industrial software'
+    platform: Oracle Cloud
+    collector: oracle
+    url: 'https://ibqbjb.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/Honeywell'
+  - name: 'PTC'
+    group: 'MES & industrial software'
+    platform: Workday
+    collector: workday
+    url: 'https://ptc.wd1.myworkdayjobs.com/PTC'
+  - name: 'Sight Machine'
+    group: 'MES & industrial software'
+    platform: Rippling
+    collector: rippling
+    url: 'https://ats.rippling.com/sightmachine'
+  - name: 'Augury'
+    group: 'MES & industrial software'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/augury'
+  - name: 'MachineMetrics'
+    group: 'MES & industrial software'
+    platform: Own site
+    collector: page
+    url: 'https://www.machinemetrics.com/careers'
+    rows_pattern: '<div class="job-item">\s*<h3>(?<title>[^<]+)</h3>.*?class="apply-btn" href="(?<href>[^"]+)"'
+    detail: 'false'
+    notes: 'No ATS any more (the Greenhouse board is dead): jobs are hand-written on the careers page and link to Indeed / LinkedIn.'
+  - name: 'Bright Machines'
+    group: 'MES & industrial software'
+    platform: Lever
+    collector: lever
+    url: 'https://jobs.lever.co/brightmachines'
+  - name: 'Litmus'
+    group: 'MES & industrial software'
+    platform: Ashby
+    collector: ashby
+    url: 'https://jobs.ashbyhq.com/litmus'
+  - name: 'HighByte'
+    group: 'MES & industrial software'
+    platform: Own site
+    collector: page
+    url: 'https://www.highbyte.com/company/careers'
+    link_pattern: '^https://www\.highbyte\.com/company/careers/(?!career-notifications)[a-z0-9-]+/?$'
+    title_from: 'slug'
+    notes: 'Tiny team, no ATS: each job is its own page under /company/careers/.'
+  - name: 'Cognite'
+    group: 'MES & industrial software'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/cognite'
+  - name: 'Applied Materials (SmartFactory)'
+    key: applied-materials
+    group: 'MES & industrial software'
+    platform: Eightfold
+    collector: eightfold
+    url: 'https://app.eightfold.ai/careers?domain=appliedmaterials.com'
+    domain: 'appliedmaterials.com'
+    public_host: 'https://careers.appliedmaterials.com'
+    notes: 'SmartFactory = semiconductor MES/automation software.'
+
+  # ── Life-sciences manufacturing (bridge) ────────────────────────
+  - name: 'Körber Pharma (Werum PAS-X)'
+    key: koerber-pharma
+    group: 'Life-sciences manufacturing (bridge)'
+    platform: SuccessFactors
+    collector: successfactors
+    url: 'https://jobs.koerber.com/pharma'
+    query: 'optionsFacetsDD_customfield3=Pharma'
+    keep: 'Pharma'
+    notes: 'SAP SuccessFactors career site; Werum PAS-X MES.'
+  - name: 'Emerson (Syncade / DeltaV)'
+    key: emerson
+    group: 'Life-sciences manufacturing (bridge)'
+    platform: Oracle Cloud
+    collector: oracle
+    url: 'https://hdjq.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1'
+  - name: 'MasterControl'
+    group: 'Life-sciences manufacturing (bridge)'
+    utah: true
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/mastercontrol'
+    notes: 'Salt Lake City HQ.'
+  - name: 'Apprentice.io'
+    key: apprentice-io
+    group: 'Life-sciences manufacturing (bridge)'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/apprentice'
+    notes: 'Pharma manufacturing execution (Tempo); board was empty when first checked.'
+  - name: 'Lonza'
+    group: 'Life-sciences manufacturing (bridge)'
+    platform: Workday
+    collector: workday
+    url: 'https://lonza.wd3.myworkdayjobs.com/Lonza_Careers'
+    notes: 'A small SmartRecruiters board also exists; Workday is the main one.'
+  - name: 'Catalent'
+    group: 'Life-sciences manufacturing (bridge)'
+    platform: Workday
+    collector: workday
+    url: 'https://catalent.wd1.myworkdayjobs.com/External'
+    notes: 'careers.catalent.com is a Phenom front end over this Workday.'
+  - name: 'Vertex Pharmaceuticals'
+    group: 'Life-sciences manufacturing (bridge)'
+    platform: Workday
+    collector: workday
+    url: 'https://vrtx.wd501.myworkdayjobs.com/Vertex_Careers'
+  - name: 'Kite Pharma (Gilead)'
+    key: kite-pharma
+    group: 'Life-sciences manufacturing (bridge)'
+    platform: Workday
+    collector: workday
+    url: 'https://gilead.wd1.myworkdayjobs.com/kitepharmacareers'
+    notes: 'Cell therapy manufacturing.'
+  - name: 'Moderna'
+    group: 'Life-sciences manufacturing (bridge)'
+    platform: Workday
+    collector: workday
+    url: 'https://modernatx.wd1.myworkdayjobs.com/M_tx'
+  - name: 'Resilience'
+    group: 'Life-sciences manufacturing (bridge)'
+    platform: Workday
+    collector: workday
+    url: 'https://resilience.wd1.myworkdayjobs.com/Resilience_Careers'
+    notes: 'Biomanufacturing CDMO.'
+  - name: 'Amgen'
+    group: 'Life-sciences manufacturing (bridge)'
+    platform: Workday
+    collector: workday
+    url: 'https://amgen.wd1.myworkdayjobs.com/Careers'
+  - name: 'BioMarin'
+    group: 'Life-sciences manufacturing (bridge)'
+    platform: Own site
+    collector: wordpress
+    url: 'https://www.biomarin.com/careers/'
+    route: 'wp/v2/job'
+    notes: 'WordPress with its own job post type; job pages live at biomarin.com/job/….'
+
+  # ── Manufacturers with digital/factory teams ────────────────────
+  - name: 'BD (Becton Dickinson)'
+    key: bd
+    group: 'Manufacturers with digital/factory teams'
+    utah: true
+    platform: Workday
+    collector: workday
+    url: 'https://bdx.wd1.myworkdayjobs.com/EXTERNAL_CAREER_SITE_USA'
+    notes: 'Sandy, UT manufacturing site.'
+  - name: 'Merit Medical'
+    group: 'Manufacturers with digital/factory teams'
+    utah: true
+    platform: Workday
+    collector: workday
+    url: 'https://merit.wd503.myworkdayjobs.com/Merit'
+    notes: 'South Jordan, UT HQ.'
+  - name: 'Northrop Grumman'
+    group: 'Manufacturers with digital/factory teams'
+    utah: true
+    platform: Eightfold
+    collector: eightfold
+    url: 'https://ngc.eightfold.ai/careers'
+    domain: 'ngc.com'
+    public_host: 'https://jobs.northropgrumman.com'
+    notes: 'Large Utah presence.'
+  - name: 'Medtronic'
+    group: 'Manufacturers with digital/factory teams'
+    platform: Workday
+    collector: workday
+    url: 'https://medtronic.wd1.myworkdayjobs.com/MedtronicCareers'
+    notes: 'Has a Manufacturing Digital Transformation group.'
+  - name: 'Intuitive Surgical'
+    group: 'Manufacturers with digital/factory teams'
+    platform: SmartRecruiters
+    collector: smartrecruiters
+    url: 'https://careers.smartrecruiters.com/intuitive'
+    notes: 'Company name on postings is ''Intuitive''.'
+  - name: 'Edwards Lifesciences'
+    group: 'Manufacturers with digital/factory teams'
+    utah: true
+    platform: Workday
+    collector: workday
+    url: 'https://edwards.wd5.myworkdayjobs.com/EdwardsCareers'
+    notes: 'Salt Lake City manufacturing site; posts MES roles.'
+  - name: 'Stryker'
+    group: 'Manufacturers with digital/factory teams'
+    platform: Workday
+    collector: workday
+    url: 'https://stryker.wd1.myworkdayjobs.com/StrykerCareers'
+  - name: 'Abbott'
+    group: 'Manufacturers with digital/factory teams'
+    platform: Workday
+    collector: workday
+    url: 'https://abbott.wd5.myworkdayjobs.com/abbottcareers'
+  - name: 'Anduril'
+    group: 'Manufacturers with digital/factory teams'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/andurilindustries'
+    notes: 'Huge board.'
+  - name: 'Hadrian'
+    group: 'Manufacturers with digital/factory teams'
+    platform: Ashby
+    collector: ashby
+    url: 'https://jobs.ashbyhq.com/hadrian-automation'
+    notes: 'Automated aerospace factories.'
+  - name: 'Relativity Space'
+    group: 'Manufacturers with digital/factory teams'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/relativity'
+  - name: 'SpaceX'
+    group: 'Manufacturers with digital/factory teams'
+    platform: Greenhouse
+    collector: greenhouse
+    url: 'https://job-boards.greenhouse.io/spacex'
+    notes: 'Huge board.'
+  - name: 'Micron'
+    group: 'Manufacturers with digital/factory teams'
+    utah: true
+    platform: Eightfold
+    collector: eightfold
+    url: 'https://micron.eightfold.ai/careers'
+    domain: 'micron.com'
+    public_host: 'https://careers.micron.com'
+    notes: 'Lehi, UT site.'
+  - name: 'Texas Instruments'
+    group: 'Manufacturers with digital/factory teams'
+    utah: true
+    platform: Oracle Cloud
+    collector: oracle
+    url: 'https://edbz.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX'
+    notes: 'Lehi, UT 300mm fab (LFAB) — fab MES/automation.'
+  - name: 'L3Harris'
+    group: 'Manufacturers with digital/factory teams'
+    utah: true
+    platform: Radancy
+    collector: radancy
+    url: 'https://careers.l3harris.com/en/search-jobs'
+    notes: 'Salt Lake City site. Left Taleo; the careers site is Radancy over SuccessFactors.'

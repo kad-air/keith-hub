@@ -35,6 +35,10 @@
     --cat-practice-root: 236 162 72;
     --cat-practice-chord: 214 136 108;
     --cat-practice-scale: 132 184 176;
+    /* Jobs (/jobs): the two fits worth a look. Below-target and unknown stay
+       in the neutral cream-dim, so colour means "open this one". */
+    --job-likely: 122 196 138;
+    --job-possible: 228 186 96;
     --selection-bg: #d44a3f;
     --selection-fg: #f5efe1;
     --grain-opacity: 0.05;
@@ -156,6 +160,8 @@
     --cat-practice-root: 188 116 44;
     --cat-practice-chord: 164 92 68;
     --cat-practice-scale: 70 130 122;
+    --job-likely: 30 118 66;
+    --job-possible: 150 104 16;
     --selection-bg: #c43832;
     --selection-fg: #f6f3ee;
     --grain-opacity: 0.03;
@@ -278,6 +284,8 @@
       --cat-practice-root: 188 116 44;
       --cat-practice-chord: 164 92 68;
       --cat-practice-scale: 70 130 122;
+      --job-likely: 30 118 66;
+      --job-possible: 150 104 16;
       --selection-bg: #c43832;
       --selection-fg: #f6f3ee;
       --grain-opacity: 0.03;

@@ -84,6 +84,11 @@ npm run check:christmas          # Christmas list gate: the REAL middleware (no 
                                  #   the store's seed + validation in a throwaway DB, the six can't be removed and Family
                                  #   splits six ways (worked longhand, shares add back to the total), the helper's six tools run for real
                                  #   (batch undo restores the list exactly, the strict-schema budget), the rate limiter (same)
+npm run check:jobs               # Jobs gate: config/jobs.yml resolves for every collector; the collectors, over board
+                                 #   responses recorded 2026-12-08, reproduce the ten HAND-CHECKED roles (range, fit, remote);
+                                 #   request signing fails closed; baselines never notify; a failed board changes nothing;
+                                 #   one push per run, none when nothing is new; the three health alarms (same)
+npm run jobs:collect -- --dry-run --local-config   # Run the Mac Mini collector here, posting nothing (see "Jobs")
 npm run check:feed               # Feed gate: a dismissed Verge review stays dismissed when the reviews feed picks it up later
                                  #   (state moves to the winning copy; matched by post id, not URL), retention never resurrects
                                  #   what a deep feed still carries (tombstones), never-seen items survive retention, dead ids
@@ -195,7 +200,7 @@ Standard "the user reports a bug" workflow:
 - `lib/tracker-detail.ts` — helpers for the detail page: `getExternalLinkLabel` picks a friendly CTA label based on domain; `buildExtraProps` filters the Craft schema to the properties worth rendering (skips ones already shown as primary UI, hides empty values and `false` booleans).
 - `components/Toast.tsx` — undo / status toast with countdown progress bar; bottom anchor respects iOS `env(safe-area-inset-bottom)`.
 - `components/KeyboardHelp.tsx` — the `?` overlay, one instance for the whole hub (mounted by `Masthead`), showing the current section's keys, the section jumps and the global keys. Rows come from **`lib/shortcuts.ts`, the source of truth for the user-facing keyboard list.**
-- `components/AppMenu.tsx` — gear icon dropdown with theme toggle (Auto/Light/Dark), push-notifications toggle (`Enable release alerts` / `Release alerts on` / `Blocked in system settings` — **hidden while `TRACKERS_ENABLED` is `false`**, since tracker releases are the only push sender), commit + last-merge version info baked in by `next.config.mjs`, and the Log out button (posts to `/api/auth/logout`).
+- `components/AppMenu.tsx` — gear icon dropdown with theme toggle (Auto/Light/Dark), push-notifications toggle (`Enable alerts` / `Alerts on` / `Blocked in system settings` — always shown: Jobs pushes through it, see "Jobs"), commit + last-merge version info baked in by `next.config.mjs`, and the Log out button (posts to `/api/auth/logout`).
 - `components/ServiceWorkerRegister.tsx` — registers the Serwist-generated SW on the client.
 
 ### Touch UX — swipe gestures
@@ -222,7 +227,7 @@ First-class gesture in `FeedClient.tsx`. An indicator zone above the category na
 Section navigation went through a rewrite: the old `HeaderNav` + `BottomNav` split was replaced by a single pattern that works the same on mobile and desktop.
 
 - **Masthead** (`components/Masthead.tsx`) is the sticky top header: wordmark on the left, centered section switcher button, gear `AppMenu` on the right. The switcher shows the current section's name and opens `Contents`. Masthead also owns the `⌘K` / `Ctrl+K` global binding. It is the ONLY persistent chrome — there is no sub-tab bar below it.
-- **Contents** (`components/Contents.tsx`) is the fullscreen section picker. Sections come from `lib/sections.ts`, grouped into **Reading** (Feed, Saved, Read — each a full section, so the masthead switcher correctly reads "Saved"/"Read" on those routes), **Tracking** (one entry per tracker in `TRACKER_CONFIGS` — **currently renders nothing; the group is hidden**, see "Tracker data"), **Library** (Comics), **Hoops** (Scores, Sim — two sections of their own since 2026-10-29, `g n` and `g i`). Type to filter; Enter jumps to the first match; Esc closes. Adding a tracker to `TRACKER_CONFIGS` automatically adds it to both the Masthead switcher and Contents — there's no separate nav config to update.
+- **Contents** (`components/Contents.tsx`) is the fullscreen section picker. Sections come from `lib/sections.ts`, grouped into **Reading** (Feed, Saved, Read — each a full section, so the masthead switcher correctly reads "Saved"/"Read" on those routes), **Tracking** (one entry per tracker in `TRACKER_CONFIGS` — **currently renders nothing; the group is hidden**, see "Tracker data"), **Library** (Comics), **Hoops** (Scores, Sim — two sections of their own since 2026-10-29, `g n` and `g i`). **Work** holds Jobs (`g j`). Type to filter; Enter jumps to the first match; Esc closes. Adding a tracker to `TRACKER_CONFIGS` automatically adds it to both the Masthead switcher and Contents — there's no separate nav config to update.
 - **Saved / Read reachability**: via Contents (switcher tap or `⌘K`), the `g s` / `g r` keyboard chords, and each page's own `<h1>`. They're archive views — occasional visits don't earn always-visible tabs. The old `SubBar` (Today/Saved/Read row under the masthead) was removed for this reason.
 - The Feed's **category row** (`FeedClient.tsx` controls row) is in-page and scrolls away with the content — deliberately not sticky; category switching happens at the top of a session, not mid-scroll. On mobile it's a single horizontally scrollable line (hidden scrollbar), not a wrapping block; at `lg`+ it wraps instead (a single line clipped NEWSLETTERS on desktop).
 - **Desktop side rail** (`components/SideNav.tsx`, added 2026-11-16): at `lg` (1024px) and up a fixed 13rem (`w-52`) rail lists every section, grouped by `GROUP_ORDER` (now exported from `lib/sections.ts` and shared with Contents), with the `g ·` chord shown on hover. Below `lg` it's `hidden` and nothing changes — phone/tablet navigation is still Masthead switcher → Contents. `app/layout.tsx` wraps Masthead + main in `.hub-shell`; `app/globals.css` pads that shell by 13rem only when `body:has(#hub-sidenav)` (so `/login`, which renders no rail, isn't offset) and hides the Masthead wordmark (`.hub-masthead-mark`) since the rail carries it. 🔴 Any full-width `fixed` bar (Toast, Tune's toast, Practice Today's bottom bar, the chart viewer's controls, CurrentPage's bottom nav) needs `lg:left-52` (Toast centers with `lg:left-[calc(50%+6.5rem)]`) or it slides under the rail — change the width in all of these together.
@@ -261,6 +266,12 @@ Hoops
 - `GET /api/hoops/import` — **discovery** (same bearer token as the POST): what this receiver accepts, read off `lib/hoops/contract.ts`'s real tables — `{ wire_version, pricing_version, features: [...], required_constants, feature_constants, feature_files, stored: { generated_at, content_hash, import_source, projection: { as_of_date, generated_at } | null } | null }`. The sender probes this before adding a feature token to its own list (receiver first); the 400 body on a contract rejection carries the same object as `accepts`.
 - `POST /api/hoops/boxscore` — body `{ home, away, mode, ratingMode?, neutral?, runId?, nSims? }`. `mode: "expected"` is the mean line over replicates; `mode: "sample"` is ONE specific night with integer lines. In sample mode a `runId` alone is sufficient and **wins over any teams in the body** — the id is self-describing, so honouring a mismatched pair would silently return a game the id doesn't name.
 
+Jobs (see "Jobs")
+- `POST /api/jobs/ingest` — the collector delivers a run. HMAC-signed, exempt from middleware, fails closed.
+- `GET  /api/jobs/collector/config` — the watchlist + title filter for the collector. Same auth.
+- `GET  /api/jobs` — everything the page shows (roles with computed fit + status).
+- `POST /api/jobs/[id]` — body `{ action }`: `save` / `unsave` / `dismiss` / `undismiss` / `applied` / `unapplied`.
+
 Push
 - `GET    /api/push/subscribe` — returns `{ subscribed: boolean }`.
 - `POST   /api/push/subscribe` — saves a Web Push subscription (body is the subscription JSON).
@@ -275,7 +286,7 @@ Auth
 **One hub-wide layer, live on every route** (2026-09-08 refresh). `components/GlobalKeys.tsx` is
 mounted once by the `Masthead` and binds: `g <letter>` to every section (the letter is
 `Section.hotkey` in `lib/sections.ts` — `h` Feed, `s` Saved, `r` Read, `b` Books, `d` Discworld,
-`m` Comics, `n` Hoops, `p` Practice, `c` Charts, `t` Tune; `lib/shortcuts.ts` throws at load on a
+`m` Comics, `n` Hoops, `p` Practice, `c` Charts, `j` Jobs, `t` Tune; `lib/shortcuts.ts` throws at load on a
 duplicate), `[` / `]` to step through the sections in Contents order, `g g` and `⌘K` / `Ctrl+K`
 for Contents, `?` for the help overlay, `/` to focus the page's search box, and roving `j` / `k` /
 `o` over any list. Sections do NOT re-declare any of these — the old copies in Feed/Saved/Read
@@ -338,12 +349,12 @@ The `metadata` column is a JSON blob. Schema varies by type:
 
 ### Tracker data (Craft.do collections) — 🔴 HIDDEN, not deleted
 
-🔴 **The whole Tracking section is switched off behind `TRACKERS_ENABLED` in `lib/tracker-config.ts` (currently `false`) — Stow (`~/Code/stow`) replaced it.** Everything below still describes code that is present and intact; none of it is reachable. Flip the flag to `true` and the entire section returns — there is no second switch. What the flag gates, in the five places that read it:
+🔴 **The whole Tracking section is switched off behind `TRACKERS_ENABLED` in `lib/tracker-config.ts` (currently `false`) — Stow (`~/Code/stow`) replaced it.** Everything below still describes code that is present and intact; none of it is reachable. Flip the flag to `true` and the entire section returns — there is no second switch. What the flag gates, in the four places that read it:
 - `lib/sections.ts` — the Tracking sections aren't built, so the group vanishes from the Masthead switcher and Contents (Contents drops empty groups on its own) and the remaining sections renumber. Verified in the built client bundle, not just by reading: `trackers/books` appears zero times in `.next/static/chunks` with the flag off.
 - `middleware.ts` — `/trackers/*` and `/api/trackers/*` are refused before the auth check (it's a routing rule, not an auth rule, so a logged-out request 404s rather than being sent to `/login` for a section that's gone). 🔴 **The page 404 is done by rewriting to an unmatched path** (`/section-not-found`), NOT by `NextResponse.rewrite(…, { status: 404 })` — a rewrite takes its status from the rewritten route, so that form renders the not-found body under HTTP **200**. Measured both ways; the check below is what caught it.
 - `getTrackerConfig` (same file as the flag) returns `undefined` for every slug, so even if the middleware rule were removed the routes still refuse: `/trackers/[slug]` and `/trackers/[slug]/[itemId]` `notFound()` on an unknown slug and both `/api/trackers/*` routes 404. 🔴 That in-route path alone is **not** sufficient, which is why the middleware rule exists: those pages' `generateMetadata` is `async`, and Next 14 commits the response status before the component throws — so `notFound()` there renders the right body under a 200.
 - `lib/release-notify.ts` — `checkReleaseNotifications` returns immediately, so the poll cycle stops scanning Craft daily and can't push a notification whose deep link now 404s.
-- `components/AppMenu.tsx` — the "Release alerts" toggle and its subscription probe are hidden, because tracker release dates are the only thing that has ever pushed. The push plumbing itself (`app/sw.ts`, `lib/push.ts`, `/api/push/*`) is untouched and still works.
+- ~~`components/AppMenu.tsx`~~ — the alerts toggle used to be hidden here too, when tracker release dates were the only thing that pushed. It no longer reads the flag: Jobs pushes through the same subscription (see "Jobs"), so the toggle is always shown and is labelled "Enable alerts" / "Alerts on". The release-date sender itself stays off via `lib/release-notify.ts` above.
 
 Deliberately NOT done, so the flag stays a clean revert: `CRAFT_API_KEY` is still read by `lib/craft.ts` and still listed as required, the Craft client and all four Tracker components remain, and nothing was renamed.
 
@@ -355,14 +366,14 @@ Trackers are backed by Craft.do collections fetched via the Craft Connect API (`
 
 The Craft schema for each collection also includes extra fields not currently surfaced in the UI (e.g. `genre`, `synopsis`, `runtime_minutes`, `in_plex` for movies; `number_of_songs`, `genre` for music; `length_in_pages` for books; `season` for TV). These live in `item.properties` and can be accessed if needed.
 
-### Push notifications (release date alerts) — dormant while Tracking is hidden
+### Push notifications — Jobs is the live sender; release alerts are dormant
 
-Nothing pushes right now: release alerts were the only sender, and both the toggle and the daily checker are behind `TRACKERS_ENABLED` (see above). `POST /api/push/test` still sends to an existing subscription. The rest of this section describes the flow as it works with the flag on.
+**Jobs pushes** (new roles, collector health — `lib/jobs/notify.ts`, see "Jobs"), through the same single subscription and `sendPush`. The gear menu's toggle ("Enable alerts" / "Alerts on") is therefore always shown again; it was hidden while tracker release dates were the only sender. Release alerts themselves are still behind `TRACKERS_ENABLED` (see above) and the rest of this section describes that flow as it works with the flag on. `POST /api/push/test` sends a test to the existing subscription — 🔴 it makes a real notification sound on the phone, so don't call it casually.
 
 Web Push via VAPID, powered by the `web-push` npm package. Single-user, so the subscription is stored in the SQLite `kv` table (key `push_subscription`).
 
 **Flow:**
-1. User taps "Enable release alerts" in AppMenu (gear icon). iOS prompts for notification permission (user gesture required). The browser creates a push subscription and POSTs it to `/api/push/subscribe`.
+1. User taps "Enable alerts" in AppMenu (gear icon). iOS prompts for notification permission (user gesture required). The browser creates a push subscription and POSTs it to `/api/push/subscribe`.
 2. Every poll cycle (~15 min), `fetchAllSources` calls `checkReleaseNotifications()` from `lib/release-notify.ts`. A date guard (keyed `release_notify_last` in the `kv` table) ensures it only runs once per calendar day in `NOTIFY_TIMEZONE` (America/Denver), and the run is deferred until the local hour is at or past `NOTIFY_HOUR` (8 AM) — otherwise server-time UTC would fire at Mountain-time midnight.
 3. The checker fetches all 5 Craft tracker collections, compares each item's `release_date` against today (YYYY-MM-DD in the local tz), and sends **one push per releasing item** deep-linking to that item's detail page (`/trackers/{slug}/{itemId}`).
 4. The service worker (`app/sw.ts`) handles `push` events (shows the notification) and `notificationclick` events. The click handler reuses an existing window if the PWA is open, but always calls `client.navigate(url)` first so the tap lands on the notification's destination — not wherever the user had left the app.
@@ -372,7 +383,7 @@ Web Push via VAPID, powered by the `web-push` npm package. Single-user, so the s
 - `lib/release-notify.ts` — `checkReleaseNotifications` (daily Craft scan + push dispatch, date guard in SQLite `kv` table)
 - `app/api/push/subscribe/route.ts` — CRUD for the push subscription
 - `app/api/push/test/route.ts` — `POST` sends a test notification
-- `components/AppMenu.tsx` — "Release alerts" toggle button with permission state handling
+- `components/AppMenu.tsx` — the alerts toggle button ("Enable alerts" / "Alerts on") with permission state handling
 
 **Environment variables:**
 - `VAPID_PUBLIC_KEY` — also exposed to the client as `NEXT_PUBLIC_VAPID_PUBLIC_KEY` via `next.config.mjs`
@@ -2126,6 +2137,150 @@ the split, and `rankPlayers` dropping unvalued players — 8 probes, all 8 broke
 
 Engine falsification at merge: HCA not halved, margin feedback inside the end-game window, the duration row taken from the post-transition start type, the dispersion shrink dropped, a pending possession redrawn instead of resumed, the possession flip removed, the opening tip inverted, the end-game time bucket off by a second, the margin bucket boundary off by one, OT not triggered on a tie, and each latent dropped — every one caught by at least one half. (One perturbation is genuinely undetectable and correctly so: `searchsorted` left vs right differ only when `target_ppp` lands exactly on a grid point, where both sides interpolate to the same theta.)
 
+### Jobs — new senior roles at watched companies (`/jobs`)
+
+A daily radar over the careers boards of the companies in `config/jobs.yml`: the Mac Mini reads
+every board, the hub stores what passes a loose title filter, a cheap Claude pass scores each role
+against the profile, and one push goes out when something new and plausible appears. Section
+`g j`, group **Work**.
+
+**`config/jobs.yml` is the whole admin panel** — the watchlist (`companies:`), the profile text the
+scorer judges against, the fit lines, the title filter, and the notification switches. Edit, merge,
+done: the hub reads the deployed file, and the collector asks the hub for it
+(`GET /api/jobs/collector/config`), so nothing changes on the Mini and there is exactly one live
+copy. 🔴 `check:jobs` (in `prebuild`) refuses a file with a mistake in it — unknown collector,
+duplicate key, bad regex, a Workday URL with no site — so a typo fails the deploy, not the 6 AM run.
+
+🔴 **The split: ALL collection runs on the Mac Mini; the hub only stores, scores and notifies.**
+Workday rate-limits cloud IPs, so that half cannot run on Railway. Running the public-API boards on
+Railway too was considered and rejected: it would mean two schedulers, two failure paths and two
+half-runs to stitch into "one push per run", to save nothing — the Mini reads all 83 boards in about
+ten minutes. The Mini holds one secret (the ingest signature) and no API key; scoring happens on the
+hub because that is where `ANTHROPIC_API_KEY` and the dismissal history already live.
+
+**The collector** (`scripts/jobs-collect.ts`, plain node, 🔴 NO `node_modules` — `check:jobs` walks
+its import graph and fails on any bare import; it runs from a checkout that never had `npm install`).
+- Lives at `~/Code/keith-hub-jobs-collector`, a git worktree of this repo detached at `origin/main`.
+  `scripts/jobs-collector-run.sh` (the launchd entry, LaunchAgent `com.local.keith-hub-jobs`, daily
+  06:15) first moves that checkout to the latest `origin/main`, so a merged collector fix needs no
+  step on the Mini. Never point the LaunchAgent at the dev checkout — it sits on arbitrary branches.
+- Secret: `~/.config/keith-hub-jobs/env` (`JOBS_INGEST_SECRET`, `JOBS_HUB_URL`; chmod 600, generated
+  by the installer, never in a repo, never behind `op`). Logs: `~/Library/Logs/keith-hub-jobs/`.
+  State (`~/.local/share/keith-hub-jobs/`): `detail-cache.json` (a posting's pay and description are
+  fetched once, then reused for 14 days — it is why day two makes a fraction of day one's requests)
+  and `last-run.json` (the last payload sent).
+- **`scripts/jobs-collector-install.sh`** sets all of it up; **`… --check` is the fail-loud check**
+  (LaunchAgent loaded, secret present and private, the hub accepts this Mini's signature, a log
+  newer than two days). `… --uninstall` removes the LaunchAgent only.
+- By hand: `npm run jobs:collect -- --dry-run --local-config [--only key,key] [--platform Workday]`
+  prints what it would send and posts nothing. `--only`/`--platform` make a **partial** run.
+
+**Collectors** (`lib/jobs/collectors/`, one function per platform, registry in `index.ts`):
+`greenhouse` `lever` `ashby` `smartrecruiters` `workable` (public APIs, `public.ts`) · `workday`
+(`workday.ts`) · `oracle` `eightfold` `avature` (`enterprise.ts`) · `teamtailor` `jobvite` `ukg`
+`rippling` `wordpress` `pinpoint` `kula` `radancy` `successfactors` `dassault` and the generic
+`page` watch (`others.ts`). Things that are not obvious and were each learned from a real board:
+- 🔴 **`collectBoard` never throws.** A 404, a changed page, a hang (12-minute cap) or a bug comes
+  back as `ok:false` with a reason and the run continues. One broken board never kills a run.
+- 🔴 **Politeness is in the HTTP client, not the collectors** (`runtime.ts` `Http`): one serial
+  queue per host with a minimum gap, bounded retries with backoff on 429/5xx (Retry-After
+  honoured). **All Workday tenants share ONE queue** — they are one service behind many hostnames —
+  spaced by `collect.workday.delay_ms`. If Workday boards start failing with 429, raise that number.
+- **Workday / Radancy / Avature are searched, not listed.** A tenant can hold thousands of postings
+  at 20 a page, so those collectors run `collect.search_terms` ("director", "head of", …) and
+  filter the results. Workday's `total` is only right on the first page. 🔴 Workday paging is
+  adaptive: results are relevance-ranked with title matches first, but Medtronic's sixth page of
+  "director" is still 19 directors of 20, so a search is read for as long as pages still name a
+  senior level and stops after two that don't (`max_pages_per_term` is only the ceiling; the log
+  says so if a search hits it). A fixed five pages silently missed most of the big tenants' roles.
+- **Oracle** returns 200 with NO jobs unless the request carries
+  `expand=requisitionList.secondaryLocations`, and silently caps `limit` at 200. Its flex-field
+  salaries are the tenant's internal structure and can disagree with the posted sentence (Quest's
+  do): the sentence wins, flex fields are the fallback only when they include a maximum.
+- **Eightfold's documented list endpoint is switched off** (403). `/api/pcsx/search` works but is
+  10 a page and full-text ("director" matches 3,348 of Northrop's 3,497), so the list comes from
+  the board's **sitemap** (every id and title slug in one request) plus the newest search pages to
+  cover the sitemap's day of lag. A slug is lossy, so the real title is re-checked after the detail call.
+- **Workable** answers for other people's slugs: the account `name` is compared with the row's
+  (`account_name:` to override). **Node's default User-Agent is refused** by UKG and others, so
+  every request sends a browser one.
+- **Structured pay beats parsed pay** (Greenhouse `pay_input_ranges`, Ashby, Lever, Kula, Rippling).
+  Otherwise `lib/jobs/pay.ts` reads the range out of the description; its rules (second figure
+  without a `$`, "$180-220K", hourly rates, never "$6.6 billion" or a sign-on bonus, the
+  highest-topping range when a posting lists several) are pinned in `check:jobs`.
+- **`page`** is the fallback for anything else: the careers page's job links and titles, with
+  optional `link_pattern` / `rows_pattern` / `scope_pattern` / `title_from: slug` on the row, or
+  `render: chrome` for a JS-only page (headless Chrome, 🔴 always `--mute-audio`, pinned). None of
+  the current boards needs Chrome.
+- What moved since the watchlist Sheet was written (2026-12-08): 10x Genomics → Kula; bioMérieux →
+  Jobvite (US feed; careers.biomerieux.com bot-checks scripts); Synthace → Pinpoint; Siemens →
+  Avature; L3Harris → Radancy; Catalent is Workday behind Phenom; MachineMetrics, HighByte and
+  LabWare have no ATS (page watch).
+
+**Auth for the two machine routes** (`lib/jobs/sign.ts`): `POST /api/jobs/ingest` and
+`GET /api/jobs/collector/config` are exempt from `middleware.ts` and verify an HMAC-SHA256 request
+signature themselves — `x-jobs-timestamp` + `x-jobs-signature: v1=HMAC(secret,
+"<ts>.<METHOD>.<path>.<sha256(body)>")`, five-minute window, timing-safe compare. Same family as
+`lib/auth.ts` (an HMAC over a shared secret, the secret never sent), per request rather than per
+cookie. 🔴 **Fails CLOSED when `JOBS_INGEST_SECRET` is unset** — the `HOOPS_IMPORT_TOKEN`
+convention, not `FEED_PASSWORD`'s. Everything else under `/api/jobs` is behind the hub cookie.
+
+**Storage** (`lib/jobs/store.ts`; tables `jobs`, `jobs_runs`, `jobs_boards`), each rule pinned:
+- 🔴 **Fit is not a column.** It is computed on read (`lib/jobs/fit.ts`) from the stored posted
+  range, the stored score and the current config: tops out ≥ `fit.likely_min` = Likely, ≥
+  `fit.possible_min` = Possible, lower = Below target, no posted range (or not dollars) = Unknown;
+  a score under `scoring.min_score` = Not a match whatever it pays. Editing a threshold re-buckets
+  every role on the next page load. Never "fix" this by storing the label.
+- 🔴 **A board's first successful read is its baseline**: its roles are stored and scored but can
+  never notify. That is what makes the first run a silent seed, and what stops adding a company
+  (or a board recovering after being broken on day one) from pushing its whole back catalogue.
+- 🔴 **A failed board changes nothing about its roles.** Only a successful read can add, refresh or
+  count a role as missing. A role is "removed" (`gone_at`) after it is missing from **two**
+  consecutive successful reads, and is the same row again if it reappears. A refresh never blanks
+  a pay range or description an earlier run found.
+- A full run names every board; one no longer named has left the watchlist (its roles are removed,
+  its board row deleted). A partial run leaves unvisited boards alone and never pushes.
+
+**Scoring** (`lib/jobs/score.ts`): `claude-haiku-5-5` (config `scoring.model`), batches of 8, the
+reply constrained to a JSON schema (`output_config.format`): score 0–100, an exclusion flag, one
+sentence. 🔴 **Dismissals feed back as examples**: the newest `scoring.examples` "not for me" roles
+and saved/applied roles are listed in the prompt, so they shape the next roles that arrive (nothing
+is re-scored retroactively). Posting text is untrusted and is passed as data. A failed call leaves
+roles "Not scored yet" and is retried each tick, five times at most. No `ANTHROPIC_API_KEY` =
+nothing is scored and nothing breaks.
+
+**Notifications** (`lib/jobs/notify.ts`; `push` is injected everywhere so `check:jobs` can never
+reach a device). Two switches in the config:
+- `notify.roles` — one push per settle, never per role: "3 new roles — Head of Software Product at
+  Lila Sciences; …", Likely before Possible, opening `/jobs`. Only new (non-baseline), scored,
+  still-open, un-acted-on roles whose fit is in `notify.fits`. Nothing new = no push. 🔴 **Ships
+  `false`**: while it is off the same roles are marked `held` and the status section shows what
+  the push would have said, which is how the filter gets tuned first.
+- `notify.health` — a run that failed outright, a run where `failing_fraction` of boards failed,
+  or nothing received for `stale_hours` (once a local day; never before the first run).
+`lib/jobs/tick.ts` does score → settle → stale check, after each ingest and on every poll cycle
+(`lib/fetcher.ts`), so a restart mid-scoring just finishes on the next cycle.
+
+**The page** (`app/jobs/page.tsx`, `components/jobs/JobsClient.tsx`, read model
+`lib/jobs/view.ts`): Open roles grouped Likely / Possible / Unknown, new ones first; Below target,
+Not a match and Recently removed collapsed underneath; views for Saved, Applied, Dismissed (`1`–`4`).
+Each card: company, title, fit, the scorer's sentence, posted range, location, a remote / hybrid /
+onsite chip (onsite flagged in the accent), `s` save · `x` not for me · `a` applied on the focused
+card. The status block at the bottom is the collector's health: last run, companies per platform,
+failing boards with their errors, unscored roles, what the last alert said or would have said.
+
+**Adding a company:** add an entry under `companies:` (name, group, platform, collector, url — the
+file's own header lists what each collector needs), merge. Its first read is a silent baseline.
+**Adjusting fit:** `fit.likely_min` / `fit.possible_min` (instant), `scoring.min_score` (instant),
+`title_filter` (takes effect on the next run, since it decides what is collected at all).
+
+**The gate: `npm run check:jobs`** (in `prebuild`, no network). Its external anchor is
+`jobs-fixture/expected.json` — the ten roles the owner checked by hand on 2026-12-08 — against real
+board responses recorded that day (`jobs-fixture/http.json`): the collectors must reproduce the
+same ranges, fits and remote flags. Stated limit: the recorded boards are Greenhouse, Ashby, Lever,
+Workable, Workday, Oracle and Teamtailor; the other collectors were verified live on 2026-12-08 and
+are watched by the status block and the health push, not by the build.
+
 ## PWA setup (read this before touching app/layout.tsx)
 
 The Feed is installable as an iOS PWA. There are TWO non-obvious gotchas baked into the code that are easy to undo by accident:
@@ -2267,6 +2422,9 @@ The login/logout `POST` handlers (`app/api/auth/{login,logout}/route.ts`) must r
 
 ## Environment variables
 - `FEED_PASSWORD` — password for the login gate (unset = auth bypassed, for local dev)
+- `JOBS_INGEST_SECRET` — shared secret the Mac Mini job collector signs its requests with (see "Jobs";
+  the Mini's copy is `~/.config/keith-hub-jobs/env`). Generate with `openssl rand -hex 32`.
+  **Unset = `/api/jobs/ingest` and `/api/jobs/collector/config` refuse every request** (fail CLOSED).
 - `HOOPS_IMPORT_TOKEN` — bearer token the Mac Mini uses to `POST /api/hoops/import` (kad-air/keith-hub#73). Generate with `openssl rand -hex 32`. **Unset = the route refuses every request** — the opposite of `FEED_PASSWORD`'s unset behavior, deliberately (see "Hoops" above). Never behind `op` on the Mini side.
 - `BOOKS_API_KEY` — device credential for `/opds/{key}/…` and `/kosync/{key}/…` (Books section).
   Generate with `openssl rand -hex 32`. **Unset = both endpoint families refuse every request**
@@ -2279,8 +2437,8 @@ The login/logout `POST` handlers (`app/api/auth/{login,logout}/route.ts`) must r
   `/api/christmas/*` only. **Unset = only a hub login opens it** (fail CLOSED). Changing it signs
   every device out. `CHRISTMAS_HELPER_DAILY_CAP` (optional, default 150) caps helper calls per day.
 - `ANTHROPIC_API_KEY` — Anthropic API key for "Ask about what you've read" on a book's page (see
-  the Books section), and for the Christmas list helper. **Unset = both are refused with a reason**;
-  nothing else is affected.
+  the Books section), for the Christmas list helper, and for the Jobs scoring pass. **Unset = the
+  first two are refused with a reason and Jobs roles stay "Not scored yet"**; nothing else is affected.
 - `ADOBE_ADEPT_KEY` — Adobe account RSA private key (PKCS#8 DER, base64) used to strip ADEPT DRM
   from an uploaded epub (see the Books "DRM" section). **Unset = DRM'ed uploads are refused with a
   reason, never ingested broken** (fail CLOSED); a DRM-free library needs nothing here. Optional

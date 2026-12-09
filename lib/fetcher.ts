@@ -689,6 +689,16 @@ async function fetchAllSourcesImpl(db: Database.Database): Promise<FetchSummary>
     console.error("[fetcher] Release notification check failed:", err);
   }
 
+  // Jobs: score any roles still waiting, settle their notifications, and look
+  // for a collector that has gone quiet (lib/jobs/tick.ts). Not awaited — a
+  // first run's scoring takes minutes and must not hold a feed refresh open.
+  try {
+    const { jobsTick } = await import("@/lib/jobs/tick");
+    void jobsTick();
+  } catch (err) {
+    console.error("[fetcher] Jobs tick failed:", err);
+  }
+
   return {
     total: rssFetched + blueskyFetched,
     rss: rssFetched,

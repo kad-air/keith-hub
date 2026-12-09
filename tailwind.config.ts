@@ -41,6 +41,11 @@ const config: Config = {
           DEFAULT: "#fbf8f1",
           ink: "#14110d",
         },
+        // Jobs fit chips (app/globals.css, all three theme blocks).
+        job: {
+          likely: "rgb(var(--job-likely) / <alpha-value>)",
+          possible: "rgb(var(--job-possible) / <alpha-value>)",
+        },
         cat: {
           podcasts: "rgb(var(--cat-podcasts) / <alpha-value>)",
           music: "rgb(var(--cat-music) / <alpha-value>)",

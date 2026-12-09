@@ -70,9 +70,19 @@ and lets you undo them. It has its own family passcode, so it can be shared with
 whoever has only the passcode sees just this page. Edits from one phone show up on the
 other within a few seconds.
 
+### Jobs
+
+A daily radar over the careers boards of companies you'd actually move for. A small collector on a
+Mac Mini reads every board on the watchlist once a day; the hub keeps the senior-sounding roles,
+has a cheap model score each one against a plain-English profile, reads the posted pay range, and
+sorts them into **Likely / Possible / Unknown** against a comp target. Save, "not for me", or mark
+applied; dismissals teach the scoring what you don't want. One notification when something new and
+plausible appears, a separate one if the collector breaks, and a status block showing which boards
+were read. The watchlist, the profile and every threshold live in `config/jobs.yml`.
+
 ### Release alerts — off with the trackers
 
-Release-date pushes existed only for the tracker collections, so the gear menu's toggle is hidden while Tracking is. It returns with the same flag.
+Release-date pushes existed only for the tracker collections and stay off with them. The gear menu's alerts toggle is back, because Jobs uses the same subscription.
 
 ### Themes & navigation
 
@@ -124,5 +134,6 @@ See `.env.example`. Required for a full build: `FEED_PASSWORD`, `BLUESKY_IDENTIF
 - `components/` — React components
 - `lib/` — SQLite, queries, fetchers (RSS + Bluesky), Craft client, push, auth, types
 - `config/feeds.yml` — source of truth for feed sources
+- `config/jobs.yml` — the Jobs watchlist, profile and thresholds
 - `scripts/` — `inspect.mjs`, icon + comics-data generators
 - `public/` — manifest, icons, generated service worker
