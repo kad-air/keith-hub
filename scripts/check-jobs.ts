@@ -743,6 +743,14 @@ console.log("8. landmine pins");
   assert(/client\.navigate\(url\)/.test(sw), "the service worker still navigates to the notification's URL (the push opens /jobs)");
   const run_sh = fs.readFileSync(path.join(repoRoot, "scripts", "jobs-collector-run.sh"), "utf8");
   assert(!/JOBS_INGEST_SECRET=\S/.test(run_sh.replace(/\$\{?JOBS_INGEST_SECRET[^\n]*/g, "")), "the launchd wrapper holds no secret");
+  // 🔴 zsh reads "$ref:scripts/…" as $ref with the :s (substitute) modifier, so
+  // the first production run decided origin/main had no collector and never
+  // updated itself. A variable followed by a colon must be braced.
+  for (const [name, src] of [["jobs-collector-run.sh", run_sh], ["jobs-collector-install.sh", fs.readFileSync(path.join(repoRoot, "scripts", "jobs-collector-install.sh"), "utf8")]] as const) {
+    const unbraced = src.split("\n").filter((l) => !l.trimStart().startsWith("#") && /\$[A-Za-z_][A-Za-z0-9_]*:[A-Za-z]/.test(l));
+    assert(unbraced.length === 0, `${name}: no unbraced "$var:word" (zsh would apply a modifier)${unbraced.length ? ` — ${unbraced[0].trim()}` : ""}`);
+  }
+  assert(/cat-file -e "\$\{ref\}:scripts\/jobs-collect\.ts"/.test(run_sh), "the wrapper checks the target ref really holds the collector before moving to it");
   const tracked = [fs.readFileSync(path.join(repoRoot, "config/jobs.yml"), "utf8"), fs.readFileSync(path.join(repoRoot, ".env.example"), "utf8")].join("\n");
   assert(!/JOBS_INGEST_SECRET\s*[=:]\s*[0-9a-f]{32,}/i.test(tracked), "no ingest secret is committed");
 }
