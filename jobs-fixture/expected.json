@@ -1,0 +1,95 @@
+{
+ "_about": "The watchlist Sheet's 'Matches today' tab: ten roles checked BY HAND on 2026-12-08 (range, fit vs ~$400K total comp, remote-eligible). check:jobs runs the collectors over the board responses recorded that day (http.json) and requires the same answers. Do not regenerate from the collectors' output: this file is the second source. Tulip: the Sheet recorded '$155,000 (only figure found)'; the posting's sentence is '$155,000-190,000 per year', so the maximum here is the posting's \u2014 Below target either way.",
+ "roles": [
+  {
+   "company": "lila-sciences",
+   "id": "4205624009",
+   "title": "Head of Software Product",
+   "fit": "likely",
+   "pay_min": 400000,
+   "pay_max": 500000,
+   "remote": false
+  },
+  {
+   "company": "lila-sciences",
+   "id": "4472546009",
+   "title": "Associate Director, Agentic Computational Platform",
+   "fit": "likely",
+   "pay_min": 288000,
+   "pay_max": 480000,
+   "remote": false
+  },
+  {
+   "company": "lila-sciences",
+   "id": "4458156009",
+   "title": "Director/ Senior Director, Lab Platform Engineering",
+   "fit": "likely",
+   "pay_min": 232000,
+   "pay_max": 390000,
+   "remote": false
+  },
+  {
+   "company": "hadrian",
+   "id": "d058506b-21bd-4267-b5f3-18cd1b8f4165",
+   "title": "Sr. Director, Additive Manufacturing Systems Engineering",
+   "fit": "likely",
+   "pay_min": 300000,
+   "pay_max": 350000,
+   "remote": false
+  },
+  {
+   "company": "anduril",
+   "id": "5193031007",
+   "title": "Head of Digital, Shipbuilding",
+   "fit": "likely",
+   "pay_min": 260000,
+   "pay_max": 345000,
+   "remote": false
+  },
+  {
+   "company": "benchling",
+   "id": "1d4fdb83-de22-49b2-b275-2401e450232f",
+   "title": "Head of Admin Platform",
+   "fit": "likely",
+   "pay_min": 226223,
+   "pay_max": 306066,
+   "remote": true
+  },
+  {
+   "company": "anduril",
+   "id": "5312875007",
+   "title": "Head of Operations, Software Platform",
+   "fit": "possible",
+   "pay_min": 220000,
+   "pay_max": 292000,
+   "remote": false
+  },
+  {
+   "company": "anduril",
+   "id": "5267866007",
+   "title": "Director, Manufacturing Analytics",
+   "fit": "unknown",
+   "pay_min": null,
+   "pay_max": null,
+   "remote": false
+  },
+  {
+   "company": "dotmatics",
+   "id": "4750550005",
+   "title": "Director, Product | Lab Archives",
+   "fit": "below",
+   "pay_min": 157000,
+   "pay_max": 212000,
+   "remote": true
+  },
+  {
+   "company": "tulip",
+   "id": "8201008003",
+   "title": "Group Product Manager",
+   "fit": "below",
+   "pay_min": 155000,
+   "pay_max": 190000,
+   "remote": false
+  }
+ ]
+}

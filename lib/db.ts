@@ -592,6 +592,102 @@ export function getDb(): Database.Database {
       received_at TEXT NOT NULL,
       n_snapshots INTEGER NOT NULL
     );
+
+    -- ── Jobs ────────────────────────────────────────────────────────────────
+    -- Senior roles at the companies in config/jobs.yml, pushed daily by the
+    -- Mac Mini collector to POST /api/jobs/ingest (lib/jobs/store.ts). Only
+    -- postings that pass the collector's loose title filter ever get a row.
+    --
+    -- id is "<company_key>:<external_id>". 🔴 FIT IS NOT A COLUMN: it is
+    -- computed on read from pay_max + score and the thresholds in
+    -- config/jobs.yml (lib/jobs/fit.ts), so editing a threshold re-buckets
+    -- everything without re-collecting or re-scoring.
+    --
+    -- baseline = 1: the posting was already on the board the first time that
+    -- board was read successfully. A baseline row never notifies (adding a
+    -- company must not push its whole back catalogue).
+    -- missing_runs counts consecutive good reads of the board that did not list
+    -- the posting; gone_at is set at 2, so one flaky read never "removes" a role.
+    -- notify_state: NULL = undecided (waiting on scoring); 'sent' = was in a
+    -- push; 'held' = would have been pushed but role alerts were off;
+    -- 'skipped' = not a fit worth a push; 'baseline' = see above.
+    CREATE TABLE IF NOT EXISTS jobs (
+      id TEXT PRIMARY KEY,
+      company_key TEXT NOT NULL,
+      company TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      external_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      url TEXT NOT NULL,
+      location TEXT,
+      remote INTEGER,
+      workplace TEXT,
+      pay_min INTEGER,
+      pay_max INTEGER,
+      pay_currency TEXT,
+      pay_text TEXT,
+      posted_at TEXT,
+      department TEXT,
+      excerpt TEXT,
+      first_seen_at TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL,
+      first_run_id INTEGER NOT NULL,
+      baseline INTEGER NOT NULL DEFAULT 0,
+      missing_runs INTEGER NOT NULL DEFAULT 0,
+      gone_at TEXT,
+      score INTEGER,
+      score_reason TEXT,
+      score_flag TEXT,
+      score_model TEXT,
+      scored_at TEXT,
+      score_attempts INTEGER NOT NULL DEFAULT 0,
+      score_error TEXT,
+      notify_state TEXT,
+      notified_at TEXT,
+      saved_at TEXT,
+      dismissed_at TEXT,
+      applied_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_jobs_company ON jobs(company_key);
+    CREATE INDEX IF NOT EXISTS idx_jobs_pending_score ON jobs(scored_at) WHERE scored_at IS NULL;
+
+    -- One row per collector run the hub received (including runs that failed
+    -- outright — fatal is the collector's own crash message).
+    CREATE TABLE IF NOT EXISTS jobs_runs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      started_at TEXT NOT NULL,
+      finished_at TEXT NOT NULL,
+      received_at TEXT NOT NULL,
+      host TEXT,
+      version TEXT,
+      partial INTEGER NOT NULL DEFAULT 0,
+      fatal TEXT,
+      status TEXT NOT NULL,
+      boards_total INTEGER NOT NULL DEFAULT 0,
+      boards_ok INTEGER NOT NULL DEFAULT 0,
+      boards_failed INTEGER NOT NULL DEFAULT 0,
+      candidates INTEGER NOT NULL DEFAULT 0,
+      new_count INTEGER NOT NULL DEFAULT 0,
+      gone_count INTEGER NOT NULL DEFAULT 0
+    );
+
+    -- The latest word on each board: did the last read work, and since when not.
+    CREATE TABLE IF NOT EXISTS jobs_boards (
+      company_key TEXT PRIMARY KEY,
+      company TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      collector TEXT NOT NULL,
+      first_ok_run_id INTEGER,
+      last_run_id INTEGER NOT NULL,
+      last_ok_at TEXT,
+      last_status TEXT NOT NULL,
+      last_error TEXT,
+      last_method TEXT,
+      last_total INTEGER,
+      last_candidates INTEGER,
+      last_duration_ms INTEGER,
+      consecutive_failures INTEGER NOT NULL DEFAULT 0
+    );
   `);
 
   // Additive migrations — CREATE IF NOT EXISTS above never alters existing

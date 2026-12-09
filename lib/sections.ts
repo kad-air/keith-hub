@@ -1,6 +1,6 @@
 import { TRACKER_CONFIGS, TRACKERS_ENABLED } from "@/lib/tracker-config";
 
-export type SectionGroup = "Reading" | "Tracking" | "Library" | "Hoops" | "Guitar" | "Home" | "System";
+export type SectionGroup = "Reading" | "Tracking" | "Library" | "Hoops" | "Guitar" | "Home" | "Work" | "System";
 
 /** The order groups appear in, in both Contents and the desktop SideNav. */
 export const GROUP_ORDER: SectionGroup[] = [
@@ -10,6 +10,7 @@ export const GROUP_ORDER: SectionGroup[] = [
   "Hoops",
   "Guitar",
   "Home",
+  "Work",
   "System",
 ];
 
@@ -177,6 +178,19 @@ const CHRISTMAS_SECTION: Section = {
   match: (p) => p === "/christmas" || p.startsWith("/christmas/"),
 };
 
+// Senior roles at the companies in config/jobs.yml (lib/jobs/). The Mac Mini
+// collector pushes a run a day; this is where they are triaged.
+const JOBS_SECTION: Section = {
+  key: "jobs",
+  num: "",
+  name: "Jobs",
+  href: "/jobs",
+  group: "Work",
+  desc: "New senior roles · fit · watchlist status",
+  hotkey: "j",
+  match: (p) => p === "/jobs" || p.startsWith("/jobs/"),
+};
+
 export const SECTIONS: Section[] = (() => {
   // Empty while the Tracking section is hidden, which drops the group from the
   // Masthead switcher and Contents (Contents filters out empty groups) and
@@ -209,6 +223,7 @@ export const SECTIONS: Section[] = (() => {
     PRACTICE_SECTION,
     CHARTS_SECTION,
     CHRISTMAS_SECTION,
+    JOBS_SECTION,
     TUNE_SECTION,
   ];
   return all.map((s, i) => ({ ...s, num: String(i + 1).padStart(2, "0") }));

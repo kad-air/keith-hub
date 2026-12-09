@@ -134,6 +134,11 @@ export const config = {
     // x-auth-user/x-auth-key for kosync — a reading device cannot present the
     // hub-auth cookie or complete a challenge), and both fail CLOSED when
     // their credentials are unset. See lib/books/apiKey.ts + lib/books/kosync.ts.
-    "/((?!_next/static|_next/image|icons|manifest\\.webmanifest|sw\\.js|swe-worker-.*\\.js|offline\\.html|login|api/auth|api/hoops/import|opds|kosync).*)",
+    //
+    // api/jobs/ingest + api/jobs/collector/* are the Mac Mini job collector's
+    // two endpoints. Same reason again: they do their OWN auth (an HMAC request
+    // signature, lib/jobs/sign.ts) and fail CLOSED when JOBS_INGEST_SECRET is
+    // unset. Everything else under /api/jobs stays behind the cookie.
+    "/((?!_next/static|_next/image|icons|manifest\\.webmanifest|sw\\.js|swe-worker-.*\\.js|offline\\.html|login|api/auth|api/hoops/import|api/jobs/ingest|api/jobs/collector/|opds|kosync).*)",
   ],
 };

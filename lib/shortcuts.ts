@@ -109,6 +109,20 @@ export const SECTION_SHORTCUTS: Record<string, ShortcutGroup[]> = {
       ],
     },
   ],
+  jobs: [
+    {
+      section: "Jobs",
+      rows: [
+        { keys: ["1"], label: "Open roles" },
+        { keys: ["2"], label: "Saved" },
+        { keys: ["3"], label: "Applied" },
+        { keys: ["4"], label: "Dismissed" },
+        { keys: ["s"], label: "Save / unsave the focused role" },
+        { keys: ["x"], label: "Not for me (dismiss) the focused role" },
+        { keys: ["a"], label: "Mark the focused role applied" },
+      ],
+    },
+  ],
   comics: [
     {
       section: "Comics",
