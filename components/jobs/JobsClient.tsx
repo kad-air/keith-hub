@@ -222,6 +222,11 @@ function StatusSection({ status }: { status: JobsStatus }) {
         Role alerts are <span className="text-cream">{status.alerts.roles ? "on" : "off"}</span> ({status.alerts.fits.join(" + ")}); health alerts are{" "}
         <span className="text-cream">{status.alerts.health ? "on" : "off"}</span>.
       </p>
+      {!status.pushSubscribed && (
+        <p className="mt-1 text-sm text-accent">
+          No device is subscribed, so alerts have nowhere to go. Turn them on from the gear menu on your phone (Enable alerts).
+        </p>
+      )}
       {push && (
         <p className="mt-1 text-sm text-cream-dim">
           {push.sent ? "Last alert sent" : push.reason === "no-subscription" ? "Last alert had no device to go to" : "Alerts were off; this would have been sent"}{" "}

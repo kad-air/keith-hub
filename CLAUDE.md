@@ -270,6 +270,7 @@ Jobs (see "Jobs")
 - `POST /api/jobs/ingest` — the collector delivers a run. HMAC-signed, exempt from middleware, fails closed.
 - `GET  /api/jobs/collector/config` — the watchlist + title filter for the collector. Same auth.
 - `GET  /api/jobs/collector/report` — the page's read model (roles with fit + status) for the Mini. Same auth, read-only.
+- `POST /api/jobs/collector/test-push` — one real test notification through `sendPush` (🔴 audible on the phone). Same auth. Returns `{ sent, subscribed, subscribedAfter }`.
 - `GET  /api/jobs` — everything the page shows (roles with computed fit + status).
 - `POST /api/jobs/[id]` — body `{ action }`: `save` / `unsave` / `dismiss` / `undismiss` / `applied` / `unapplied`.
 
@@ -370,6 +371,8 @@ The Craft schema for each collection also includes extra fields not currently su
 ### Push notifications — Jobs is the live sender; release alerts are dormant
 
 **Jobs pushes** (new roles, collector health — `lib/jobs/notify.ts`, see "Jobs"), through the same single subscription and `sendPush`. The gear menu's toggle ("Enable alerts" / "Alerts on") is therefore always shown again; it was hidden while tracker release dates were the only sender. Release alerts themselves are still behind `TRACKERS_ENABLED` (see above) and the rest of this section describes that flow as it works with the flag on. `POST /api/push/test` sends a test to the existing subscription — 🔴 it makes a real notification sound on the phone, so don't call it casually.
+
+🔴 **A subscription the push service rejects for good is removed** (`sendPush` in `lib/push.ts`): 410/404 (expired) and `VapidPkHashMismatch` (Apple's 400 for a subscription created under a different VAPID key than the hub holds now). Found 2026-12-08: the stored subscription predated a key change, every push had been failing silently, and the gear menu still read "Alerts on". Now the menu falls back to "Enable alerts" and the Jobs status block says no device is subscribed. The fix on the phone is always the same: gear menu → turn alerts off (if shown as on) → Enable alerts.
 
 Web Push via VAPID, powered by the `web-push` npm package. Single-user, so the subscription is stored in the SQLite `kv` table (key `push_subscription`).
 
@@ -2178,6 +2181,11 @@ its import graph and fails on any bare import; it runs from a checkout that neve
   open roles by fit with the scorer's sentence (`--fits likely,possible,below,filtered`, `--json`).
   No browser, no hub password; exits 1 if the hub has no healthy run. It reads
   `GET /api/jobs/collector/report`, signed like the other machine routes and read-only.
+- **Does a push actually arrive?** `node scripts/jobs-collect.ts --test-push` (same checkout, env
+  loaded) has the hub send one real notification and says which link failed if it didn't: no
+  device subscribed, the subscription rejected for good, or a passing error. 🔴 It makes a sound
+  on the phone — only when asked. Don't fake a failed run to test pushes; that leaves a failed run
+  in the status block until the next collection.
 - By hand: `npm run jobs:collect -- --dry-run --local-config [--only key,key] [--platform Workday]`
   prints what it would send and posts nothing. `--only`/`--platform` make a **partial** run.
 
@@ -2223,8 +2231,8 @@ its import graph and fails on any bare import; it runs from a checkout that neve
   Avature; L3Harris → Radancy; Catalent is Workday behind Phenom; MachineMetrics, HighByte and
   LabWare have no ATS (page watch).
 
-**Auth for the three machine routes** (`lib/jobs/sign.ts`): `POST /api/jobs/ingest`,
-`GET /api/jobs/collector/config` and `GET /api/jobs/collector/report` are exempt from `middleware.ts` and verify an HMAC-SHA256 request
+**Auth for the machine routes** (`lib/jobs/sign.ts`): `POST /api/jobs/ingest` and everything under
+`/api/jobs/collector/` (`config`, `report`, `test-push`) are exempt from `middleware.ts` and verify an HMAC-SHA256 request
 signature themselves — `x-jobs-timestamp` + `x-jobs-signature: v1=HMAC(secret,
 "<ts>.<METHOD>.<path>.<sha256(body)>")`, five-minute window, timing-safe compare. Same family as
 `lib/auth.ts` (an HMAC over a shared secret, the secret never sent), per request rather than per

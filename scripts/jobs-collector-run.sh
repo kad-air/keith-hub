@@ -39,7 +39,7 @@ main() {
     git -C "$repo" fetch --quiet origin || echo "git fetch failed — using what was fetched last"
     # Never move to a commit that doesn't hold the collector: that would delete
     # this very script from the checkout and the job could not start again.
-    if ! git -C "$repo" cat-file -e "$ref:scripts/jobs-collect.ts" 2>/dev/null; then
+    if ! git -C "$repo" cat-file -e "${ref}:scripts/jobs-collect.ts" 2>/dev/null; then
       echo "$ref has no scripts/jobs-collect.ts — staying on $(git -C "$repo" rev-parse --short HEAD 2>/dev/null)"
     elif git -C "$repo" checkout --quiet --detach "$ref"; then
       echo "checkout at $(git -C "$repo" rev-parse --short HEAD) ($ref)"

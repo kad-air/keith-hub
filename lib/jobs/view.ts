@@ -57,6 +57,8 @@ export type JobsStatus = {
   unscored: number;
   scoreError: string | null;
   alerts: { roles: boolean; health: boolean; fits: string[] };
+  /** Is a device subscribed to pushes at all? Without one, every alert goes nowhere. */
+  pushSubscribed: boolean;
   lastRolesPush: RolesPushRecord | null;
   thresholds: { likelyMin: number; possibleMin: number; minScore: number };
   model: string;
@@ -152,6 +154,7 @@ export function getJobsPageData(db: Database.Database, config: JobsConfig, now =
       unscored: unscored.n,
       scoreError: unscored.n > 0 ? unscored.err : null,
       alerts: { roles: config.notify.roles, health: config.notify.health, fits: config.notify.fits },
+      pushSubscribed: db.prepare(`SELECT 1 FROM kv WHERE key = 'push_subscription'`).get() !== undefined,
       lastRolesPush: lastRolesPush(db),
       thresholds: { likelyMin: config.fit.likely_min, possibleMin: config.fit.possible_min, minScore: config.scoring.min_score },
       model: config.scoring.model,

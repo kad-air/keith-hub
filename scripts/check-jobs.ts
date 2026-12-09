@@ -706,6 +706,56 @@ console.log("7. scoring feedback, actions, page model");
   reject((p) => ((p.run as Record<string, unknown>).started_at = "yesterday"), "a run date that isn't one");
 }
 
+{
+  // The push sender and the test-push route. web-push's sender is replaced for
+  // the length of this block: nothing here can reach a push service.
+  const { NextRequest } = await import("next/server");
+  const webpush = (await import("web-push")).default;
+  const pushLib = await import("../lib/push.ts");
+  const testPush = await import("../app/api/jobs/collector/test-push/route.ts");
+  const realSend = webpush.sendNotification;
+  const fakeSub = { endpoint: "https://web.push.example/abc", keys: { p256dh: "x", auth: "y" } };
+  const sentPayloads: string[] = [];
+  let failWith: { statusCode: number; body: string } | null = null;
+  webpush.sendNotification = (async (_sub: unknown, payload: unknown) => {
+    if (failWith) throw Object.assign(new Error("Received unexpected response code"), failWith);
+    sentPayloads.push(String(payload));
+    return { statusCode: 201, body: "", headers: {} };
+  }) as typeof webpush.sendNotification;
+  const callTestPush = (headers: Record<string, string> = {}) =>
+    testPush.POST(new NextRequest("http://localhost/api/jobs/collector/test-push", { method: "POST", body: "{}", headers }));
+  const signedTestPush = () => callTestPush(signRequest(SECRET, "POST", "/api/jobs/collector/test-push", "{}"));
+  try {
+    eq((await callTestPush()).status, 401, "test-push route: unsigned → 401");
+    assert(sentPayloads.length === 0, "…and sends nothing");
+    const none = (await (await signedTestPush()).json()) as { sent: boolean; subscribed: boolean };
+    assert(none.sent === false && none.subscribed === false, "test-push route: with no device subscribed it reports that, and sends nothing");
+    eq(getJobsPageData(db, config, new Date(clock)).status.pushSubscribed, false, "status: says no device is subscribed");
+
+    pushLib.saveSubscription(fakeSub);
+    eq(getJobsPageData(db, config, new Date(clock)).status.pushSubscribed, true, "status: sees a subscription once one is saved");
+    const ok = (await (await signedTestPush()).json()) as { sent: boolean };
+    assert(ok.sent === true && sentPayloads.length === 1 && /"url":"\/jobs"/.test(sentPayloads[0]), "test-push route: signed, with a subscription → one push that opens /jobs");
+
+    failWith = { statusCode: 500, body: "try later" };
+    assert((await pushLib.sendPush({ title: "t", body: "b" })) === false && pushLib.getSubscription() !== null, "a passing push-service error fails the send but keeps the subscription");
+    // 🔴 What production did on 2026-12-08: Apple refused the stored
+    // subscription (made under an older VAPID key) and the hub kept it, so
+    // every push failed while the gear menu still said alerts were on.
+    failWith = { statusCode: 400, body: '{"reason":"VapidPkHashMismatch"}' };
+    const dead = (await (await signedTestPush()).json()) as { sent: boolean; subscribed: boolean; subscribedAfter: boolean };
+    assert(dead.sent === false && dead.subscribed === true && dead.subscribedAfter === false, "🔴 a subscription made under another VAPID key is removed when the push service rejects it");
+    eq(pushLib.getSubscription(), null, "…so the hub stops claiming a device is subscribed");
+    pushLib.saveSubscription(fakeSub);
+    failWith = { statusCode: 410, body: "" };
+    await pushLib.sendPush({ title: "t", body: "b" });
+    eq(pushLib.getSubscription(), null, "an expired subscription (410) is still removed");
+  } finally {
+    webpush.sendNotification = realSend;
+    pushLib.removeSubscription();
+  }
+}
+
 // ── 8. Landmine pins ───────────────────────────────────────────────────────
 console.log("8. landmine pins");
 {
@@ -743,6 +793,14 @@ console.log("8. landmine pins");
   assert(/client\.navigate\(url\)/.test(sw), "the service worker still navigates to the notification's URL (the push opens /jobs)");
   const run_sh = fs.readFileSync(path.join(repoRoot, "scripts", "jobs-collector-run.sh"), "utf8");
   assert(!/JOBS_INGEST_SECRET=\S/.test(run_sh.replace(/\$\{?JOBS_INGEST_SECRET[^\n]*/g, "")), "the launchd wrapper holds no secret");
+  // 🔴 zsh reads "$ref:scripts/…" as $ref with the :s (substitute) modifier, so
+  // the first production run decided origin/main had no collector and never
+  // updated itself. A variable followed by a colon must be braced.
+  for (const [name, src] of [["jobs-collector-run.sh", run_sh], ["jobs-collector-install.sh", fs.readFileSync(path.join(repoRoot, "scripts", "jobs-collector-install.sh"), "utf8")]] as const) {
+    const unbraced = src.split("\n").filter((l) => !l.trimStart().startsWith("#") && /\$[A-Za-z_][A-Za-z0-9_]*:[A-Za-z]/.test(l));
+    assert(unbraced.length === 0, `${name}: no unbraced "$var:word" (zsh would apply a modifier)${unbraced.length ? ` — ${unbraced[0].trim()}` : ""}`);
+  }
+  assert(/cat-file -e "\$\{ref\}:scripts\/jobs-collect\.ts"/.test(run_sh), "the wrapper checks the target ref really holds the collector before moving to it");
   const tracked = [fs.readFileSync(path.join(repoRoot, "config/jobs.yml"), "utf8"), fs.readFileSync(path.join(repoRoot, ".env.example"), "utf8")].join("\n");
   assert(!/JOBS_INGEST_SECRET\s*[=:]\s*[0-9a-f]{32,}/i.test(tracked), "no ingest secret is committed");
 }

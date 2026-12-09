@@ -58,7 +58,9 @@ if [[ "${1:-}" == "--check" ]]; then
       console.log(r.status);' 2>&1 | tail -1)
     [[ "$code" == "200" ]] && say "✓ the hub accepts this Mini's signature" || bad "the hub answered $code to a signed request (${JOBS_HUB_URL:-https://hub.keithadair.com}) — is JOBS_INGEST_SECRET set there, and is the Jobs section deployed?"
   fi
-  last=$(ls -t "$HOME/Library/Logs/keith-hub-jobs"/collect-*.log 2>/dev/null | head -1 || true)
+  # (N): no error when there is no log yet. (om[1]): newest first, just the one.
+  logs=("$HOME/Library/Logs/keith-hub-jobs"/collect-*.log(Nom[1]))
+  last="${logs[1]:-}"
   if [[ -n "$last" ]]; then
     say "last log: $last — $(grep '=== exit' "$last" | tail -1)"
     find "$last" -mtime -2 | grep -q . || bad "the newest log is more than two days old"
