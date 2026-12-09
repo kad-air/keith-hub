@@ -53,9 +53,18 @@ export async function sendPush(payload: {
     return true;
   } catch (err: unknown) {
     const statusCode = (err as { statusCode?: number }).statusCode;
-    // 410 Gone or 404 — subscription expired, remove it
-    if (statusCode === 410 || statusCode === 404) {
+    const body = String((err as { body?: unknown }).body ?? "");
+    // A subscription the push service says can never work again is removed,
+    // so the gear menu goes back to "Enable alerts" instead of claiming alerts
+    // are on while every push is refused:
+    //   410 / 404              the subscription expired
+    //   VapidPkHashMismatch    it was created under a different VAPID key than
+    //                          the hub holds now (Apple answers 400). Found
+    //                          2026-12-08: a subscription from before a key
+    //                          change had been failing silently.
+    if (statusCode === 410 || statusCode === 404 || /VapidPkHashMismatch/.test(body)) {
       removeSubscription();
+      console.error(`[push] Subscription removed (${statusCode}${body ? ` ${body.slice(0, 80)}` : ""}) — alerts must be enabled again on the device`);
     }
     console.error("[push] Send failed:", err);
     return false;

@@ -706,6 +706,56 @@ console.log("7. scoring feedback, actions, page model");
   reject((p) => ((p.run as Record<string, unknown>).started_at = "yesterday"), "a run date that isn't one");
 }
 
+{
+  // The push sender and the test-push route. web-push's sender is replaced for
+  // the length of this block: nothing here can reach a push service.
+  const { NextRequest } = await import("next/server");
+  const webpush = (await import("web-push")).default;
+  const pushLib = await import("../lib/push.ts");
+  const testPush = await import("../app/api/jobs/collector/test-push/route.ts");
+  const realSend = webpush.sendNotification;
+  const fakeSub = { endpoint: "https://web.push.example/abc", keys: { p256dh: "x", auth: "y" } };
+  const sentPayloads: string[] = [];
+  let failWith: { statusCode: number; body: string } | null = null;
+  webpush.sendNotification = (async (_sub: unknown, payload: unknown) => {
+    if (failWith) throw Object.assign(new Error("Received unexpected response code"), failWith);
+    sentPayloads.push(String(payload));
+    return { statusCode: 201, body: "", headers: {} };
+  }) as typeof webpush.sendNotification;
+  const callTestPush = (headers: Record<string, string> = {}) =>
+    testPush.POST(new NextRequest("http://localhost/api/jobs/collector/test-push", { method: "POST", body: "{}", headers }));
+  const signedTestPush = () => callTestPush(signRequest(SECRET, "POST", "/api/jobs/collector/test-push", "{}"));
+  try {
+    eq((await callTestPush()).status, 401, "test-push route: unsigned → 401");
+    assert(sentPayloads.length === 0, "…and sends nothing");
+    const none = (await (await signedTestPush()).json()) as { sent: boolean; subscribed: boolean };
+    assert(none.sent === false && none.subscribed === false, "test-push route: with no device subscribed it reports that, and sends nothing");
+    eq(getJobsPageData(db, config, new Date(clock)).status.pushSubscribed, false, "status: says no device is subscribed");
+
+    pushLib.saveSubscription(fakeSub);
+    eq(getJobsPageData(db, config, new Date(clock)).status.pushSubscribed, true, "status: sees a subscription once one is saved");
+    const ok = (await (await signedTestPush()).json()) as { sent: boolean };
+    assert(ok.sent === true && sentPayloads.length === 1 && /"url":"\/jobs"/.test(sentPayloads[0]), "test-push route: signed, with a subscription → one push that opens /jobs");
+
+    failWith = { statusCode: 500, body: "try later" };
+    assert((await pushLib.sendPush({ title: "t", body: "b" })) === false && pushLib.getSubscription() !== null, "a passing push-service error fails the send but keeps the subscription");
+    // 🔴 What production did on 2026-12-08: Apple refused the stored
+    // subscription (made under an older VAPID key) and the hub kept it, so
+    // every push failed while the gear menu still said alerts were on.
+    failWith = { statusCode: 400, body: '{"reason":"VapidPkHashMismatch"}' };
+    const dead = (await (await signedTestPush()).json()) as { sent: boolean; subscribed: boolean; subscribedAfter: boolean };
+    assert(dead.sent === false && dead.subscribed === true && dead.subscribedAfter === false, "🔴 a subscription made under another VAPID key is removed when the push service rejects it");
+    eq(pushLib.getSubscription(), null, "…so the hub stops claiming a device is subscribed");
+    pushLib.saveSubscription(fakeSub);
+    failWith = { statusCode: 410, body: "" };
+    await pushLib.sendPush({ title: "t", body: "b" });
+    eq(pushLib.getSubscription(), null, "an expired subscription (410) is still removed");
+  } finally {
+    webpush.sendNotification = realSend;
+    pushLib.removeSubscription();
+  }
+}
+
 // ── 8. Landmine pins ───────────────────────────────────────────────────────
 console.log("8. landmine pins");
 {

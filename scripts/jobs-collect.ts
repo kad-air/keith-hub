@@ -11,6 +11,8 @@
 //                                                   (needs node_modules for js-yaml; dev only)
 //   node scripts/jobs-collect.ts --out run.json     also write the payload to a file
 //   node scripts/jobs-collect.ts --no-cache         ignore the posting-detail cache
+//   node scripts/jobs-collect.ts --test-push        collect nothing: have the hub send one test
+//                                                   notification (it makes a sound on the phone)
 //   node scripts/jobs-collect.ts --report           collect nothing: print what the hub holds —
 //                                                   last run, failing boards, roles by fit
 //
@@ -126,6 +128,7 @@ type Report = {
     unscored: number;
     scoreError: string | null;
     alerts: { roles: boolean; health: boolean; fits: string[] };
+    pushSubscribed?: boolean;
     thresholds: { likelyMin: number; possibleMin: number; minScore: number };
   };
 };
@@ -154,6 +157,7 @@ async function report(): Promise<number> {
     if (s.lastRun.fatal) console.log(`  fatal: ${s.lastRun.fatal}`);
   } else console.log("Last run: none received yet");
   console.log(`Alerts: roles ${s.alerts.roles ? "ON" : "off"} (${s.alerts.fits.join(" + ")}), health ${s.alerts.health ? "ON" : "off"}`);
+  if (s.pushSubscribed === false) console.log("  NO DEVICE SUBSCRIBED — alerts go nowhere until one is enabled from the hub's gear menu");
   console.log(`Lines: Likely ≥ $${s.thresholds.likelyMin / 1000}K, Possible ≥ $${s.thresholds.possibleMin / 1000}K posted base; match ≥ ${s.thresholds.minScore}`);
   console.log(
     `Open roles: ${count("likely")} likely, ${count("possible")} possible, ${count("unknown")} unknown, ${count("below")} below target, ` +
@@ -178,8 +182,25 @@ async function report(): Promise<number> {
   return s.lastRun && s.lastRun.status !== "failed" ? 0 : 1;
 }
 
+/** `--test-push`: one real notification through the hub's own sender. Exit 1 if it wasn't delivered. */
+async function testPush(): Promise<number> {
+  const res = await hubRequest("POST", "/api/jobs/collector/test-push", "{}");
+  const text = await res.text();
+  if (!res.ok) {
+    console.error(`the hub refused the test push: HTTP ${res.status} ${text.slice(0, 200)}`);
+    return 1;
+  }
+  const out = JSON.parse(text) as { sent: boolean; subscribed: boolean; subscribedAfter: boolean };
+  if (out.sent) console.log("sent — the push service accepted it; it should be on the phone now");
+  else if (!out.subscribed) console.log("NOT sent — no device is subscribed. Enable alerts from the hub's gear menu on the phone, then try again.");
+  else if (!out.subscribedAfter) console.log("NOT sent — the push service rejected the stored subscription for good, and the hub has removed it. Enable alerts again from the gear menu on the phone.");
+  else console.log("NOT sent — the push service refused it this time (see the hub's log for the reason).");
+  return out.sent ? 0 : 1;
+}
+
 async function main(): Promise<number> {
   if (flag("report")) return report();
+  if (flag("test-push")) return testPush();
   const started = new Date();
   const host = os.hostname();
   const version = gitVersion();
