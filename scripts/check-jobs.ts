@@ -163,6 +163,7 @@ console.log("2. pay parser");
     ["Sign-on bonus of $25,000 for eligible hires", null],
     ["The base salary for this role is $210,000.", [210000, 210000]],
     ["Salary band: €70,000 - €106,000", [70000, 106000], "EUR"],
+    ["Please contact us to request accommodation. . Salary Range 176,985.30USD -239,450.70 USD", [176985, 239451]],
   ];
   for (const [text, want, currency] of cases) {
     const got = parsePay(text);

@@ -11,6 +11,7 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { PAY_PARSER_VERSION } from "../pay.ts";
 import type { CollectorConfig, Company, JobPosting } from "../types.ts";
 
 export class HttpError extends Error {
@@ -209,8 +210,12 @@ export class DetailCache {
     this.file = file;
     if (file && fs.existsSync(file)) {
       try {
-        const raw = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, CachedDetail>;
-        for (const [k, v] of Object.entries(raw)) this.map.set(k, v);
+        const raw = JSON.parse(fs.readFileSync(file, "utf8")) as { v?: number; entries?: Record<string, CachedDetail> };
+        // A cache written under other pay-parsing rules is dropped whole: its
+        // answers may be the old rules' mistakes.
+        if (raw.v === PAY_PARSER_VERSION && raw.entries) {
+          for (const [k, v] of Object.entries(raw.entries)) this.map.set(k, v);
+        }
       } catch {
         // A corrupt cache is just an empty cache.
       }
@@ -235,7 +240,7 @@ export class DetailCache {
     }
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(out));
+    fs.writeFileSync(tmp, JSON.stringify({ v: PAY_PARSER_VERSION, entries: out }));
     fs.renameSync(tmp, this.file);
   }
 }

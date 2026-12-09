@@ -18,6 +18,13 @@
 //     bonus/equity word.
 // check:jobs pins these against the hand-checked roles in jobs-fixture/.
 
+/**
+ * Bump when a change here would read an already-collected posting differently.
+ * The collector's detail cache is keyed on it, so cached postings are re-read
+ * with the new rules instead of keeping the old answer for two weeks.
+ */
+export const PAY_PARSER_VERSION = 2;
+
 export type ParsedPay = {
   min: number;
   max: number;
@@ -43,7 +50,9 @@ const CURRENCY_SIGNS: Array<[RegExp, string]> = [
 // or a bare 2–7 digit number, optional decimals, optional K/M suffix.
 const CUR = String.raw`(?:US\$|CA\$|C\$|A\$|USD|CAD|AUD|GBP|EUR|CHF|\$|£|€)`;
 const NUM = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?`;
-const FIGURE = String.raw`(${CUR})?\s?(${NUM})\s?([kKmM])?(?![\w%])\s?(${CUR})?`;
+// The trailing currency code is matched BEFORE the word-boundary check: Amgen
+// writes "176,985.30USD -239,450.70 USD", with no space before the first USD.
+const FIGURE = String.raw`(${CUR})?\s?(${NUM})\s?([kKmM])?\s?(${CUR})?(?![\w%])`;
 const SEP = String.raw`\s*(?:-|–|—|−|to|and|through|up to)\s*`;
 const RANGE_RE = new RegExp(`${FIGURE}${SEP}${FIGURE}`, "g");
 const SINGLE_RE = new RegExp(FIGURE, "g");
