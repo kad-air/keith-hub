@@ -75,6 +75,9 @@ if [[ -d "$CHECKOUT/.git" || -f "$CHECKOUT/.git" ]]; then
   echo "   already there"
 else
   git -C "$SOURCE_REPO" fetch --quiet origin
+  # JOBS_REF only picks where the checkout STARTS (e.g. a branch, before the
+  # Jobs section is merged). Daily runs follow origin/main as soon as it holds
+  # the collector.
   git -C "$SOURCE_REPO" worktree add --detach "$CHECKOUT" "${JOBS_REF:-origin/main}"
 fi
 [[ -f "$CHECKOUT/scripts/jobs-collector-run.sh" ]] || {
