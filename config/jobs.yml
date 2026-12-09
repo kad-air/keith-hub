@@ -57,9 +57,10 @@ scoring:
   batch_size: 8
 
 notify:
-  # Push when new matching roles appear. OFF until the filter has been tuned:
-  # while it is off, the Jobs page says what each run would have sent.
-  roles: false
+  # Push when new matching roles appear (on since 2026-12-09). Set it to false
+  # to tune quietly: while it is off, the Jobs page says what each run would
+  # have sent instead of sending it.
+  roles: true
   # Which fits earn a push.
   fits: [likely, possible]
   # Push when a run fails outright, most boards fail, or nothing arrives.
