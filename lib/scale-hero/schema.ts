@@ -1,0 +1,51 @@
+// Scale Hero's tables. Executed by lib/db.ts at boot and by the build check
+// against a throwaway database. CREATE IF NOT EXISTS only: additive changes
+// go in as migrations beside this.
+
+export const SCALE_HERO_SCHEMA = `
+  -- The ladder, seeded from lib/scale-hero/levels.ts (idempotent).
+  CREATE TABLE IF NOT EXISTS scale_levels (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    def_json TEXT NOT NULL,
+    seeded_at TEXT NOT NULL
+  );
+
+  -- Best result per level; a row appears on the first saved run.
+  CREATE TABLE IF NOT EXISTS scale_progress (
+    level_id INTEGER PRIMARY KEY REFERENCES scale_levels(id),
+    best_stars INTEGER NOT NULL DEFAULT 0,
+    best_accuracy REAL NOT NULL DEFAULT 0,
+    best_score INTEGER NOT NULL DEFAULT 0,
+    plays INTEGER NOT NULL DEFAULT 0,
+    first_starred_at TEXT,
+    last_played_at TEXT NOT NULL
+  );
+
+  -- Every played (not demo) run.
+  CREATE TABLE IF NOT EXISTS scale_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    client_id TEXT UNIQUE,
+    kind TEXT NOT NULL,
+    level_id INTEGER,
+    pattern_json TEXT NOT NULL,
+    bpm INTEGER NOT NULL,
+    ok_ms INTEGER NOT NULL,
+    exact_octave INTEGER NOT NULL,
+    notes INTEGER NOT NULL,
+    perfect INTEGER NOT NULL,
+    good INTEGER NOT NULL,
+    ok INTEGER NOT NULL,
+    miss INTEGER NOT NULL,
+    extras INTEGER NOT NULL,
+    accuracy REAL NOT NULL,
+    stars INTEGER NOT NULL,
+    score INTEGER NOT NULL,
+    max_combo INTEGER NOT NULL,
+    mean_offset_ms INTEGER,
+    trouble_json TEXT NOT NULL,
+    latency_ms INTEGER NOT NULL,
+    played_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS scale_runs_played ON scale_runs(played_at);
+`;

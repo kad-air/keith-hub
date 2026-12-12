@@ -1,6 +1,7 @@
 import Database from "better-sqlite3";
 import fs from "fs";
 import path from "path";
+import { SCALE_HERO_SCHEMA } from "./scale-hero/schema.ts";
 
 let dbInstance: Database.Database | null = null;
 
@@ -689,6 +690,9 @@ export function getDb(): Database.Database {
       consecutive_failures INTEGER NOT NULL DEFAULT 0
     );
   `);
+
+  // Scale Hero (docs/scale-hero.md): levels, progress, runs.
+  dbInstance.exec(SCALE_HERO_SCHEMA);
 
   // Additive migrations — CREATE IF NOT EXISTS above never alters existing
   // tables, so new columns get bolted on here, guarded by a PRAGMA check.
