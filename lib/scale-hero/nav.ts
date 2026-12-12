@@ -3,4 +3,6 @@
 export const SCALE_HERO_TABS = [
   { href: "/practice/scale-hero", label: "Play" },
   { href: "/practice/scale-hero/tuner", label: "Tuner" },
+  { href: "/practice/scale-hero/calibrate", label: "Calibrate" },
+  { href: "/practice/scale-hero/notes", label: "Note log" },
 ] as const;
