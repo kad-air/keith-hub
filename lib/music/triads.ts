@@ -15,8 +15,22 @@ import { resolveProgression, type ChordQuality, type ResolvedChord } from "./rom
 /** Standard tuning as MIDI numbers, string index 0 = low E … 5 = high e. */
 export const TUNING = [40, 45, 50, 55, 59, 64];
 
-export type StringSet = "DGB" | "GBE";
-export const STRING_SETS: Record<StringSet, number[]> = { DGB: [2, 3, 4], GBE: [3, 4, 5] };
+/** Any three neighbouring strings. The original page offered DGB and GBE. */
+export type StringSet = "EAD" | "ADG" | "DGB" | "GBE";
+export const STRING_SETS: Record<StringSet, number[]> = {
+  EAD: [0, 1, 2],
+  ADG: [1, 2, 3],
+  DGB: [2, 3, 4],
+  GBE: [3, 4, 5],
+};
+export const STRING_SET_ORDER: StringSet[] = ["EAD", "ADG", "DGB", "GBE"];
+/** Display names, low to high; the top E is lower-case "e" as on the neck. */
+export const STRING_SET_LABEL: Record<StringSet, string> = {
+  EAD: "E A D",
+  ADG: "A D G",
+  DGB: "D G B",
+  GBE: "G B e",
+};
 
 export type Inversion = "Root" | "1st inv" | "2nd inv";
 

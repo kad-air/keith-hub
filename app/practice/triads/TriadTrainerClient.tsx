@@ -16,6 +16,8 @@ import {
 import { KEY_NAMES, parseRoman } from "@/lib/music/roman";
 import {
   STRING_SETS,
+  STRING_SET_LABEL,
+  STRING_SET_ORDER,
   TUNING,
   buildTrainer,
   groupCards,
@@ -75,7 +77,7 @@ function loadSettings(raw: string | null): Settings {
     return s;
   }
   if (!o || typeof o !== "object") return s;
-  if (o.set === "DGB" || o.set === "GBE") s.set = o.set;
+  if (typeof o.set === "string" && (STRING_SET_ORDER as string[]).includes(o.set)) s.set = o.set as StringSet;
   if (typeof o.key === "string" && KEY_NAMES.includes(o.key)) s.key = o.key;
   if (typeof o.pos === "number" && o.pos >= 0 && o.pos <= 13) s.pos = Math.round(o.pos);
   if (o.mode === "lead" || o.mode === "stay") s.mode = o.mode;
@@ -169,7 +171,7 @@ function Neck({
       role="img"
       aria-label={
         pick && chord
-          ? `Fretboard: frets ${pick.fr.join("-")} on the ${set === "DGB" ? "D, G and B" : "G, B and high E"} strings`
+          ? `Fretboard: frets ${pick.fr.join("-")} on the ${STRING_SET_LABEL[set].split(" ").join(", ")} strings`
           : "Fretboard"
       }
     >
@@ -302,6 +304,152 @@ function Check({ checked, onChange, children }: { checked: boolean; onChange: (v
       />
       {children}
     </label>
+  );
+}
+
+// ── String-set picker ──────────────────────────────────────────────────────
+// A dropdown whose every row draws the six strings with its three lit, so the
+// choice reads as a shape on the neck rather than three letters.
+const SET_NOTE: Record<StringSet, string> = {
+  EAD: "Bass strings",
+  ADG: "Low middle",
+  DGB: "High middle",
+  GBE: "Top three",
+};
+
+function StringGlyph({ set, className = "" }: { set: StringSet; className?: string }) {
+  const lit = STRING_SETS[set];
+  // High e on top, as on the neck above.
+  return (
+    <svg viewBox="0 0 30 26" className={`h-[22px] w-[26px] flex-none ${className}`} aria-hidden="true">
+      {[0, 1, 2, 3, 4, 5].map((s) => {
+        const on = lit.includes(s);
+        const y = 3 + (5 - s) * 4;
+        return (
+          <line
+            key={s}
+            x1={1}
+            x2={29}
+            y1={y}
+            y2={y}
+            stroke="currentColor"
+            strokeWidth={on ? 2.2 : 1}
+            opacity={on ? 1 : 0.3}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
+function StringSetPicker({ value, onPick }: { value: StringSet; onPick: (s: StringSet) => void }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(STRING_SET_ORDER.indexOf(value));
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const listId = "triad-string-sets";
+
+  useEffect(() => {
+    if (!open) return;
+    setActive(STRING_SET_ORDER.indexOf(value));
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open, value]);
+
+  const choose = (s: StringSet) => {
+    onPick(s);
+    setOpen(false);
+    button.current?.focus();
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const n = STRING_SET_ORDER.length;
+    if (!open) {
+      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) {
+        e.preventDefault();
+        setOpen(true);
+      }
+      return;
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((a) => (a + 1) % n);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => (a - 1 + n) % n);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      choose(STRING_SET_ORDER[active]);
+    } else if (e.key === "Tab") {
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div ref={box} className="relative" data-own-keys onKeyDown={onKeyDown}>
+      <button
+        ref={button}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-label={`Strings: ${STRING_SET_LABEL[value]}`}
+        onClick={() => setOpen((o) => !o)}
+        className={[
+          "flex min-h-[40px] items-center gap-2.5 rounded-sm border bg-ink px-2.5 text-cream transition-colors",
+          open ? "border-cat-practice" : "border-rule/60 hover:border-rule-strong",
+        ].join(" ")}
+      >
+        <StringGlyph set={value} className="text-cat-practice" />
+        <span className="font-mono text-sm tracking-[0.18em]">{STRING_SET_LABEL[value]}</span>
+        <svg viewBox="0 0 10 6" className={`h-1.5 w-2.5 text-cream-dim transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true">
+          <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth={1.5} />
+        </svg>
+      </button>
+      {open && (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label="Strings"
+          aria-activedescendant={`${listId}-${STRING_SET_ORDER[active]}`}
+          className="absolute left-0 top-full z-30 mt-1 min-w-[13rem] border border-rule/70 bg-ink py-1 shadow-lg shadow-black/30"
+        >
+          {STRING_SET_ORDER.map((s, i) => {
+            const on = s === value;
+            const hot = i === active;
+            return (
+              <li
+                key={s}
+                id={`${listId}-${s}`}
+                role="option"
+                aria-selected={on}
+                onPointerEnter={() => setActive(i)}
+                onClick={() => choose(s)}
+                className={[
+                  "flex cursor-pointer items-center gap-3 px-3 py-2",
+                  hot ? "bg-ink-hover" : "",
+                ].join(" ")}
+              >
+                <StringGlyph set={s} className={on ? "text-cat-practice" : "text-cream-dim"} />
+                <span className="flex-1">
+                  <span className={`block font-mono text-sm tracking-[0.18em] ${on ? "text-cream" : "text-cream-dim"}`}>
+                    {STRING_SET_LABEL[s]}
+                  </span>
+                  <span className="block text-xs text-cream-dimmer">{SET_NOTE[s]}</span>
+                </span>
+                {on && <span className="text-cat-practice" aria-hidden="true">✓</span>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -488,7 +636,7 @@ export function TriadTrainerClient() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (document.documentElement.hasAttribute("data-kb-modal")) return;
       const t = e.target as HTMLElement | null;
-      if (t?.closest("input,select,textarea,[contenteditable]")) return;
+      if (t?.closest("input,select,textarea,[contenteditable],[data-own-keys]")) return;
       const n = live.current.chords.length;
       if (!n) return;
       if (e.key === "ArrowRight") {
@@ -580,15 +728,7 @@ export function TriadTrainerClient() {
       <section className="space-y-4 border-b border-rule/60 bg-ink-raised/30 px-4 py-4 sm:px-6">
         <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
           <Group label="Strings">
-            <Seg
-              label="Strings"
-              value={S.set}
-              options={[
-                { v: "DGB" as StringSet, label: "D G B" },
-                { v: "GBE" as StringSet, label: "G B E" },
-              ]}
-              onPick={(set) => reset({ set })}
-            />
+            <StringSetPicker value={S.set} onPick={(set) => reset({ set })} />
           </Group>
           <Group label="Key">
             <select

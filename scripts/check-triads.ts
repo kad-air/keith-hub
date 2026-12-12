@@ -8,7 +8,8 @@
 // hand-typed ones) × 12 keys × both string sets × eight neck positions ×
 // both movements × grouping on/off × a few re-tap overrides must agree on
 // every chord's name, inversion and frets, on the grouped cards, and on the
-// squashed numerals. Also: every root × quality × string set has a voicing
+// squashed numerals. Also: every root × quality × string set (all four,
+// including E-A-D and A-D-G, which the original never offered) has a voicing
 // (an empty list would crash the page), and the progression list in the
 // original equals the shared one.
 
@@ -16,6 +17,8 @@ import { readFileSync } from "node:fs";
 import { ALL_PROGRESSIONS } from "../lib/music/progressions.ts";
 import { KEY_NAMES } from "../lib/music/roman.ts";
 import {
+  STRING_SETS,
+  TUNING,
   buildTrainer,
   groupCards,
   squashNumerals,
@@ -89,6 +92,24 @@ for (const set of ["DGB", "GBE"] as StringSet[])
       const ka = a.map((v) => v.fr.join("-") + v.inv).join(",");
       const kb = b.map((v) => v.fr.join("-") + v.inv).join(",");
       if (ka !== kb) fail(`voicings differ for ${r} ${q} ${set}`);
+    }
+
+// 2b. The two sets the original never had (E-A-D, A-D-G) are checked on their
+// own terms: every triad has a voicing, and every voicing really is that
+// triad on those strings, inside the original's stretch rule.
+for (const set of ["EAD", "ADG"] as StringSet[])
+  for (let r = 0; r < 12; r++)
+    for (const q of ["maj", "min", "dim", "aug"] as const) {
+      const vs = voicings(r, q, set);
+      if (!vs.length) fail(`no voicing for root ${r} ${q} on ${set}`);
+      const want = new Set({ maj: [0, 4, 7], min: [0, 3, 7], dim: [0, 3, 6], aug: [0, 4, 8] }[q].map((i) => (r + i) % 12));
+      for (const v of vs) {
+        const got = new Set(v.fr.map((f, i) => (TUNING[STRING_SETS[set][i]] + f) % 12));
+        if (got.size !== 3 || [...got].some((pc) => !want.has(pc))) fail(`${set} ${r} ${q}: ${v.fr.join("-")} is not the triad`);
+        const fretted = v.fr.filter((f) => f > 0);
+        const span = v.fr.includes(0) ? Math.max(...v.fr) : Math.max(...v.fr) - Math.min(...fretted);
+        if (v.fr.includes(0) ? span > 4 : span > 3) fail(`${set} ${r} ${q}: ${v.fr.join("-")} stretches too far`);
+      }
     }
 
 // 3. Whole-trainer agreement.
