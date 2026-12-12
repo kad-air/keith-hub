@@ -144,6 +144,20 @@ const SCALE_HERO_SECTION: Section = {
   match: (p) => p === "/practice/scale-hero" || p.startsWith("/practice/scale-hero/"),
 };
 
+// Triad trainer (docs/reference/triad-trainer.html, ported): three-note
+// voicings of a progression on D-G-B or G-B-E. Under /practice/triads, so it
+// too must come BEFORE PRACTICE_SECTION in SECTIONS.
+const TRIADS_SECTION: Section = {
+  key: "triads",
+  num: "",
+  name: "Triads",
+  href: "/practice/triads",
+  group: "Guitar",
+  desc: "Progressions as triads · voice-leading · playback",
+  hotkey: "a",
+  match: (p) => p === "/practice/triads" || p.startsWith("/practice/triads/"),
+};
+
 const PRACTICE_SECTION: Section = {
   key: "practice",
   num: "",
@@ -235,6 +249,7 @@ export const SECTIONS: Section[] = (() => {
     HOOPS_SCORES_SECTION,
     HOOPS_SIM_SECTION,
     SCALE_HERO_SECTION,
+    TRIADS_SECTION,
     PRACTICE_SECTION,
     CHARTS_SECTION,
     CHRISTMAS_SECTION,
