@@ -217,6 +217,34 @@ export function getDb(): Database.Database {
     );
     CREATE INDEX IF NOT EXISTS idx_setlist_charts ON setlist_charts(setlist_id, sort_order);
 
+    -- The AI's reading of a chart (key, progression, sections, feel) — see
+    -- lib/chart-analysis.ts. content_hash is of the chart text it read, so an
+    -- edit makes it stale and the next tick reads it again. status 'ok' rows
+    -- carry reading_json; 'error' rows count attempts so a chart the model
+    -- can't read stops being retried.
+    CREATE TABLE IF NOT EXISTS chart_analysis (
+      chart_id     TEXT PRIMARY KEY REFERENCES charts(id) ON DELETE CASCADE,
+      content_hash TEXT NOT NULL,
+      status       TEXT NOT NULL,
+      reading_json TEXT,
+      model        TEXT,
+      error        TEXT,
+      attempts     INTEGER NOT NULL DEFAULT 0,
+      updated_at   TEXT NOT NULL
+    );
+    -- Earlier texts of a chart, kept whenever the house layout rewrote it (or
+    -- a restore replaced it), so any rewrite can be undone.
+    CREATE TABLE IF NOT EXISTS chart_versions (
+      id         TEXT PRIMARY KEY,
+      chart_id   TEXT NOT NULL REFERENCES charts(id) ON DELETE CASCADE,
+      title      TEXT NOT NULL,
+      artist     TEXT,
+      content    TEXT NOT NULL,
+      reason     TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_chart_versions ON chart_versions(chart_id, created_at);
+
     -- ── Books ───────────────────────────────────────────────────────────────
     -- The EPUB library + KOReader sync server (BOOKS_PLAN.md). Replaces the
     -- Stump deployment on the Mac Mini. Files live at data/books/<id>/ on the

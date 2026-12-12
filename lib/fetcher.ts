@@ -689,6 +689,16 @@ async function fetchAllSourcesImpl(db: Database.Database): Promise<FetchSummary>
     console.error("[fetcher] Release notification check failed:", err);
   }
 
+  // Charts: read any chord chart that has no fresh AI reading yet (the
+  // existing library after the first deploy, anything edited since). Not
+  // awaited, a few charts per cycle — see lib/chart-analysis.ts.
+  try {
+    const { backfillChartAnalyses } = await import("@/lib/chart-analysis");
+    void backfillChartAnalyses().catch((err) => console.error("[fetcher] Charts AI failed:", err));
+  } catch (err) {
+    console.error("[fetcher] Charts AI failed:", err);
+  }
+
   // Jobs: score any roles still waiting, settle their notifications, and look
   // for a collector that has gone quiet (lib/jobs/tick.ts). Not awaited — a
   // first run's scoring takes minutes and must not hold a feed refresh open.

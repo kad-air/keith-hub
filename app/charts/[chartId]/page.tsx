@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { isAuthenticated } from "@/lib/auth";
 import { getChart } from "@/lib/charts";
 import { getChartSetlistContexts } from "@/lib/setlists";
+import { getChartAnalysis, hasChartAiKey } from "@/lib/chart-analysis";
 import ChartViewerClient from "./ChartViewerClient";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +44,8 @@ export default async function ChartPage({
       chart={chart}
       setlists={setlists}
       readOnly={readOnly}
+      analysis={getChartAnalysis(chart)}
+      canRead={hasChartAiKey()}
     />
   );
 }

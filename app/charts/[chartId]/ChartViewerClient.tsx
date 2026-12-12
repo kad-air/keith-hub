@@ -9,6 +9,8 @@ import type { ChartSetlistContext } from "@/lib/setlists";
 import { parseChart, wrapBlock } from "@/lib/chord-wrap";
 import { LyricMatcher, extractLyricWords } from "@/lib/lyric-follow";
 import { ChartForm, type FormState } from "../ChartForm";
+import type { ChartAnalysisState } from "@/lib/chart-analysis";
+import { ChartInsights } from "@/components/charts/ChartInsights";
 
 // Autoscroll speeds in px/sec, slowest first. Seven fixed notches replacing
 // the old free-drag 8–160 slider — in practice only the bottom fifth of that
@@ -106,8 +108,13 @@ export default function ChartViewerClient({
   chart: initialChart,
   setlists,
   readOnly,
+  analysis,
+  canRead,
 }: {
   chart: Chart;
+  // The AI reading of the chart (key, loop, feel) and whether the hub can make one.
+  analysis: ChartAnalysisState;
+  canRead: boolean;
   // Every setlist this chart belongs to, with the song that follows it in
   // each. The ACTIVE one (from ?setlist=) is resolved client-side, not passed
   // down from the server: the offline SW cache holds one query-less render
@@ -1011,6 +1018,17 @@ export default function ChartViewerClient({
           </p>
         )}
       </header>
+
+      {!form && (
+        <ChartInsights
+          chart={chart}
+          analysis={analysis}
+          canRead={canRead}
+          online={online}
+          readOnly={readOnly}
+          onChart={setChart}
+        />
+      )}
 
       {form ? (
         <ChartForm

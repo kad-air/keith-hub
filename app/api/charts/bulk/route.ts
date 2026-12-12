@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createCharts, type ChartInput } from "@/lib/charts";
+import { backfillChartAnalyses } from "@/lib/chart-analysis";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     const charts = createCharts(valid);
+    // Read the new charts now rather than at the next poll cycle.
+    void backfillChartAnalyses(charts.length).catch((e) => console.error("[charts ai] bulk:", e));
     return NextResponse.json({ charts, skipped }, { status: 201 });
   } catch (err) {
     console.error("[api/charts/bulk POST] Error:", err);
