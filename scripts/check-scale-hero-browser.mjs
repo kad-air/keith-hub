@@ -106,7 +106,7 @@ await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero/level/
   const ok2 = m !== null && Number(m[1]) + Number(m[2]) + Number(m[3]) + Number(m[4]) === 5 && heard >= 2;
   console.log(`${ok2 ? "✓" : "✗"} play with the mic: ${m ? m[0] : played}`);
   if (!ok2) failed++;
-  const saved = await page.getByText(/^Saved/).first().innerText({ timeout: 5000 }).catch(() => "");
+  const saved = await page.getByText(/^Saved\.|^Saved on this phone/).first().innerText({ timeout: 10000 }).catch(() => "");
   console.log(`${saved ? "✓" : "✗"} the played run was saved: ${saved}`);
   if (!saved) failed++;
   await page.goto(`${BASE}/practice/scale-hero`);
@@ -142,19 +142,21 @@ await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero/level/
   console.log(`${jgood ? "✓" : "✗"} jam demo (target the changes): ${jtext.split("\n").slice(0, 3).join(" | ")}`);
   if (!jgood) failed++;
   await page.getByRole("button", { name: "Play again", exact: true }).click();
-  await page.getByText(/^Saved/).waitFor({ timeout: 30000 }).catch(() => {});
-  const jsaved = (await page.getByText(/^Saved/).count()) > 0;
-  console.log(`${jsaved ? "✓" : "✗"} a played jam was saved (scored on the server)`);
-  if (!jsaved) failed++;
-
+  // The run takes ~8 s; the coach is offered on a played run's results.
   const coachBtn = await page
     .getByRole("button", { name: /ask the coach/i })
-    .waitFor({ timeout: 8000 })
+    .waitFor({ timeout: 30000 })
     .then(() => true)
-    .catch((e) => { console.log(String(e).slice(0, 600)); return false; });
+    .catch(() => false);
   console.log(`${coachBtn ? "✓" : "✗"} a played run offers the coach (not pressed: it would call the API)`);
-  if (!coachBtn) console.log((await page.getByRole("region", { name: "Results" }).innerText().catch(() => "no results")).slice(0, 400));
   if (!coachBtn) failed++;
+  const jsaved = await page
+    .getByText(/^Saved\.|^Saved on this phone/)
+    .waitFor({ timeout: 10000 })
+    .then(() => true)
+    .catch(() => false);
+  console.log(`${jsaved ? "✓" : "✗"} a played jam was saved (scored on the server)`);
+  if (!jsaved) failed++;
 
   // Tier 13 in a jam: the six-part rating.
   await page.goto(`${BASE}/practice/scale-hero/jam?prog=Blues%7C4&key=A&bpm=160&loops=2&bpc=1&tier=solo&box=blues&pos=2`);
