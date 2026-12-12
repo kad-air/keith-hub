@@ -10,7 +10,7 @@
 // Pure, imports only sibling modules with .ts specifiers: check:chords runs it.
 
 import { KEY_NAMES, parseRoman } from "./roman.ts";
-import { parseChordName, pcName, QUALITIES, type ChordQualityId, type ParsedChord } from "./chords.ts";
+import { parseChordName, pcName, QUALITIES, transposeChordName, voicingsFor, type ChordQualityId, type ParsedChord } from "./chords.ts";
 
 export type Mode = "major" | "minor";
 export type SongKey = { tonic: number; mode: Mode };
@@ -231,4 +231,59 @@ export function practiceLinks(r: Pick<ChartReading, "progression" | "key" | "bpm
   if (r.skaFit && triads.every((t) => t.q === "maj" || t.q === "min"))
     links.push({ tool: "ska", label: "Skank it", blurb: "Chop the changes on the upbeat", href: `/practice/ska?${q()}` });
   return links;
+}
+
+// ── Capo and transposition ──────────────────────────────────────────────────
+
+/** Sharps or flats for chord names in this key (the flat-side keys spell with flats). */
+export function flatsFor(k: SongKey): boolean {
+  return [5, 10, 3, 8, 1].includes(relativeMajor(k));
+}
+
+export function shiftKey(k: SongKey, semis: number): SongKey {
+  return { tonic: (((k.tonic + semis) % 12) + 12) % 12, mode: k.mode };
+}
+
+/** How friendly a chord is to play: 2 = an open chord, 1 = a shape within the first five frets, 0 = up the neck. */
+export function chordEase(name: string): number {
+  const c = parseChordName(name);
+  if (!c) return 0;
+  const v = voicingsFor(c)[0];
+  if (!v) return 0;
+  if (v.source === "open") return 2;
+  const top = Math.max(0, ...v.frets);
+  return top <= 5 ? 1 : 0;
+}
+
+export type CapoOption = { capo: number; shift: number; shapesKey: SongKey; ease: number };
+
+/**
+ * For a song that SOUNDS in `sounding`, every capo 0–7 and the chord shapes
+ * it puts under the fingers (the chart's chords moved down by the capo),
+ * scored by how many of those shapes are open chords. Best first; ties go to
+ * the lower capo.
+ */
+export function capoOptions(chords: string[], written: SongKey, chartCapo: number, transpose: number): CapoOption[] {
+  const out: CapoOption[] = [];
+  for (let capo = 0; capo <= 7; capo++) {
+    const shift = transpose + chartCapo - capo;
+    const shapesKey = shiftKey(written, shift);
+    const flats = flatsFor(shapesKey);
+    const names = chords.map((n) => transposeChordName(n, shift, flats));
+    const ease = names.length ? names.reduce((a, n) => a + chordEase(n), 0) / (2 * names.length) : 0;
+    out.push({ capo, shift, shapesKey, ease });
+  }
+  return out.sort((a, b) => b.ease - a.ease || a.capo - b.capo);
+}
+
+// ── Tempo-paced scrolling ───────────────────────────────────────────────────
+
+/**
+ * Roughly how long the chart lasts when played: one bar per chord on the
+ * page (the common way charts are written), at the reading's tempo. A guess
+ * the player nudges, never a claim — the viewer says so.
+ */
+export function songSeconds(chordCount: number, bpm: number, timeSignature: string): number {
+  const beats = Number(timeSignature.split("/")[0]) || 4;
+  return Math.max(60, Math.min(900, (chordCount * beats * 60) / bpm));
 }
