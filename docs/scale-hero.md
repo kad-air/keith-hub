@@ -129,10 +129,30 @@ mic ─getUserMedia─▶ AudioContext ─▶ capture worklet ──MessagePort�
   (`currentTime − outputLatency`), so a gem crosses the line as its click
   sounds. **Demo** mode plays the chart on a Karplus-Strong pluck
   (`game/synth.ts`) and judges each note as its gem arrives; no mic.
-- **Levels** (`lib/scale-hero/levels.ts`): the ladder from the brief. Each
-  level is a shape + order + tempo + OK window + octave rule; windows only
-  tighten going up (pinned). Level 1 is always open; a level opens once the
-  one before has a star. A locked level can still be played for practice.
+- **Levels** (`lib/scale-hero/levels.ts`): 36 levels in five sections
+  (`CHAPTERS`): Box 1 in A, Box 1 in every key, All five boxes, More scales,
+  Improvise. Each level is a shape + order + tempo + OK window + octave rule;
+  windows only tighten through the first section (pinned). 🔴 A level's `id`
+  is stable (saved runs and progress point at it) and its NUMBER on screen is
+  its position (`levelNumber`): levels 14–36 were added 2026-12-12 between
+  the original 13, so ids and numbers differ. Level 1 is always open; a level
+  opens once the one before it in the ladder has a star, and a level that
+  already has a star stays open (so inserting levels never locks earned
+  ones). A locked level can still be played for practice.
+- **Boxes** (`lib/scale-hero/boxes.ts`): the five two-notes-a-string
+  pentatonic boxes, built from the scale (box N starts on the scale's Nth note
+  on the low E). A box is stored as a fret window, because `shape()` over
+  that window is exactly the box: the check proves it for every key, both
+  pentatonics and every placement, plus that neighbouring boxes interlock and
+  the five tile frets 1–12. Blues uses the minor boxes. Free play's position
+  list is the boxes for these scales.
+- **Endless** (`boxes.ts` rules, page `/endless`): round after round in a
+  random key, scale and box from the player's choices (never the same round
+  twice running, a new key whenever possible, the placement nearest the hand),
+  2.5 s to read it and move, then the count-in. A clean round (the speed
+  ladder's rule) can add 2 bpm; it runs until Stop. Played rounds are saved as
+  free-play runs (pattern marked `endless`); options and the best clean
+  streak live in localStorage. "Watch 2 rounds" is a demo.
 - **Speed ladder** (`lib/scale-hero/speed.ts`, page `/speed?…`): loops one
   pattern, +4 bpm (2–10) after each clean pass (≥ 90 % accuracy and at most
   one miss), ends after two failed passes in a row; the session (every pass)
@@ -335,3 +355,9 @@ ladder is cached locally too.
   under reduced motion), the one-time headphones hint, the highway sized to
   the screen, every page cached for offline play. The browser check adds a
   no-sideways-scroll sweep over 11 pages at five screen sizes.
+- Pentatonic track (after Keith asked for more beginner and intermediate
+  minor pentatonic, 2026-12-12): 23 new levels (36 in five sections), the five
+  boxes in every key, Endless mode, box names in Free play. The check adds
+  the boxes against the textbook shapes and each other, the ladder's sections
+  and unlock rule, and Endless's picking rules; the browser check runs two
+  Endless demo rounds and reads the new ladder.

@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { levelById } from "@/lib/scale-hero/levels";
+import { levelById, levelNumber } from "@/lib/scale-hero/levels";
 import { streakFrom, localDay } from "@/lib/scale-hero/streak";
 import type { LadderRow, RunRow, SpeedBest } from "@/lib/scale-hero/store";
 import { toQuery, type PatternParams } from "@/lib/scale-hero/patternParams";
@@ -62,7 +62,7 @@ export function ProgressClient() {
                   className={`block rounded border p-1.5 text-center ${unlocked ? "border-rule/60 bg-ink-raised/30" : "border-rule/30 opacity-50"}`}
                   title={`${level.title}${progress ? ` · best ${progress.bestAccuracy}%` : ""}`}
                 >
-                  <span className="block font-display text-lg text-cream">{level.id}</span>
+                  <span className="block font-display text-lg text-cream">{levelNumber(level.id)}</span>
                   <span className="block text-[0.65rem] tracking-wider" aria-label={`${progress?.bestStars ?? 0} stars`}>
                     <span className="text-cat-practice">{"★".repeat(progress?.bestStars ?? 0)}</span>
                     <span className="text-cream-dimmer/60">{"★".repeat(3 - (progress?.bestStars ?? 0))}</span>
@@ -109,7 +109,7 @@ export function ProgressClient() {
                 {data.recent.map((r) => (
                   <tr key={r.id} className="border-t border-rule/30">
                     <td className="py-1 pr-2">{new Date(r.playedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</td>
-                    <td className="py-1 pr-2 text-cream">{r.levelId ? `Level ${r.levelId}${levelById(r.levelId) ? `: ${levelById(r.levelId)!.title}` : ""}` : r.kind === "improv" ? "Jam" : "Free play"}</td>
+                    <td className="py-1 pr-2 text-cream">{r.levelId ? `Level ${levelNumber(r.levelId) || r.levelId}${levelById(r.levelId) ? `: ${levelById(r.levelId)!.title}` : ""}` : r.kind === "improv" ? "Jam" : "Free play"}</td>
                     <td className="py-1 pr-2">{r.bpm} bpm</td>
                     <td className="py-1 pr-2 text-right">{r.accuracy}%</td>
                     <td className="py-1 text-right text-cat-practice">{"★".repeat(r.stars)}</td>

@@ -173,6 +173,27 @@ await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero/level/
   const l11 = chips.replace(/\s+/g, " ").includes("Am") && chips.includes("G") && chips.includes("F");
   console.log(`${l11 ? "✓" : "✗"} level 11 shows its progression: ${chips.replace(/\s+/g, " ")}`);
   if (!l11) failed++;
+
+  // The longer ladder: five sections, 36 levels numbered by position.
+  await page.goto(`${BASE}/practice/scale-hero`);
+  const sections = await page.locator("main section h2").allInnerTexts();
+  const levelLinks = await page.locator("main section ol > li").count();
+  const lgood = sections.length === 5 && /box 1 in a/i.test(sections[0]) && levelLinks === 36;
+  console.log(`${lgood ? "✓" : "✗"} the ladder: ${sections.length} sections, ${levelLinks} levels`);
+  if (!lgood) failed++;
+
+  // Endless: two demo rounds in random keys and boxes, fast.
+  await page.goto(`${BASE}/practice/scale-hero/endless`);
+  await page.evaluate(() => localStorage.setItem("scale-hero:endless:v1", JSON.stringify({ bpm: 180, perBeat: 2, boxes: [1, 2, 3, 4, 5] })));
+  await page.reload();
+  await page.getByRole("button", { name: /^Watch 2 rounds$/ }).click();
+  const first = await page.getByTestId("endless-round").innerText({ timeout: 8000 }).catch(() => "");
+  const er = page.getByRole("region", { name: "Endless results" });
+  const ergood = await er.waitFor({ timeout: 45000 }).then(() => true).catch(() => false);
+  const etext = ergood ? await er.innerText() : "";
+  const egood = /box [1-5]/.test(first) && /2 rounds · 100%/.test(etext) && etext.includes("not saved");
+  console.log(`${egood ? "✓" : "✗"} endless demo: "${first}" then ${etext.split("\n")[0]}`);
+  if (!egood) failed++;
 });
 
 // Fits every screen it will meet: a folding phone's narrow cover screen (280),
@@ -184,6 +205,8 @@ await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero", asyn
     "/practice/scale-hero/level/3",
     "/practice/scale-hero/level/12",
     "/practice/scale-hero/level/13",
+    "/practice/scale-hero/level/26",
+    "/practice/scale-hero/endless",
     "/practice/scale-hero/free",
     "/practice/scale-hero/jam",
     "/practice/scale-hero/speed?level=5",

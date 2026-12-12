@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SpeedClient } from "@/components/scale-hero/SpeedClient";
-import { levelById } from "@/lib/scale-hero/levels";
+import { levelById, levelNumber } from "@/lib/scale-hero/levels";
 import { fromQuery, toQuery, type PatternParams } from "@/lib/scale-hero/patternParams";
 
 export const metadata: Metadata = { title: "Speed ladder — Scale Hero — hub" };
@@ -25,7 +25,7 @@ export default function SpeedPage({ searchParams }: { searchParams: SP }) {
       okMs: level.okMs,
       exactOctave: level.exactOctave,
     };
-    return <SpeedClient pattern={p} backHref={`/practice/scale-hero/level/${level.id}`} backLabel={`Level ${level.id}`} />;
+    return <SpeedClient pattern={p} backHref={`/practice/scale-hero/level/${level.id}`} backLabel={`Level ${levelNumber(level.id)}`} />;
   }
   const p = fromQuery(searchParams);
   return <SpeedClient pattern={p} backHref={`/practice/scale-hero/free?${toQuery(p)}`} backLabel="Free play" />;

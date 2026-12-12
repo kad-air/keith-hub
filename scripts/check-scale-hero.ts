@@ -15,21 +15,22 @@ import { makeTimeline, timeChart } from "../lib/scale-hero/timeline.ts";
 import Database from "better-sqlite3";
 import { SCALE_HERO_SCHEMA } from "../lib/scale-hero/schema.ts";
 import { getLadder, recordRun, seedLevels, validateRun, recentRuns } from "../lib/scale-hero/store.ts";
-import { LEVELS, levelChart, unlockedLevels, levelPatternKey } from "../lib/scale-hero/levels.ts";
+import { LEVELS, CHAPTERS, levelById, levelChart, levelNumber, unlockedLevels, levelPatternKey } from "../lib/scale-hero/levels.ts";
 import { afterPass, startLadder, isClean } from "../lib/scale-hero/speed.ts";
 import { streakFrom } from "../lib/scale-hero/streak.ts";
 import { fromQuery, toQuery, chartFor, keyOf, DEFAULT_PATTERN } from "../lib/scale-hero/patternParams.ts";
 import { positionsFor } from "../lib/scale-hero/patterns.ts";
+import { boxNotes, boxPlacements, boxesFor, boxOf, boxWindow, pickRound, roundChart, normEndless, afterRound, startEndless, endlessSummary, DEFAULT_ENDLESS, type Round } from "../lib/scale-hero/boxes.ts";
 import { recordSpeedSession, validateSpeedSession, getSpeedBests, activityTimes } from "../lib/scale-hero/store.ts";
 import { NoteTracker, latencyFromPlayAlong, type NoteEvent } from "../lib/scale-hero/noteEvents.ts";
 import { nearestOpenString, noteLabel, freqToMidi } from "../lib/scale-hero/notes.ts";
 import { noiseFloorFrom, normalizeSettings } from "../lib/scale-hero/settings.ts";
 import { ALL_PROGRESSIONS } from "../lib/music/progressions.ts";
-import { parseRoman, resolveProgression } from "../lib/music/roman.ts";
+import { parseRoman, resolveProgression, keyPc, KEY_NAMES } from "../lib/music/roman.ts";
 import { addNoise, midiFreq, renderPlucks, rng } from "./lib/scale-hero-synth.ts";
 import { makeBacking, spanAt, isBleed, attacks, voiceChord, bassRoot } from "../lib/scale-hero/backing.ts";
 import { NoteLog, chordsOf, demoSolo, gridOf, keySet, scoreImprov, type ImprovSpec, type PlayedNote } from "../lib/scale-hero/improv.ts";
-import { levelImprovSpec, levelById } from "../lib/scale-hero/levels.ts";
+import { levelImprovSpec } from "../lib/scale-hero/levels.ts";
 import { recordImprovRun, validateImprovRun } from "../lib/scale-hero/store.ts";
 import { scoreSolo, phrasesOf, SOLO_WEIGHTS, SOLO_MIN_NOTES } from "../lib/scale-hero/improv.ts";
 import { coachPrompt, takeCoachAllowance, COACH_MAX_NOTES, COACH_SYSTEM } from "../lib/scale-hero/coach.ts";
@@ -43,6 +44,12 @@ function ok(cond: boolean, msg: string): void {
     failures++;
     console.error(`  ✗ ${msg}`);
   }
+}
+function midiOf(s: 1 | 2 | 3 | 4 | 5 | 6, f: number): number {
+  return [0, 64, 59, 55, 50, 45, 40][s] + f;
+}
+function BOX_ALL(key: string, scale: "minorPentatonic" | "majorPentatonic"): string[] {
+  return [1, 2, 3, 4, 5].flatMap((b) => boxPlacements(key, scale, b).flatMap((w) => shape(key, scale, w.lo, w.hi).map((n) => `${n.string}:${n.fret}`)));
 }
 function section(name: string): void {
   console.log(`· ${name}`);
@@ -471,13 +478,16 @@ section("13. End to end: a player 80 ms late with a few ms of jitter scores thre
 // ---------------------------------------------------------------------------
 section("14. Levels, saved runs and progress (throwaway database, the real store)");
 {
-  ok(LEVELS.every((l, i) => l.id === i + 1), "level ids run 1..n");
+  ok(new Set(LEVELS.map((l) => l.id)).size === LEVELS.length && LEVELS[0].id === 1, "level ids are unique and level 1 comes first");
   ok(levelChart(LEVELS[0]).map((n) => n.midi).join() === "45,48,50,52,55", "level 1 is the first five notes of box 1, up");
   ok(levelChart(LEVELS[1]).map((n) => n.midi).join() === "55,52,50,48,45", "level 2 is the same five, down");
-  ok(levelChart(LEVELS[2]).length === 23, "level 3 is the whole box up and down");
-  const charted = LEVELS.filter((l) => !l.improv);
-  ok(charted.every((l, i) => i === 0 || l.okMs <= charted[i - 1].okMs), "windows only tighten up the ladder");
-  ok([...unlockedLevels({})].join() === "1" && [...unlockedLevels({ 1: 1 })].join() === "1,2" && [...unlockedLevels({ 1: 0, 2: 3 })].join() === "1", "unlock rule");
+  ok(levelChart(levelById(3)!).length === 23, "level 3 is the whole box up and down");
+  const first = LEVELS.filter((l) => l.chapter === CHAPTERS[0].title && !l.improv);
+  ok(first.every((l, i) => i === 0 || l.okMs <= first[i - 1].okMs), "windows only tighten through the first chapter");
+  ok(LEVELS.every((l) => l.okMs >= 100 && l.okMs <= 250), "every window between ±100 and ±250 ms");
+  const u = (s: Record<number, number>) => [...unlockedLevels(s)].join();
+  ok(u({}) === "1" && u({ 1: 1 }) === "1,2" && u({ 1: 1, 2: 1 }) === "1,2,14", `unlock rule follows ladder order: ${u({ 1: 1, 2: 1 })}`);
+  ok(u({ 1: 0, 2: 3 }) === "1,2,14", "a level that already has a star stays open, and opens the next (levels inserted later don't lock earned ones)");
 
   const db = new Database(":memory:");
   db.exec(SCALE_HERO_SCHEMA);
@@ -514,7 +524,7 @@ section("14. Levels, saved runs and progress (throwaway database, the real store
   const ladder = getLadder(db);
   const l1 = ladder[0];
   ok(l1.progress?.bestStars === 1 && l1.progress.bestAccuracy === 75 && l1.progress.plays === 2, `level 1 progress: ${JSON.stringify(l1.progress)}`);
-  ok(ladder[1].unlocked && !ladder[2].unlocked, "level 2 open, level 3 not");
+  ok(ladder[1].unlocked && !ladder[2].unlocked, "level 2 open, the one after it not");
   ok(recentRuns(db).length === 2 && recentRuns(db)[0].accuracy === 10, "recent runs, newest first");
   // Refusals.
   const bad: [string, Record<string, unknown>][] = [
@@ -533,17 +543,17 @@ section("14. Levels, saved runs and progress (throwaway database, the real store
 // ---------------------------------------------------------------------------
 section("15. Levels 4-10, the speed ladder, free-play patterns, the streak");
 {
-  ok(LEVELS.filter((l) => !l.improv).length === 10, `ten charted levels, got ${LEVELS.length}`);
+  ok(LEVELS.filter((l) => !l.improv).length === 32, `32 charted levels, got ${LEVELS.filter((l) => !l.improv).length}`);
   for (const l of LEVELS) {
     const c = levelChart(l);
     ok(c.length >= 5 && c.every((n) => n.fret >= 0 && n.fret <= 15), `level ${l.id}: ${c.length} playable notes`);
     ok(c.every((n, i) => i === 0 || n.beat > c[i - 1].beat), `level ${l.id}: beats strictly increase`);
   }
-  ok(LEVELS.filter((l) => l.id >= 4 && !l.improv).every((l) => l.exactOctave), "exact octave from level 4");
-  const g = levelChart(LEVELS[5]);
+  ok(LEVELS.slice(LEVELS.findIndex((l) => l.id === 4)).filter((l) => !l.improv).every((l) => l.exactOctave), "exact octave from level 4 on");
+  const g = levelChart(levelById(6)!);
   ok(g[0].midi === 43 && Math.max(...g.map((n) => n.midi)) === 67, "level 6 is G2 to G4 and back");
-  ok(levelChart(LEVELS[8])[0].fret === 0, "level 9 is in open position");
-  ok(levelChart(LEVELS[9]).some((n) => n.midi % 12 === 3), "level 10 has the blue note (E flat)");
+  ok(levelChart(levelById(9)!)[0].fret === 0, "level 9 is in open position");
+  ok(levelChart(levelById(10)!).some((n) => n.midi % 12 === 3), "level 10 has the blue note (E flat)");
 
   // Speed ladder rules.
   ok(isClean(90, 1) && !isClean(89.9, 0) && !isClean(95, 2), "clean = 90% and at most one miss");
@@ -567,7 +577,7 @@ section("15. Levels 4-10, the speed ladder, free-play patterns, the streak");
   ok(junk.key === "A" && junk.scale === "minorPentatonic" && junk.perBeat === 1 && junk.bpm === 70 && junk.order === "updown", "junk falls back to defaults");
   ok(chartFor(p).length > 10, "a free pattern builds");
   ok(positionsFor("A", "minorPentatonic").map((x) => x.lo).join() === "0,3,5,8,10,12", "A minor pentatonic: five boxes from the low E notes, 0-12");
-  ok(keyOf({ ...DEFAULT_PATTERN, perBeat: 2, bpm: 99, okMs: 99 }) === levelPatternKey(LEVELS[4]), "level 5 and the same free pattern share a speed best (tempo and window aren't part of the key)");
+  ok(keyOf({ ...DEFAULT_PATTERN, perBeat: 2, bpm: 99, okMs: 99 }) === levelPatternKey(levelById(5)!), "level 5 and the same free pattern share a speed best (tempo and window aren't part of the key)");
 
   // Speed sessions in the store.
   const db = new Database(":memory:");
@@ -715,7 +725,7 @@ section("16. Backing tracks, the bleed filter, improvisation tiers 11-12, jams")
   const v = validateImprovRun(run);
   ok(v.ok && v.run.spec.progression === lvl11.progression && v.run.spec.tier === "key", "a level run takes the level's spec, not the client's");
   const rec = recordImprovRun(db, (v as { run: Parameters<typeof recordImprovRun>[1] }).run);
-  ok(rec.score === 100 && rec.stars === 3 && rec.unlocked === 12 && !rec.duplicate, `level 11 scored on the server: ${JSON.stringify({ s: rec.score, st: rec.stars, u: rec.unlocked })}`);
+  ok(rec.score === 100 && rec.stars === 3 && rec.unlocked === 36 && !rec.duplicate, `level 11 scored on the server: ${JSON.stringify({ s: rec.score, st: rec.stars, u: rec.unlocked })}`);
   ok(recordImprovRun(db, (v as { run: Parameters<typeof recordImprovRun>[1] }).run).duplicate, "a resend is a no-op");
   ok(!validateImprovRun({ ...run, levelId: 5 }).ok, "a charted level isn't an improv level");
   const jam = { ...run, clientId: "improv-0002", levelId: null, spec: jamSpec(DEFAULT_JAM), notes: demoSolo(jamSpec(DEFAULT_JAM)) };
@@ -791,6 +801,113 @@ section("17. Tier 13: rating a solo, and the coach's prompt and allowance");
   ok((db.prepare("SELECT COUNT(*) n FROM kv").get() as { n: number }).n === 1, "old days are swept");
   const v = validateImprovRun({ clientId: "solo-run-01", levelId: 13, notes: demo, latencyMs: 0, playedAt: "2026-12-12T19:00:00Z" });
   ok(v.ok && v.run.spec.tier === "solo", "a level-13 run validates with the level's spec");
+}
+
+// ---------------------------------------------------------------------------
+section("18. The pentatonic track: five boxes in every key, the longer ladder, Endless mode");
+{
+  // Boxes against the textbook: A minor pentatonic box 1 is frets 5/8, 5/7, 5/7, 5/7, 5/8, 5/8.
+  const a1 = boxNotes("A", "minorPentatonic", 1).map((n) => `${n.string}:${n.fret}`).join(" ");
+  ok(a1 === "6:5 6:8 5:5 5:7 4:5 4:7 3:5 3:7 2:5 2:8 1:5 1:8", `A box 1 is the textbook shape: ${a1}`);
+  const a2 = boxNotes("A", "minorPentatonic", 2).map((n) => `${n.string}:${n.fret}`).join(" ");
+  ok(a2 === "6:8 6:10 5:7 5:10 4:7 4:10 3:7 3:9 2:8 2:10 1:8 1:10", `A box 2 matches level 8's description: ${a2}`);
+  let windows = 0;
+  let mismatched = 0;
+  let tiled = 0;
+  for (const key of KEY_NAMES) {
+    for (const scale of ["minorPentatonic", "majorPentatonic"] as const) {
+      const pcs = new Set(SCALES[scale].intervals.map((i) => (keyPc(key) + i) % 12));
+      for (let b = 1; b <= 5; b++) {
+        const places = boxPlacements(key, scale, b);
+        if (!places.length) mismatched++;
+        for (const w of places) {
+          windows++;
+          // The window, through the ordinary shape() every level uses, IS the box.
+          const up = [0, 1].find((k) => Math.min(...boxNotes(key, scale, b, k).map((n) => n.fret)) === w.lo) ?? -1;
+          const want = boxNotes(key, scale, b, up).map((n) => `${n.string}:${n.fret}`).join(" ");
+          const got = shape(key, scale, w.lo, w.hi).map((n) => `${n.string}:${n.fret}`).join(" ");
+          if (got !== want) mismatched++;
+          const notes = shape(key, scale, w.lo, w.hi);
+          if (notes.length !== 12 || !notes.every((n) => pcs.has(n.midi % 12)) || w.hi - w.lo > 4) mismatched++;
+        }
+        // Box b's top note on each string is box b+1's bottom note on it: the boxes interlock.
+        const nb = (b % 5) + 1;
+        const x = boxNotes(key, scale, b);
+        const k = [-1, 0, 1].find((o) => boxNotes(key, scale, nb, o)[0].midi === x[1].midi);
+        if (k === undefined) mismatched++;
+        const y = boxNotes(key, scale, nb, k ?? 0);
+        for (const s of [6, 5, 4, 3, 2, 1]) {
+          const top = x.filter((n) => n.string === s)[1].midi;
+          const bottom = y.filter((n) => n.string === s)[0].midi;
+          if (top !== bottom) mismatched++;
+        }
+      }
+      // Together the five boxes reach every scale note on frets 0..12 of every string.
+      const covered = new Set(BOX_ALL(key, scale));
+      let missing = 0;
+      for (const s of [6, 5, 4, 3, 2, 1] as const) for (let f = 1; f <= 12; f++) if (pcs.has((midiOf(s, f)) % 12) && !covered.has(`${s}:${f}`)) missing++;
+      if (!missing) tiled++;
+    }
+  }
+  ok(mismatched === 0 && windows >= 120, `every box in every key, both scales (${windows} placements): its window is exactly the two-a-string box, twelve notes, interlocking with the next`);
+  ok(tiled === 24, `the five boxes tile frets 1-12 in all 24 key/scale pairs (${tiled}); an open string can belong to a box that would need fret -1`);
+  ok(boxWindow("A", "minorPentatonic", 4, 13).lo === 12 && boxWindow("A", "minorPentatonic", 4).lo === 0, "a box's placement near the hand, or its lowest");
+  ok(boxOf("A", "minorPentatonic", 9, 13) === 3 && boxOf("A", "minorPentatonic", 5, 9) === null && boxOf("A", "major", 5, 8) === null, "boxOf names a window that is a box, and only that");
+  ok(boxesFor("C", "blues").length === boxesFor("C", "minorPentatonic").length, "blues offers the minor boxes");
+  ok(shape("A", "blues", 5, 8).filter((n) => n.midi % 12 === 3).length === 2, "the A blues box 1 window adds the two flat fives in it");
+
+  // The longer ladder.
+  ok(LEVELS.length === 36 && CHAPTERS.length === 5, `36 levels in 5 sections, got ${LEVELS.length}`);
+  ok(LEVELS.filter((l) => l.scale === "minorPentatonic" && !l.improv).length >= 22, "most of it is minor pentatonic");
+  const fiveBoxes = LEVELS.filter((l) => l.chapter === "All five boxes");
+  ok(fiveBoxes.every((l) => boxOf(l.key, l.scale, l.lo, l.hi) !== null), "every level in All five boxes is a true box");
+  ok(new Set(fiveBoxes.filter((l) => l.key === "A").map((l) => boxOf(l.key, l.scale, l.lo, l.hi))).size === 4, "boxes 2 to 5 in A (box 1 is the first chapter)");
+  const keyCh = LEVELS.filter((l) => l.chapter === "Box 1 in every key");
+  ok(keyCh.every((l) => boxOf(l.key, l.scale, l.lo, l.hi) === 1) && new Set(keyCh.map((l) => l.key)).size === 6, "Box 1 in every key: six keys, all box 1");
+  ok(LEVELS.filter((l) => l.chapter === CHAPTERS[0].title).every((l) => l.key === "A" && boxOf("A", "minorPentatonic", l.lo, l.hi) === 1), "the first chapter stays in A box 1");
+  ok(levelNumber(1) === 1 && levelNumber(14) === 3 && levelNumber(13) === 36, "the ladder number is the position, not the id");
+  ok(levelChart(levelById(14)!).map((n) => n.midi).join() === "45,48,50,52,55,57,55,52,50,48,45", "root to root is A2..A3 and back");
+  for (const l of LEVELS.filter((l) => !l.improv && l.fromRoot)) {
+    const c = levelChart(l);
+    ok(c[0].midi % 12 === keyPc(l.key) && Math.max(...c.map((n) => n.midi)) === c[0].midi + 12 * (l.octaves ?? 1), `level ${l.id} runs root to root, ${l.octaves} octave(s)`);
+  }
+
+  // Endless mode.
+  ok(JSON.stringify(normEndless("junk")) === JSON.stringify(DEFAULT_ENDLESS) && normEndless({ boxes: [9, 2, 2], keys: ["H"], perBeat: 2 }).boxes.join() === "2", "options are sanitised");
+  ok(DEFAULT_ENDLESS.scales.join() === "minorPentatonic" && DEFAULT_ENDLESS.keys.length === 12, "default: minor pentatonic, all twelve keys");
+  let seed = 7;
+  const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const opts = normEndless({ boxes: [1, 2, 3, 4, 5] });
+  let prev: Round | null = null;
+  let repeats = 0;
+  let sameKey = 0;
+  let farJumps = 0;
+  const seenKeys = new Set<string>();
+  const seenBoxes = new Set<number>();
+  for (let i = 0; i < 600; i++) {
+    const r = pickRound(opts, prev, rand);
+    if (prev && r.key === prev.key && r.box === prev.box) repeats++;
+    if (prev && r.key === prev.key) sameKey++;
+    if (prev && boxPlacements(r.key, r.scale, r.box).length > 1 && Math.abs(r.lo - prev.lo) > 7) farJumps++;
+    if (shape(r.key, r.scale, r.lo, r.hi).length !== 12) repeats += 1000;
+    seenKeys.add(r.key);
+    seenBoxes.add(r.box);
+    prev = r;
+  }
+  ok(repeats === 0 && sameKey === 0, `600 rounds: never the same round twice running, never the same key (${repeats}, ${sameKey})`);
+  ok(seenKeys.size === 12 && seenBoxes.size === 5, "every key and every box comes up");
+  ok(farJumps === 0, "a box with two places on the neck takes the one nearer the hand");
+  const one = normEndless({ keys: ["E"], boxes: [1] });
+  const r1 = pickRound(one, null, rand);
+  ok(pickRound(one, r1, rand).key === "E" && r1.lo === 0, "one choice is allowed to repeat");
+  ok(roundChart(r1, { order: "updown", perBeat: 1 }).length === 23, "a round is the whole box up and down");
+  let es = startEndless(opts);
+  es = afterRound(es, r1, 95, 0, true, 2);
+  es = afterRound(es, r1, 96, 1, true, 2);
+  es = afterRound(es, r1, 60, 6, false, 2);
+  ok(es.bpm === 64 && es.streak === 0 && es.bestStreak === 2 && es.rounds.length === 3, `clean rounds speed it up, a miss resets the streak: ${JSON.stringify({ bpm: es.bpm, s: es.streak, b: es.bestStreak })}`);
+  const sum = endlessSummary(es);
+  ok(sum.rounds === 3 && sum.clean === 2 && sum.avg === 84 && sum.weakest.length === 1 && sum.weakest[0].accuracy === 84, `summary ${JSON.stringify(sum)}`);
 }
 
 console.log(`\nscale-hero: ${passes} passed, ${failures} failed`);

@@ -153,11 +153,11 @@ export function patternKey(p: {
 }
 
 /** "A minor pentatonic, frets 5–8, up and down in eighths". */
-export function patternLabel(p: Parameters<typeof patternKey>[0]): string {
+export function patternLabel(p: Parameters<typeof patternKey>[0] & { box?: number | null }): string {
   const ord = { up: "up", down: "down", updown: "up and down", downup: "down and up" }[p.order];
   const seq = p.sequence && p.sequence !== "straight" ? ` in ${p.sequence}` : "";
   const sub = { 1: "quarters", 2: "eighths", 3: "triplets", 4: "sixteenths" }[p.perBeat] ?? `${p.perBeat} a beat`;
-  const win = p.lo === 0 ? "open position" : `frets ${p.lo}–${p.hi}`;
+  const win = (p.box ? `box ${p.box}, ` : "") + (p.lo === 0 ? "open position" : `frets ${p.lo}–${p.hi}`);
   const oct = p.fromRoot && p.octaves ? `, ${p.octaves} octave${p.octaves > 1 ? "s" : ""}` : "";
   return `${p.key} ${SCALES[p.scale].name}, ${win}${oct}, ${ord}${seq}, ${sub}`;
 }

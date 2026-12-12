@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { RunResults } from "@/lib/scale-hero/judge";
 import type { ImprovResult, PlayedNote } from "@/lib/scale-hero/improv";
-import { levelById, levelChart, levelImprovSpec, levelRootPc } from "@/lib/scale-hero/levels";
+import { levelById, levelNumber, levelChart, levelImprovSpec, levelRootPc } from "@/lib/scale-hero/levels";
 import type { RecordResult } from "@/lib/scale-hero/store";
 import type { RunMode } from "./game/engine";
 import { GameView } from "./game/GameView";
@@ -61,7 +61,7 @@ export function LevelClient({ id }: { id: number }) {
     <article className="mx-auto max-w-[720px] px-4 pb-24 pt-6 sm:px-6 lg:max-w-[960px]">
       <ScaleHeroNav />
       <p className="font-mono text-[0.7rem] uppercase tracking-kicker text-cream-dimmer">
-        <Link href="/practice/scale-hero" className="hover:underline">Levels</Link> · {level.id}
+        <Link href="/practice/scale-hero" className="hover:underline">Levels</Link> · {level.chapter} · {levelNumber(level.id)}
       </p>
       <h1 className="font-display text-2xl text-cream">{level.title}</h1>
       <p className="mt-1 text-sm text-cream-dim">{level.how}</p>
@@ -79,7 +79,7 @@ export function LevelClient({ id }: { id: number }) {
       )}
       {locked && (
         <p className="mt-3 rounded border border-rule/60 p-3 text-sm text-cream-dim">
-          This level opens once level {id - 1} has a star. You can still play it for practice.
+          This level opens once level {levelNumber(id) - 1} has a star. You can still play it for practice.
         </p>
       )}
       <div className="mt-4">
@@ -104,7 +104,7 @@ export function LevelClient({ id }: { id: number }) {
             <>
               {" "}
               <Link href={`/practice/scale-hero/level/${saved.unlocked}`} className="text-cat-practice underline">
-                Level {saved.unlocked} is open: {levelById(saved.unlocked)!.title} →
+                Level {levelNumber(saved.unlocked)} is open: {levelById(saved.unlocked)!.title} →
               </Link>
             </>
           )}

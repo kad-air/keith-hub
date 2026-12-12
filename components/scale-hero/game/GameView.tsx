@@ -192,7 +192,7 @@ export function GameView({
       {results && <ResultsPanel results={results.r} demo={results.mode === "demo"} />}
 
       <div className="mt-4 overflow-x-auto">
-        <Fretboard notes={fbNotes} frets={Math.min(15, maxFret)} ariaLabel="The shape on the fretboard" />
+        <Fretboard notes={fbNotes} frets={Math.min(18, maxFret)} ariaLabel="The shape on the fretboard" />
       </div>
     </div>
   );
