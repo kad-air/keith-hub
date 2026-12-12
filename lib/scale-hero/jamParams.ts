@@ -63,7 +63,7 @@ export function jamFromQuery(q: Record<string, string | string[] | undefined>): 
     bpm: num(one("bpm"), 40, 200, d.bpm),
     loops: num(one("loops"), 1, 8, d.loops),
     barsPerChord: num(one("bpc"), 1, 4, d.barsPerChord),
-    tier: one("tier") === "changes" ? "changes" : "key",
+    tier: one("tier") === "changes" ? "changes" : one("tier") === "solo" ? "solo" : "key",
     box: one("box") === "full" ? "full" : one("box") === "pent" ? "pent" : one("box") === "blues" ? "blues" : d.box,
     pos: num(one("pos"), 0, 12, d.pos),
   };

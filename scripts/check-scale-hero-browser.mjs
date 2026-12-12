@@ -147,6 +147,25 @@ await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero/level/
   console.log(`${jsaved ? "✓" : "✗"} a played jam was saved (scored on the server)`);
   if (!jsaved) failed++;
 
+  const coachBtn = await page
+    .getByRole("button", { name: /ask the coach/i })
+    .waitFor({ timeout: 8000 })
+    .then(() => true)
+    .catch((e) => { console.log(String(e).slice(0, 600)); return false; });
+  console.log(`${coachBtn ? "✓" : "✗"} a played run offers the coach (not pressed: it would call the API)`);
+  if (!coachBtn) console.log((await page.getByRole("region", { name: "Results" }).innerText().catch(() => "no results")).slice(0, 400));
+  if (!coachBtn) failed++;
+
+  // Tier 13 in a jam: the six-part rating.
+  await page.goto(`${BASE}/practice/scale-hero/jam?prog=Blues%7C4&key=A&bpm=160&loops=2&bpc=1&tier=solo&box=blues&pos=2`);
+  await page.getByRole("button", { name: "Watch demo", exact: true }).click();
+  const sr = page.getByRole("region", { name: "Results" });
+  await sr.waitFor({ timeout: 25000 });
+  const stext = await sr.innerText();
+  const sgood = ["In key", "Fits the chords", "Phrasing", "Range and motion", "Rhythm", "Ending"].every((w) => stext.includes(w));
+  console.log(`${sgood ? "✓" : "✗"} solo rating shows six parts: ${stext.split("\n")[0]}`);
+  if (!sgood) failed++;
+
   await page.goto(`${BASE}/practice/scale-hero/level/11`);
   const chips = await page.getByRole("list", { name: "The progression" }).innerText({ timeout: 8000 }).catch(() => "");
   const l11 = chips.replace(/\s+/g, " ").includes("Am") && chips.includes("G") && chips.includes("F");

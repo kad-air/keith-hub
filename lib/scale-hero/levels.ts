@@ -233,6 +233,22 @@ export const LEVELS: LevelDef[] = [
     exactOctave: false,
     improv: { tier: "changes", progression: "vi IV I V", loops: 3, barsPerChord: 2 },
   },
+  {
+    id: 13,
+    title: "Take a solo",
+    blurb: "Twelve-bar blues in A, twice round. Rated like a solo.",
+    how: "A, D and E over the blues form. Play phrases, leave space, move around, land on the chords, and end somewhere that sounds like an ending. Scored on six things, each with the numbers behind it.",
+    key: "A",
+    scale: "blues",
+    lo: 5,
+    hi: 8,
+    order: "updown",
+    perBeat: 1,
+    bpm: 90,
+    okMs: 150,
+    exactOctave: false,
+    improv: { tier: "solo", progression: "I I I I IV IV I I V IV I V", loops: 2, barsPerChord: 1 },
+  },
 ];
 
 /** The improvisation spec of an improv level. */

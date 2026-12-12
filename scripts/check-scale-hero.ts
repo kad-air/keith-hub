@@ -31,6 +31,8 @@ import { makeBacking, spanAt, isBleed, attacks, voiceChord, bassRoot } from "../
 import { NoteLog, chordsOf, demoSolo, gridOf, keySet, scoreImprov, type ImprovSpec, type PlayedNote } from "../lib/scale-hero/improv.ts";
 import { levelImprovSpec, levelById } from "../lib/scale-hero/levels.ts";
 import { recordImprovRun, validateImprovRun } from "../lib/scale-hero/store.ts";
+import { scoreSolo, phrasesOf, SOLO_WEIGHTS, SOLO_MIN_NOTES } from "../lib/scale-hero/improv.ts";
+import { coachPrompt, takeCoachAllowance, COACH_MAX_NOTES, COACH_SYSTEM } from "../lib/scale-hero/coach.ts";
 import { jamFromQuery, jamToQuery, jamSpec, jamBox, DEFAULT_JAM } from "../lib/scale-hero/jamParams.ts";
 
 let failures = 0;
@@ -737,6 +739,58 @@ section("16. Backing tracks, the bleed filter, improvisation tiers 11-12, jams")
   const bx = jamBox(DEFAULT_JAM);
   ok(bx.scale === "blues" && bx.lo === 5, `default jam box: A blues at fret ${bx.lo}`);
   ok(keySet(jamSpec(DEFAULT_JAM)).has(0) && keySet(jamSpec(DEFAULT_JAM)).has(3), "over a major blues the blues box's C and Eb count as in key");
+}
+
+// ---------------------------------------------------------------------------
+section("17. Tier 13: rating a solo, and the coach's prompt and allowance");
+{
+  const spec = levelImprovSpec(levelById(13)!)!;
+  ok(spec.tier === "solo" && chordsOf(spec).map((c) => c.name).join(" ") === "A A A A D D A A E D A E", "level 13 is a 12-bar blues in A");
+  const g = gridOf(spec);
+  const demo = demoSolo(spec);
+  const r = scoreSolo(spec, demo);
+  const b = r.breakdown as Extract<typeof r.breakdown, { tier: "solo" }>;
+  ok(r.score >= 90, `the phrased demo rates highly: ${r.score} (${b.parts.map((p) => `${p.id} ${p.score}`).join(", ")})`);
+  ok(b.parts.map((p) => p.id).join() === "key,fits,phrasing,range,rhythm,ending", "six parts, in order");
+  const wsum = Object.values(SOLO_WEIGHTS).reduce((a, x) => a + x, 0);
+  ok(Math.abs(wsum - 1) < 1e-9 && Math.abs(r.score - Math.round(10 * b.parts.reduce((a, p) => a + p.weight * p.score, 0)) / 10) <= 0.11, "the total is the weighted mean of the parts");
+  ok(b.parts.every((p) => /\d/.test(p.why)), "every part says the numbers behind it");
+
+  const part = (res: ReturnType<typeof scoreSolo>, id: string) => (res.breakdown as typeof b).parts.find((p) => p.id === id)!.score;
+  // A wall of sixteenths, no rests: phrasing collapses.
+  const wall: PlayedNote[] = [];
+  for (let t = 0, k = 0; t < g.length; t += g.beat / 4, k++) wall.push({ t, d: g.beat / 4, midi: 57 + [0, 3, 5, 7, 10, 12][k % 6] });
+  ok(part(scoreSolo(spec, wall), "phrasing") < 40, `a wall of notes: phrasing ${part(scoreSolo(spec, wall), "phrasing")}`);
+  ok(phrasesOf(wall, g.beat).length === 1, "and it is one phrase");
+  // One note, repeated: no range, no motion.
+  const drone = demo.map((n) => ({ ...n, midi: 57 }));
+  ok(part(scoreSolo(spec, drone), "range") < 10, `one note over and over: range ${part(scoreSolo(spec, drone), "range")}`);
+  // Off the grid: every onset an eighth of a beat late, every other one more.
+  const sloppy = demo.map((n, k) => ({ ...n, t: n.t + g.beat / 8 + (k % 2 ? 0.12 * g.beat : 0) }));
+  ok(part(scoreSolo(spec, sloppy), "rhythm") < part(scoreSolo(spec, demo), "rhythm") - 20, `off the grid: rhythm ${part(scoreSolo(spec, sloppy), "rhythm")} vs ${part(scoreSolo(spec, demo), "rhythm")}`);
+  // Ending: the same solo ending on an outside note scores the ending zero.
+  const badEnd = [...demo.slice(0, -1), { ...demo[demo.length - 1], midi: 64 - 1 }];
+  ok(part(scoreSolo(spec, badEnd), "ending") <= 40 && part(scoreSolo(spec, demo), "ending") === 100, `ending on Eb: ${part(scoreSolo(spec, badEnd), "ending")}`);
+  const outside = demo.map((n) => ({ ...n, midi: 58 })); // B flat: outside A major + blues
+  ok(part(scoreSolo(spec, outside), "key") === 0 && scoreSolo(spec, outside).score < 45, `all B flat: ${scoreSolo(spec, outside).score}`);
+  ok(scoreSolo(spec, demo.slice(0, SOLO_MIN_NOTES / 2)).score <= 50, "half the minimum notes: at most half marks");
+  ok(scoreSolo(spec, []).score === 0, "silence scores nothing");
+
+  // The coach's prompt: notes and scores as text, capped; nothing about audio is sent.
+  const prompt = coachPrompt(spec, demo, r);
+  ok(prompt.includes("Chords by bar: 1 A, 2 A") && prompt.includes("Ending:") && /bar 1 beat 1: [A-G]/.test(prompt), "the prompt carries chords by bar, the parts and the notes");
+  const many = Array.from({ length: 900 }, (_, k) => ({ t: (k * g.length) / 900, d: 0.05, midi: 60 }));
+  const pm = coachPrompt(spec, many, scoreSolo(spec, many));
+  ok(pm.split("\n").filter((l) => l.startsWith("bar ")).length === COACH_MAX_NOTES && pm.includes(`first ${COACH_MAX_NOTES} shown`), "at most 400 notes go");
+  ok(/never|don't invent/i.test(COACH_SYSTEM) && COACH_SYSTEM.length < 2000, "a short system prompt");
+  const db = new Database(":memory:");
+  db.exec("CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+  const day = new Date("2026-12-12T12:00:00Z");
+  ok(takeCoachAllowance(db, 2, day) && takeCoachAllowance(db, 2, day) && !takeCoachAllowance(db, 2, day), "two a day means two");
+  ok(takeCoachAllowance(db, 2, new Date("2026-12-13T00:30:00Z")), "a new day, a new allowance");
+  ok((db.prepare("SELECT COUNT(*) n FROM kv").get() as { n: number }).n === 1, "old days are swept");
+  const v = validateImprovRun({ clientId: "solo-run-01", levelId: 13, notes: demo, latencyMs: 0, playedAt: "2026-12-12T19:00:00Z" });
+  ok(v.ok && v.run.spec.tier === "solo", "a level-13 run validates with the level's spec");
 }
 
 console.log(`\nscale-hero: ${passes} passed, ${failures} failed`);
