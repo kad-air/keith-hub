@@ -185,6 +185,7 @@ export const SECTION_SHORTCUTS: Record<string, ShortcutGroup[]> = {
         { keys: ["3"], label: "CAGED" },
         { keys: ["4"], label: "Licks" },
         { keys: ["5"], label: "Scale Hero" },
+        { keys: ["6"], label: "Triad trainer" },
       ],
     },
   ],
