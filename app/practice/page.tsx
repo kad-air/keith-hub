@@ -69,6 +69,13 @@ const TILES: Tile[] = [
     available: true,
   },
   {
+    key: "ska",
+    title: "Ska chords",
+    desc: "The offbeat chop on the top strings, found inside the barre chords you know.",
+    href: "/practice/ska",
+    available: true,
+  },
+  {
     key: "notes",
     title: "Fretboard notes",
     desc: "Find and name every note on the neck. Leans on your weak spots; tap or play the answer.",
