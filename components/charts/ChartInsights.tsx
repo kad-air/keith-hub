@@ -12,10 +12,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Chart } from "@/lib/charts";
 import type { ChartAnalysisState } from "@/lib/chart-analysis";
 import { isChordLine } from "@/lib/chord-wrap";
-import { chordDefinitionsIn, chordsInChart, parseChordName, voicingsFor, type Voicing } from "@/lib/music/chords";
-import { displayNumeral, estimateKey, keyName, practiceLinks, type ChartReading, type SongKey } from "@/lib/music/chartTheory";
+import { chordDefinitionsIn, chordsInChart, parseChordName, transposeChordName, voicingsFor, type Voicing } from "@/lib/music/chords";
+import { capoOptions, displayNumeral, estimateKey, flatsFor, keyName, practiceLinks, shiftKey, type ChartReading, type SongKey } from "@/lib/music/chartTheory";
 import { chordSequence } from "@/lib/music/chartFormat";
 import { ChordDiagram } from "./ChordDiagram";
+import { PlayAlong } from "./PlayAlong";
+import { StrumGrid } from "./StrumGrid";
 
 const OPEN_KEY = "charts-insights-open";
 
@@ -28,6 +30,11 @@ export function ChartInsights({
   online,
   readOnly,
   onChart,
+  onReading,
+  shownContent,
+  transpose,
+  capo,
+  onKey,
 }: {
   chart: Chart;
   analysis: ChartAnalysisState;
@@ -36,6 +43,15 @@ export function ChartInsights({
   readOnly: boolean;
   /** The reader rewrote the chart into the house layout, or a version was restored. */
   onChart: (c: Chart) => void;
+  /** The reading as it arrives, for the viewer (tempo scroll, strum lines, capo). */
+  onReading: (r: ChartReading | null) => void;
+  /** The chart as shown: moved by the transpose and capo below. */
+  shownContent: string;
+  /** Semitones the song sounds moved. */
+  transpose: number;
+  /** The capo the player uses; null = the chart's own. */
+  capo: number | null;
+  onKey: (transpose: number, capo: number | null) => void;
 }) {
   const [analysis, setAnalysis] = useState(initialAnalysis);
   const [open, setOpen] = useState(true);
@@ -112,10 +128,26 @@ export function ChartInsights({
   }, [chart.content]);
 
   const r: ChartReading | null = analysis.status === "ok" ? analysis.reading : null;
-  const names = useMemo(() => chordsInChart(chart.content, isChordLine), [chart.content]);
-  const defs = useMemo(() => chordDefinitionsIn(chart.content), [chart.content]);
+  useEffect(() => onReading(r), [r, onReading]);
   const estimated = useMemo(() => estimateKey(chordSequence(chart.content)), [chart.content]);
-  const key: SongKey | null = r?.key ?? estimated;
+  // `written` is the key of the shapes the chart writes; everything shown
+  // below follows the player's transpose and capo (`shift`).
+  const written: SongKey | null = r?.key ?? estimated;
+  const chartCapo = r?.capo ?? 0;
+  const playCapo = capo ?? chartCapo;
+  const shift = transpose + chartCapo - playCapo;
+  const key: SongKey | null = written ? shiftKey(written, shift) : null;
+  const sounding: SongKey | null = written ? shiftKey(written, transpose + chartCapo) : null;
+  const flats = key ? flatsFor(key) : false;
+  const move = (n: string) => (shift ? transposeChordName(n, shift, flats) : n);
+  const names = useMemo(() => chordsInChart(shownContent, isChordLine), [shownContent]);
+  // A fingering the chart writes out only fits the chords where they were written.
+  const defs = useMemo(() => (shift ? new Map<string, number[]>() : chordDefinitionsIn(chart.content)), [chart.content, shift]);
+  const capoChoices = useMemo(
+    () => (written ? capoOptions(chordsInChart(chart.content, isChordLine), written, chartCapo, transpose) : []),
+    [chart.content, written, chartCapo, transpose],
+  );
+  const bestCapo = capoChoices[0];
 
   const diagrams = useMemo(
     () =>
@@ -130,8 +162,9 @@ export function ChartInsights({
         }),
     [names, defs, key],
   );
-  const links = r ? practiceLinks(r) : [];
-  const loopNumerals = r && key ? r.progression.map((n) => displayNumeral(parseChordName(n)!, key)).join(" ") : "";
+  const links = r && key ? practiceLinks({ ...r, key, progression: r.progression.map(move) }) : [];
+  const loopNumerals =
+    r && written ? r.progression.map((n) => parseChordName(n)).filter((c) => c !== null).map((c) => displayNumeral(c!, written)).join(" ") : "";
 
   const loadVersions = async () => {
     const res = await fetch(`/api/charts/${chart.id}/versions`);
@@ -154,7 +187,7 @@ export function ChartInsights({
 
   const facts = [
     key ? `${keyName(key)}${r ? "" : " (estimated)"}` : null,
-    r && r.capo ? `Capo ${r.capo}` : null,
+    playCapo ? `Capo ${playCapo}` : null,
     r && r.tuning && r.tuning.toLowerCase() !== "standard" ? r.tuning : null,
     r?.bpm ? `~${r.bpm} BPM` : null,
     r && r.timeSignature !== "4/4" ? r.timeSignature : null,
@@ -183,9 +216,74 @@ export function ChartInsights({
           {r && (
             <p className="font-mono text-[0.75rem] text-cream-dim">
               <span className="uppercase tracking-kicker text-cream-dimmer">Main loop </span>
-              <span className="text-cream">{r.progression.join(" ")}</span>
+              <span className="text-cream">{r.progression.map(move).join(" ")}</span>
               {loopNumerals && <span className="text-cream-dimmer"> · {loopNumerals}</span>}
             </p>
+          )}
+
+          {written && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+              <span className="flex items-center gap-1">
+                Key
+                <button type="button" aria-label="Down a semitone" onClick={() => onKey(transpose - 1, capo)} className="h-7 w-7 border border-rule/60 text-cream hover:bg-cat-practice/20">
+                  −
+                </button>
+                <span className="min-w-[4.5rem] text-center normal-case tracking-normal text-cream">
+                  {sounding ? keyName(sounding) : ""}
+                  {transpose ? ` (${transpose > 0 ? "+" : ""}${transpose})` : ""}
+                </span>
+                <button type="button" aria-label="Up a semitone" onClick={() => onKey(transpose + 1, capo)} className="h-7 w-7 border border-rule/60 text-cream hover:bg-cat-practice/20">
+                  +
+                </button>
+              </span>
+              <label className="flex items-center gap-1">
+                Capo
+                <select
+                  value={playCapo}
+                  onChange={(e) => onKey(transpose, Number(e.target.value))}
+                  className="border border-rule/60 bg-ink px-1.5 py-1 normal-case tracking-normal text-cream"
+                >
+                  {capoChoices
+                    .slice()
+                    .sort((a, b) => a.capo - b.capo)
+                    .map((o) => (
+                      <option key={o.capo} value={o.capo}>
+                        {o.capo ? `Capo ${o.capo}` : "No capo"} · {keyName(o.shapesKey)} shapes{o === bestCapo ? " (easiest)" : ""}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {bestCapo && bestCapo.capo !== playCapo && bestCapo.ease > (capoChoices.find((o) => o.capo === playCapo)?.ease ?? 0) && (
+                <button type="button" onClick={() => onKey(transpose, bestCapo.capo)} className="uppercase text-cat-practice hover:underline">
+                  Easier: capo {bestCapo.capo}, {keyName(bestCapo.shapesKey)} shapes
+                </button>
+              )}
+              {(transpose !== 0 || capo !== null) && (
+                <button type="button" onClick={() => onKey(0, null)} className="uppercase text-cat-practice hover:underline">
+                  As written
+                </button>
+              )}
+            </div>
+          )}
+
+          {r && r.sections.some((s) => s.strum) && (
+            <ul className="space-y-1.5">
+              {r.sections
+                .filter((s) => s.strum)
+                .map((s, i) => (
+                  <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <StrumGrid pattern={s.strum!} />
+                    <span className="font-mono text-[0.7rem] text-cream-dim">
+                      <span className="text-cream">{s.name}</span> {s.chords.map(move).join(" ")}
+                    </span>
+                  </li>
+                ))}
+              <li className="font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">Strums are a suggestion by ear, not from the recording</li>
+            </ul>
+          )}
+
+          {r && written && (
+            <PlayAlong reading={r} shapeShift={shift} soundShift={transpose + chartCapo} flats={flats} />
           )}
 
           {diagrams.length > 0 && (

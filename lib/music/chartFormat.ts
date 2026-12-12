@@ -22,7 +22,7 @@
 // Pure, imports only sibling modules: check:chords runs it.
 
 import { isChordLine } from "../chord-wrap.ts";
-import { chordDefinitionsIn, parseChordName } from "./chords.ts";
+import { chordDefinitionsIn, parseChordName, transposeChordName } from "./chords.ts";
 
 /** A fingering line ("Cadd9  x32033"): free to move, so left out of the chord sequence. */
 const isDefinition = (line: string) => chordDefinitionsIn(line).size > 0;
@@ -111,4 +111,38 @@ export function guardStandardized(original: string, candidate: string): GuardRes
 /** Does the text follow the standard well enough to leave alone? Used to skip a rewrite that changes nothing. */
 export function sameText(a: string, b: string): boolean {
   return tidyWhitespace(a) === tidyWhitespace(b);
+}
+
+// ── Transposing a whole chart ───────────────────────────────────────────────
+
+
+/**
+ * Move every chord in the text by `semis`, keeping each chord over the column
+ * it started at. A longer name (Bb → B#… never; G → Ab, yes) pushes the
+ * following chords right only as far as needed to keep one space between
+ * them; a shorter one leaves them where they were. Fingering lines
+ * ("Cadd9  x32033") are left alone: their frets belong to the old key.
+ */
+export function transposeChart(content: string, semis: number, flats: boolean): string {
+  const s = ((semis % 12) + 12) % 12;
+  if (s === 0) return content;
+  return content
+    .split("\n")
+    .map((line) => {
+      if (isSectionHeader(line) || isDefinition(line)) return line;
+      if (isChordLine(line)) {
+        let out = "";
+        for (const m of line.matchAll(/\S+/g)) {
+          const tok = m[0];
+          const next = parseChordName(tok) ? transposeChordName(tok, s, flats) : tok;
+          const col = Math.max(m.index!, out.length ? out.length + 1 : 0);
+          out = out.padEnd(col, " ") + next;
+        }
+        return out;
+      }
+      return line.replace(/\[([^\]\s]{1,12})\]/g, (all, name: string) =>
+        parseChordName(name) ? `[${transposeChordName(name, s, flats)}]` : all,
+      );
+    })
+    .join("\n");
 }

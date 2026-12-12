@@ -29,8 +29,8 @@ import {
   voicingsFor,
   type ChordQualityId,
 } from "../lib/music/chords.ts";
-import { displayNumeral, estimateKey, practiceLinks, toolProgression, validateReading } from "../lib/music/chartTheory.ts";
-import { guardStandardized, tidyWhitespace } from "../lib/music/chartFormat.ts";
+import { capoOptions, displayNumeral, estimateKey, practiceLinks, songSeconds, toolProgression, validateReading } from "../lib/music/chartTheory.ts";
+import { chordSequence, guardStandardized, tidyWhitespace, transposeChart } from "../lib/music/chartFormat.ts";
 
 let failures = 0;
 let checks = 0;
@@ -143,6 +143,24 @@ ok(!guardStandardized(orig, fine.replace("roads", "rooads")).ok, "a changed word
 ok(!guardStandardized(orig, fine.replace("Today is gonna be the day", "Today the day is gonna be")).ok, "moved words are refused");
 ok(!guardStandardized(orig, fine + "\n\n\n").ok || tidyWhitespace(fine + "\n\n\n") === fine, "blank runs");
 ok(tidyWhitespace("a\t b  \r\n\r\n\r\n\r\nc\n\n") === "a     b\n\nc\n", "tidyWhitespace");
+
+// 7. Transposing a chart keeps chords over their syllables.
+const src = "[Verse]\nG      D/F#   Em\nWords go here and there\nAnd [C]inline\nCadd9  x32033\n";
+const up = transposeChart(src, 2, false);
+ok(up.split("\n")[1] === "A      E/G#   F#m", `transposed chord line: "${up.split("\n")[1]}"`);
+ok(up.split("\n")[3] === "And [D]inline" && up.split("\n")[4] === "Cadd9  x32033", "inline mark moves, fingering line doesn't");
+ok(transposeChart("C Bb C", 1, false) === "C# B C#", `push-right: "${transposeChart("C Bb C", 1, false)}"`);
+ok(transposeChart(src, 12, false) === src && transposeChart(src, 0, false) === src, "a whole octave is no change");
+const round = transposeChart(transposeChart(src, 5, true), -5, false);
+ok(chordSequence(round).join() === chordSequence(src).join(), "up and back down gives the same chords");
+ok(guardStandardized(src, up).ok === false, "transposed text would fail the layout guard (chords differ) — it is display only");
+
+// 8. Capo: a Bb song with Bb F Gm Eb plays best as G D Em C at capo 3.
+const caps = capoOptions(["Bb", "F", "Gm", "Eb"], { tonic: 10, mode: "major" }, 0, 0);
+ok(caps[0].capo === 3 && caps[0].shapesKey.tonic === 7 && caps[0].ease === 1, `best capo for Bb: ${JSON.stringify(caps[0])}`);
+const caps2 = capoOptions(["G", "D", "Em", "C"], { tonic: 7, mode: "major" }, 2, 0);
+ok(caps2[0].capo === 2 && caps2[0].shift === 0, `a chart already at capo 2 in G stays put: ${JSON.stringify(caps2[0])}`);
+ok(songSeconds(64, 120, "4/4") === 128 && songSeconds(4, 200, "4/4") === 60 && songSeconds(64, 120, "3/4") === 96, "song length estimate");
 
 console.log(`check:chords — ${checks} checks over ${voicingCount} voicings, ${failures} failed`);
 process.exit(failures ? 1 : 0);

@@ -11,6 +11,9 @@ import { LyricMatcher, extractLyricWords } from "@/lib/lyric-follow";
 import { ChartForm, type FormState } from "../ChartForm";
 import type { ChartAnalysisState } from "@/lib/chart-analysis";
 import { ChartInsights } from "@/components/charts/ChartInsights";
+import { StrumGrid } from "@/components/charts/StrumGrid";
+import { chordSequence, isSectionHeader, transposeChart } from "@/lib/music/chartFormat";
+import { estimateKey, flatsFor, shiftKey, songSeconds, type ChartReading } from "@/lib/music/chartTheory";
 
 // Autoscroll speeds in px/sec, slowest first. Seven fixed notches replacing
 // the old free-drag 8–160 slider — in practice only the bottom fifth of that
@@ -43,6 +46,10 @@ const MIN_COLS = 12; // never wrap tighter than this many characters per row
 // is recoverable mid-song, a fast one runs away from you. Lives in
 // localStorage — writable offline at a gig, unlike a DB column.
 const speedKeyFor = (id: string) => `setlist-speed:${id}`;
+// Per-song transpose + capo the player chose ({ t, c }; c null = the chart's own capo).
+const keyKeyFor = (id: string) => `chart-key:${id}`;
+// speedIdx value for "follow the song's tempo" (stored as "tempo").
+const TEMPO_SPEED = -1;
 const FONT_KEY = "setlist-fontsize";
 const MODE_KEY = "setlist-scrollmode";
 
@@ -222,6 +229,17 @@ export default function ChartViewerClient({
   // Editing — moved here from the library page so a chart is edited from its
   // own page. Saving needs the network, so it's disabled offline.
   const [online, setOnline] = useState(true);
+  // The AI reading (kept here because the scroll speed and transposition use it).
+  const [reading, setReading] = useState<ChartReading | null>(
+    analysis.status === "ok" ? analysis.reading : null,
+  );
+  // Transpose (semitones the song SOUNDS moved) and the capo the player uses
+  // (null = whatever the chart says). The shapes on the page move by
+  // transpose + chart capo − player capo.
+  const [transpose, setTranspose] = useState(0);
+  const [capo, setCapo] = useState<number | null>(null);
+  // "Paused · tap to play" after a tap on the chart stopped autoscroll.
+  const [tapPaused, setTapPaused] = useState(false);
   const [form, setForm] = useState<FormState | null>(null);
   const [busy, setBusy] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -341,9 +359,18 @@ export default function ChartViewerClient({
   // writing back over the stored value.
   const hydratedRef = useRef(false);
   useEffect(() => {
-    const perSong = Number(localStorage.getItem(speedKeyFor(chart.id)));
-    if (Number.isFinite(perSong) && perSong > 0)
+    const storedSpeed = localStorage.getItem(speedKeyFor(chart.id));
+    const perSong = Number(storedSpeed);
+    if (storedSpeed === "tempo") setSpeedIdx(TEMPO_SPEED);
+    else if (Number.isFinite(perSong) && perSong > 0)
       setSpeedIdx(nearestNotch(perSong));
+    try {
+      const k = JSON.parse(localStorage.getItem(keyKeyFor(chart.id)) ?? "null") as { t?: unknown; c?: unknown } | null;
+      if (k && Number.isInteger(k.t) && Math.abs(k.t as number) <= 11) setTranspose(k.t as number);
+      if (k && Number.isInteger(k.c) && (k.c as number) >= 0 && (k.c as number) <= 7) setCapo(k.c as number);
+    } catch {
+      /* a bad stored value is just ignored */
+    }
     const f = Number(localStorage.getItem(FONT_KEY));
     if (f >= FONT_MIN && f <= FONT_MAX) setFontSize(f);
     // Voice follow needs SpeechRecognition; without it the mode stays "auto"
@@ -356,12 +383,31 @@ export default function ChartViewerClient({
   }, [chart.id]);
 
   useEffect(() => {
-    speedRef.current = SPEED_NOTCHES[speedIdx];
+    speedRef.current = speedIdx === TEMPO_SPEED ? TEMPO_SPEED : SPEED_NOTCHES[speedIdx];
     // Don't persist until the stored value has been loaded (see hydratedRef).
     if (!hydratedRef.current) return;
     // This song's pace only — never a global default (see speedKeyFor).
-    localStorage.setItem(speedKeyFor(chart.id), String(SPEED_NOTCHES[speedIdx]));
+    localStorage.setItem(
+      speedKeyFor(chart.id),
+      speedIdx === TEMPO_SPEED ? "tempo" : String(SPEED_NOTCHES[speedIdx]),
+    );
   }, [speedIdx, chart.id]);
+
+  // Transpose + capo, per song, on this device.
+  const setKey = useCallback(
+    (t: number, c: number | null) => {
+      const tt = ((((t + 6) % 12) + 12) % 12) - 6; // keep within a tritone either way
+      setTranspose(tt);
+      setCapo(c);
+      try {
+        if (tt === 0 && c === null) localStorage.removeItem(keyKeyFor(chart.id));
+        else localStorage.setItem(keyKeyFor(chart.id), JSON.stringify({ t: tt, c }));
+      } catch {
+        /* private mode */
+      }
+    },
+    [chart.id],
+  );
 
   useEffect(() => {
     localStorage.setItem(FONT_KEY, String(fontSize));
@@ -405,17 +451,57 @@ export default function ChartViewerClient({
     recomputeCols();
   }, [fontSize, recomputeCols]);
 
-  const blocks = useMemo(() => parseChart(chart.content), [chart.content]);
+  const chartCapo = reading?.capo ?? 0;
+  const playCapo = capo ?? chartCapo;
+  const shift = transpose + chartCapo - playCapo;
+  const baseKey = useMemo(
+    () => reading?.key ?? estimateKey(chordSequence(chart.content)),
+    [reading, chart.content],
+  );
+  const shownContent = useMemo(() => {
+    if (!shift) return chart.content;
+    const flats = baseKey ? flatsFor(shiftKey(baseKey, shift)) : false;
+    return transposeChart(chart.content, shift, flats);
+  }, [chart.content, shift, baseKey]);
+  const blocks = useMemo(() => parseChart(shownContent), [shownContent]);
+  // The matcher only reads lyric words, which transposing never touches —
+  // keyed on the original text so a key change doesn't lose its place.
+  const lyricBlocks = useMemo(() => parseChart(chart.content), [chart.content]);
   const wrapped = useMemo(
     () => (cols == null ? null : blocks.map((b) => wrapBlock(b, cols))),
     [blocks, cols],
   );
 
+  // Tempo-paced scroll: the whole chart takes about as long as the song,
+  // guessed from one bar a chord at the reading's tempo (songSeconds). Null
+  // without a tempo, and the Tempo speed then falls back to notch 1.
+  const tempoSeconds = useMemo(
+    () =>
+      reading?.bpm
+        ? songSeconds(chordSequence(chart.content).length, reading.bpm, reading.timeSignature)
+        : null,
+    [reading, chart.content],
+  );
+  const tempoSecsRef = useRef<number | null>(tempoSeconds);
+  tempoSecsRef.current = tempoSeconds;
+
+  // Strum suggestions by section header ("[Verse 2]" → the reading's "Verse").
+  const strumFor = useMemo(() => {
+    const secs = reading?.sections.filter((x) => x.strum) ?? [];
+    const norm = (t: string) => t.toLowerCase().replace(/[\[\]]/g, "").replace(/\s*\d+\s*$/, "").replace(/[^a-z ]/g, "").trim();
+    return (line: string): string | null => {
+      if (!secs.length || !isSectionHeader(line)) return null;
+      const n = norm(line);
+      const hit = secs.find((x) => norm(x.name) === n) ?? secs.find((x) => n && (norm(x.name).startsWith(n) || n.startsWith(norm(x.name))));
+      return hit?.strum ?? null;
+    };
+  }, [reading]);
+
   // Stateful lyric-position tracker for voice follow. Rebuilt when the chart
   // text changes (an edit); position deliberately survives pause/resume.
   const matcher = useMemo(
-    () => new LyricMatcher(extractLyricWords(blocks)),
-    [blocks],
+    () => new LyricMatcher(extractLyricWords(lyricBlocks)),
+    [lyricBlocks],
   );
 
   const atBottom = useCallback(
@@ -643,7 +729,13 @@ export default function ChartViewerClient({
       if (touchActiveRef.current) {
         accRef.current = 0;
       } else {
-        accRef.current += speedRef.current * dt;
+        let px = speedRef.current;
+        if (px === TEMPO_SPEED) {
+          const secs = tempoSecsRef.current;
+          const travel = document.documentElement.scrollHeight - window.innerHeight;
+          px = secs ? Math.min(60, Math.max(4, travel / secs)) : SPEED_NOTCHES[0];
+        }
+        accRef.current += px * dt;
         const whole = Math.floor(accRef.current);
         if (whole >= 1) {
           accRef.current -= whole;
@@ -757,6 +849,11 @@ export default function ChartViewerClient({
       return !p;
     });
   }, [atBottom, cancelAutoStart, mode, startListening, stopListening]);
+
+  // Any start (play button, space, countdown) clears the tap-paused overlay.
+  useEffect(() => {
+    if (playing) setTapPaused(false);
+  }, [playing]);
 
   // What the pre-roll countdown fires: the active mode's engine. Kept in a
   // ref so the countdown effect doesn't have to re-arm when the mode flips.
@@ -942,7 +1039,7 @@ export default function ChartViewerClient({
         setSpeedIdx((i) => Math.min(SPEED_NOTCHES.length - 1, i + 1));
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
-        setSpeedIdx((i) => Math.max(0, i - 1));
+        setSpeedIdx((i) => (i === TEMPO_SPEED ? 0 : Math.max(0, i - 1)));
       } else if (e.key === "n" && next) {
         e.preventDefault();
         router.push(next.href);
@@ -1027,6 +1124,11 @@ export default function ChartViewerClient({
           online={online}
           readOnly={readOnly}
           onChart={setChart}
+          onReading={setReading}
+          shownContent={shownContent}
+          transpose={transpose}
+          capo={capo}
+          onKey={setKey}
         />
       )}
 
@@ -1051,6 +1153,14 @@ export default function ChartViewerClient({
           ref={contentRef}
           style={{ fontSize: `${fontSize}px`, lineHeight: 1.5 }}
           className="relative font-mono text-cream"
+          // A clean tap on the chart pauses Timer autoscroll (a drag never
+          // fires a click, so a nudge still never stops it). The overlay
+          // says so loudly and is the way back.
+          onClick={() => {
+            if (mode !== "auto" || !playing) return;
+            setPlaying(false);
+            setTapPaused(true);
+          }}
         >
           {/* Hidden ruler: 20 chars in the same font → per-character width. */}
           <span
@@ -1067,7 +1177,7 @@ export default function ChartViewerClient({
             // the HTML (offline cache); JS reflows it to the aligned wrap on
             // mount.
             <pre className="whitespace-pre-wrap break-all font-mono">
-              {chart.content}
+              {shownContent}
             </pre>
           ) : (
             wrapped.map((rows, bi) => (
@@ -1100,7 +1210,12 @@ export default function ChartViewerClient({
                         <span className="block leading-tight">{row.chord}</span>
                       )}
                       {(row.text !== "" || row.chord == null) && (
-                        <span className="block">{row.text || " "}</span>
+                        <span className="block">
+                          {row.text || " "}
+                          {row.chord == null && strumFor(row.text) && (
+                            <StrumGrid pattern={strumFor(row.text)!} className="ml-3 whitespace-normal" />
+                          )}
+                        </span>
                       )}
                     </div>
                   );
@@ -1160,6 +1275,20 @@ export default function ChartViewerClient({
           top, where the viewport shows the title header — the pill sits over
           that instead of covering lyrics mid-chart. Only the pill itself is
           interactive so the chart stays readable/tappable underneath. */}
+      {tapPaused && !playing && !form && portalReady && createPortal(
+        <button
+          type="button"
+          onClick={() => {
+            setTapPaused(false);
+            if (!atBottom()) setPlaying(true);
+          }}
+          className="fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-cat-practice bg-ink/95 px-6 py-4 font-mono text-sm uppercase tracking-kicker text-cream shadow-lg shadow-black/50"
+        >
+          Paused · tap to play
+        </button>,
+        document.body,
+      )}
+
       {autoStartIn != null && !form && portalReady && createPortal(
         // Portaled to <body>: <main> is its own stacking context (relative
         // z-10) under the sticky masthead (z-40), so a fixed pill inside the
@@ -1291,6 +1420,24 @@ export default function ChartViewerClient({
                     {i + 1}
                   </button>
                 ))}
+                {/* Follow the song's tempo: the chart lasts about as long
+                    as the song (one bar a chord at the read tempo). */}
+                {tempoSeconds != null && (
+                  <button
+                    role="radio"
+                    aria-checked={speedIdx === TEMPO_SPEED}
+                    aria-label={`Song tempo, about ${Math.round(tempoSeconds / 60)} minutes`}
+                    title={`Paced to ${reading?.bpm} BPM, about ${Math.max(1, Math.round(tempoSeconds / 60))} min for the chart`}
+                    onClick={() => setSpeedIdx(TEMPO_SPEED)}
+                    className={`border-l border-rule/60 px-2 py-1.5 transition-colors ${
+                      speedIdx === TEMPO_SPEED
+                        ? "bg-cat-practice/25 text-cream"
+                        : "text-cream-dimmer hover:text-cream"
+                    }`}
+                  >
+                    ♩{reading?.bpm}
+                  </button>
+                )}
               </div>
             </div>
           ) : (
