@@ -8,7 +8,8 @@
 // (the twelve notes, in order, each once). Then the game: the demo of the
 // first five notes must score 100% with three stars, and a Play run with the
 // recorded run as the mic must reach the results with the notes it heard
-// counted (as hits or extras: the recording isn't in time with the game).
+// counted (as hits or extras: the recording isn't in time with the game),
+// be saved, and show on the ladder. (Writes a run to the server's database.)
 //
 // Chrome's fake media device plays a WAV file into getUserMedia, so the whole
 // pipeline runs: the tap, the AudioContext, the capture worklet, the pitch
@@ -86,7 +87,7 @@ await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero/notes"
   if (!good) failed++;
 });
 
-await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero", async (page) => {
+await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero/level/1", async (page) => {
   await page.getByRole("button", { name: "Watch demo", exact: true }).click();
   // 0.4 s + one bar count-in + two bars at 60 bpm + the closing window.
   const panel = page.getByRole("region", { name: "Results" });
@@ -105,6 +106,14 @@ await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero", asyn
   const ok2 = m !== null && Number(m[1]) + Number(m[2]) + Number(m[3]) + Number(m[4]) === 5 && heard >= 2;
   console.log(`${ok2 ? "✓" : "✗"} play with the mic: ${m ? m[0] : played}`);
   if (!ok2) failed++;
+  const saved = await page.getByText(/^Saved/).first().innerText({ timeout: 5000 }).catch(() => "");
+  console.log(`${saved ? "✓" : "✗"} the played run was saved: ${saved}`);
+  if (!saved) failed++;
+  await page.goto(`${BASE}/practice/scale-hero`);
+  const lvl1 = await page.locator("ol li").first().innerText();
+  const plays = /(\d+) plays?/.test(lvl1);
+  console.log(`${plays ? "✓" : "✗"} the ladder shows level 1's plays: ${lvl1.replace(/\n/g, " | ")}`);
+  if (!plays) failed++;
 });
 
 if (failed) {

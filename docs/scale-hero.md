@@ -129,8 +129,10 @@ mic ─getUserMedia─▶ AudioContext ─▶ capture worklet ──MessagePort�
   (`currentTime − outputLatency`), so a gem crosses the line as its click
   sounds. **Demo** mode plays the chart on a Karplus-Strong pluck
   (`game/synth.ts`) and judges each note as its gem arrives; no mic.
-- **Levels** (`lib/scale-hero/levels.ts`): the ladder from the brief, 1–13,
-  seeded into `scale_levels` on boot (idempotent). Stars unlock the next level.
+- **Levels** (`lib/scale-hero/levels.ts`): the ladder from the brief. Each
+  level is a shape + order + tempo + OK window + octave rule; windows only
+  tighten going up (pinned). Level 1 is always open; a level opens once the
+  one before has a star. A locked level can still be played for practice.
 - **Speed ladder:** loop a pattern, +4 bpm (configurable) after each clean
   pass (≥ 90 % and no miss streak), ends after two failed passes; max clean
   bpm per pattern goes into `speed_bests` with its history.
@@ -162,14 +164,25 @@ Fretboard diagram below shows the shape with the next note lit.
 
 | table | what |
 |---|---|
-| `scale_levels` | level definitions, re-seeded from `levels.ts` on boot |
-| `scale_progress` | per level: stars, best score, best accuracy, unlocked |
-| `scale_runs` | every run: mode, pattern, bpm, accuracy, score, timing offset, date |
+| `scale_levels` | level definitions, re-seeded from `levels.ts` (idempotent, on every ladder read) |
+| `scale_progress` | per level: best stars, best accuracy, best score, plays, first starred, last played. "Unlocked" is derived (a star on the level before), never stored |
+| `scale_runs` | every played run (demos aren't saved): kind, level, pattern, bpm, window, grade counts, extras, accuracy, stars, score, combo, mean offset, trouble spots, latency used, date. Unique `client_id` |
 | `speed_bests` | every clean speed-ladder pass; the max per pattern is the best |
 | `solo_runs` | note log JSON, score breakdown, progression, date |
 | `kv: scale_hero_settings` | latency offset, noise floor, tab orientation, instrument |
 
-Settings are also mirrored in localStorage so the game starts offline.
+The schema lives in `lib/scale-hero/schema.ts` (executed by `lib/db.ts`); every
+store function (`lib/scale-hero/store.ts`) takes the DB handle so the build
+check drives the real ones on a throwaway database. 🔴 The server recomputes
+accuracy and stars from the grade counts and refuses a level run whose counts
+don't add up to that level's chart; it never trusts the client's own figures.
+Routes: `GET /api/scale-hero/levels` (ladder + progress + 20 latest runs),
+`POST /api/scale-hero/runs`, `GET/PUT /api/scale-hero/settings`.
+
+Settings are also mirrored in localStorage so the game starts offline. A
+finished run goes into a localStorage outbox first and leaves it on a 2xx
+(`components/scale-hero/runs.ts`); a resend is a no-op on `client_id`. The
+ladder is cached locally too.
 
 ## Testing
 
@@ -220,3 +233,9 @@ Settings are also mirrored in localStorage so the game starts offline.
   sequences, judging, and an end-to-end synthetic player (80 ms late, jittered)
   scoring three stars; the browser check runs the demo to 100 % and a mic run
   to the results.
+- Phase 4: levels 1–3 (first five notes up at 50 bpm with ±250 ms, the same
+  down, the whole box up and down), the ladder on the Play tab, a page per
+  level, saved runs and best-per-level progress with the unlock rule, a local
+  outbox for runs. The check adds the ladder, the store on a throwaway
+  database (server-side accuracy, idempotent resend, refusals); the browser
+  check saves a played level-1 run and reads it back on the ladder.

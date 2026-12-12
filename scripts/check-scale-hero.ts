@@ -12,6 +12,10 @@ import { TunerSmoother } from "../lib/scale-hero/tuner.ts";
 import { shape, buildChart, chartBeats, SCALES } from "../lib/scale-hero/patterns.ts";
 import { Judge, windowsFor, starsFor } from "../lib/scale-hero/judge.ts";
 import { makeTimeline, timeChart } from "../lib/scale-hero/timeline.ts";
+import Database from "better-sqlite3";
+import { SCALE_HERO_SCHEMA } from "../lib/scale-hero/schema.ts";
+import { getLadder, recordRun, seedLevels, validateRun, recentRuns } from "../lib/scale-hero/store.ts";
+import { LEVELS, levelChart, unlockedLevels } from "../lib/scale-hero/levels.ts";
 import { NoteTracker, latencyFromPlayAlong, type NoteEvent } from "../lib/scale-hero/noteEvents.ts";
 import { nearestOpenString, noteLabel, freqToMidi } from "../lib/scale-hero/notes.ts";
 import { noiseFloorFrom, normalizeSettings } from "../lib/scale-hero/settings.ts";
@@ -450,6 +454,67 @@ section("13. End to end: a player 80 ms late with a few ms of jitter scores thre
     ok(r.stars === 3 && r.counts.miss === 0 && r.extras === 0, `${bpm} bpm ×${perBeat}: ${r.accuracy}% ${JSON.stringify(r.counts)} extras ${r.extras}`);
     ok(r.meanOffsetMs !== null && Math.abs(r.meanOffsetMs) <= 8, `${bpm} bpm: mean offset ${r.meanOffsetMs} ms after the latency correction`);
   }
+}
+
+// ---------------------------------------------------------------------------
+section("14. Levels, saved runs and progress (throwaway database, the real store)");
+{
+  ok(LEVELS.every((l, i) => l.id === i + 1), "level ids run 1..n");
+  ok(levelChart(LEVELS[0]).map((n) => n.midi).join() === "45,48,50,52,55", "level 1 is the first five notes of box 1, up");
+  ok(levelChart(LEVELS[1]).map((n) => n.midi).join() === "55,52,50,48,45", "level 2 is the same five, down");
+  ok(levelChart(LEVELS[2]).length === 23, "level 3 is the whole box up and down");
+  ok(LEVELS.every((l, i) => i === 0 || l.okMs <= LEVELS[i - 1].okMs), "windows only tighten up the ladder");
+  ok([...unlockedLevels({})].join() === "1" && [...unlockedLevels({ 1: 1 })].join() === "1,2" && [...unlockedLevels({ 1: 0, 2: 3 })].join() === "1", "unlock rule");
+
+  const db = new Database(":memory:");
+  db.exec(SCALE_HERO_SCHEMA);
+  seedLevels(db);
+  seedLevels(db);
+  ok((db.prepare("SELECT COUNT(*) n FROM scale_levels").get() as { n: number }).n === LEVELS.length, "seeding twice leaves one row a level");
+  const base = {
+    clientId: "run-00000001",
+    kind: "level",
+    levelId: 1,
+    pattern: { level: 1 },
+    bpm: 50,
+    okMs: 250,
+    exactOctave: false,
+    counts: { perfect: 3, good: 1, ok: 0, miss: 1 },
+    extras: 2,
+    score: 370,
+    maxCombo: 4,
+    meanOffsetMs: 14,
+    trouble: [{ string: 4, fret: 5, midi: 55, misses: 1, oks: 0 }],
+    latencyMs: 90,
+    playedAt: "2026-12-12T20:00:00.000Z",
+  };
+  const v = validateRun({ ...base, accuracy: 100, stars: 3 });
+  ok(v.ok, `a good run validates: ${v.ok ? "" : v.error}`);
+  const r1 = recordRun(db, (v as { run: Parameters<typeof recordRun>[1] }).run);
+  // 3 + 0.75 of 5 = 75%: the server's figure, not the client's 100.
+  ok(r1.accuracy === 75 && r1.stars === 1 && r1.unlocked === 2 && r1.newBest, `first run: ${JSON.stringify(r1)}`);
+  const again = recordRun(db, (validateRun(base) as { run: Parameters<typeof recordRun>[1] }).run);
+  ok(again.duplicate && again.id === r1.id, "a resent run (same clientId) is stored once");
+  const worse = validateRun({ ...base, clientId: "run-00000002", counts: { perfect: 0, good: 0, ok: 1, miss: 4 }, playedAt: "2026-12-12T20:05:00.000Z" });
+  const r2 = recordRun(db, (worse as { run: Parameters<typeof recordRun>[1] }).run);
+  ok(r2.stars === 0 && !r2.newBest && r2.unlocked === null, "a worse run is saved but changes no best");
+  const ladder = getLadder(db);
+  const l1 = ladder[0];
+  ok(l1.progress?.bestStars === 1 && l1.progress.bestAccuracy === 75 && l1.progress.plays === 2, `level 1 progress: ${JSON.stringify(l1.progress)}`);
+  ok(ladder[1].unlocked && !ladder[2].unlocked, "level 2 open, level 3 not");
+  ok(recentRuns(db).length === 2 && recentRuns(db)[0].accuracy === 10, "recent runs, newest first");
+  // Refusals.
+  const bad: [string, Record<string, unknown>][] = [
+    ["counts that don't match the level's chart", { counts: { perfect: 5, good: 0, ok: 0, miss: 1 } }],
+    ["an unknown level", { levelId: 99 }],
+    ["a negative count", { counts: { perfect: -1, good: 3, ok: 2, miss: 1 } }],
+    ["a combo longer than the run", { maxCombo: 9 }],
+    ["a bad clientId", { clientId: "x" }],
+    ["a bad date", { playedAt: "yesterday" }],
+    ["an off-neck trouble spot", { trouble: [{ string: 7, fret: 5, midi: 55, misses: 1, oks: 0 }] }],
+  ];
+  for (const [why, patch] of bad) ok(!validateRun({ ...base, ...patch }).ok, `refuses ${why}`);
+  ok(validateRun({ ...base, kind: "free", levelId: null, counts: { perfect: 9, good: 0, ok: 0, miss: 0 }, maxCombo: 9 }).ok, "a free run has any length");
 }
 
 console.log(`\nscale-hero: ${passes} passed, ${failures} failed`);
