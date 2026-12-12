@@ -175,6 +175,57 @@ await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero/level/
   if (!l11) failed++;
 });
 
+// Fits every screen it will meet: a folding phone's narrow cover screen (280),
+// phones, the square inner screen, a laptop. Nothing may make the page scroll
+// sideways.
+await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero", async (page) => {
+  const pages = [
+    "/practice/scale-hero",
+    "/practice/scale-hero/level/3",
+    "/practice/scale-hero/level/12",
+    "/practice/scale-hero/level/13",
+    "/practice/scale-hero/free",
+    "/practice/scale-hero/jam",
+    "/practice/scale-hero/speed?level=5",
+    "/practice/scale-hero/progress",
+    "/practice/scale-hero/tuner",
+    "/practice/scale-hero/calibrate",
+    "/practice/scale-hero/notes",
+  ];
+  const sizes = [[280, 653], [375, 812], [430, 932], [884, 1000], [1280, 800]];
+  const bad = [];
+  for (const [w, h] of sizes) {
+    await page.setViewportSize({ width: w, height: h });
+    for (const p of pages) {
+      await page.goto(`${BASE}${p}`);
+      await page.waitForTimeout(250);
+      const over = await page.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        const sw = document.documentElement.scrollWidth;
+        if (sw <= vw + 1) return null;
+        // Name the widest offender outside a deliberate sideways scroller.
+        let worst = null;
+        for (const el of document.querySelectorAll("main *")) {
+          const r = el.getBoundingClientRect();
+          if (r.right <= vw + 1) continue;
+          let a = el.parentElement;
+          let scroller = false;
+          while (a) {
+            const o = getComputedStyle(a).overflowX;
+            if (o === "auto" || o === "scroll" || o === "hidden") scroller = true;
+            a = a.parentElement;
+          }
+          if (!scroller && (!worst || r.right > worst.r)) worst = { r: r.right, d: `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}` };
+        }
+        return `${sw} > ${vw}${worst ? ` (${worst.d})` : ""}`;
+      });
+      if (over) bad.push(`${p} @${w}: ${over}`);
+    }
+  }
+  console.log(`${bad.length ? "✗" : "✓"} no sideways scroll on ${pages.length} pages × ${sizes.length} screens${bad.length ? `:\n  ${bad.join("\n  ")}` : ""}`);
+  failed += bad.length;
+});
+
 if (failed) {
   console.error(`check:scale-hero:browser: ${failed} problem(s)`);
   process.exit(1);

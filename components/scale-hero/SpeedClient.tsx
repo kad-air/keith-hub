@@ -6,6 +6,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { buzzMiss } from "./haptics";
+import { useWakeLock } from "./useWakeLock";
 import { gateFor } from "@/lib/scale-hero/frames";
 import type { TrackerEvent } from "@/lib/scale-hero/noteEvents";
 import { chartFor, keyOf, labelOf, toQuery, type PatternParams } from "@/lib/scale-hero/patternParams";
@@ -81,6 +83,7 @@ export function SpeedClient({ pattern, backHref, backLabel }: { pattern: Pattern
       guitarVolume: 0,
     });
     startedAt.current.push(new Date().toISOString());
+    r.onUpdate((u) => u.last?.kind === "miss" && buzzMiss());
     r.onFinish((res) => {
       const next = afterPass(ladderRef.current!, res.accuracy, res.counts.miss);
       ladderRef.current = next;
@@ -115,6 +118,7 @@ export function SpeedClient({ pattern, backHref, backLabel }: { pattern: Pattern
 
   const running = run !== null;
   const last = ladder?.passes.at(-1);
+  useWakeLock(running);
 
   return (
     <article className="mx-auto max-w-[720px] px-4 pb-24 pt-6 sm:px-6 lg:max-w-[960px]">

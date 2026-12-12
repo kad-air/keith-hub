@@ -12,7 +12,9 @@ import type { RunResults } from "@/lib/scale-hero/judge";
 import type { TrackerEvent } from "@/lib/scale-hero/noteEvents";
 import { noteLabel, pitchClass } from "@/lib/scale-hero/notes";
 import type { ChartNote } from "@/lib/scale-hero/patterns";
+import { buzzMiss } from "../haptics";
 import { MicHelp } from "../MicHelp";
+import { useWakeLock } from "../useWakeLock";
 import { useMic } from "../useMic";
 import { useScaleHeroSettings } from "../useSettings";
 import { GameRun, type RunMode, type RunUpdate } from "./engine";
@@ -89,7 +91,10 @@ export function GameView({
       clickVolume: settings.clickVolume,
       guitarVolume: settings.backingVolume,
     });
-    r.onUpdate(setHud);
+    r.onUpdate((u) => {
+      setHud(u);
+      if (mode === "play" && u.last?.kind === "miss") buzzMiss();
+    });
     r.onFinish((res) => {
       setResults({ r: res, mode });
       runRef.current = null;
@@ -122,6 +127,7 @@ export function GameView({
   const maxFret = Math.max(5, ...spec.chart.map((n) => n.fret)) + 2;
 
   const running = run !== null;
+  useWakeLock(running);
   const last = hud?.last;
   const flash =
     last?.kind === "hit" ? last.grade : last?.kind === "miss" ? "miss" : last?.kind === "extra" ? `extra ${noteLabel(last.midi)}` : "";

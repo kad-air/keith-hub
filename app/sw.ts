@@ -113,6 +113,24 @@ const serwist = new Serwist({
         matchOptions: { ignoreSearch: true },
       }),
     },
+    // Scale Hero plays with no network: the detector, the judge, the backing
+    // and the scoring all run on the phone, and finished runs wait in a local
+    // outbox. Its pages get their own NetworkFirst cache like Charts, warmed
+    // by the section itself (components/scale-hero/useOfflineWarm.ts). Free
+    // play and Jam re-read their query on the client, so one query-less
+    // render per page serves every setup.
+    {
+      matcher: ({ url, sameOrigin, request }) =>
+        sameOrigin &&
+        request.headers.get("RSC") !== "1" &&
+        (url.pathname === "/practice/scale-hero" || url.pathname.startsWith("/practice/scale-hero/")),
+      handler: new NetworkFirst({
+        cacheName: "scale-hero-pages",
+        networkTimeoutSeconds: 4,
+        plugins: [stripSearchFromCacheKey],
+        matchOptions: { ignoreSearch: true },
+      }),
+    },
     ...defaultCache,
   ],
 });
@@ -131,7 +149,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       await caches.delete("setlist-pages");
-      for (const name of ["charts-pages", "app-shell"]) {
+      for (const name of ["charts-pages", "app-shell", "scale-hero-pages"]) {
         const cache = await caches.open(name);
         for (const req of await cache.keys()) {
           if (new URL(req.url).search !== "") await cache.delete(req);

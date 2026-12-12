@@ -29,6 +29,7 @@ import { noteLabel, pitchClass } from "@/lib/scale-hero/notes";
 import { shape, type ScaleId } from "@/lib/scale-hero/patterns";
 import { keyPc } from "@/lib/music/roman";
 import { MicHelp } from "../MicHelp";
+import { useWakeLock } from "../useWakeLock";
 import { useMic } from "../useMic";
 import { useScaleHeroSettings } from "../useSettings";
 import { ImprovRun, type ImprovUpdate } from "./improvEngine";
@@ -125,6 +126,7 @@ export function ImprovView({
     r.start();
   };
 
+  useWakeLock(running);
   const chords = useMemo(() => chordsOf(spec), [spec]);
   const span = running ? live?.span ?? null : null;
   const next = running ? live?.next ?? null : null;
@@ -205,6 +207,15 @@ export function ImprovView({
         )}
       </div>
       {mic.error && <MicHelp kind={mic.error} />}
+      {!running && !settings.backingHintSeen && (
+        <div className="mt-3 rounded border border-cat-practice/50 p-3 text-sm text-cream-dim" role="note">
+          Headphones work best here: the backing comes out of the same phone the mic is listening with. On the
+          speaker, keep it quiet and turn on &ldquo;Ignore notes the backing plays&rdquo; under Backing.{" "}
+          <button type="button" onClick={() => save({ backingHintSeen: true })} className="text-cat-practice underline">
+            Got it
+          </button>
+        </div>
+      )}
       {running && settings.bleedFilter && (live?.bleedDropped ?? 0) > 0 && (
         <p className="mt-1 font-mono text-xs text-cream-dimmer">{live!.bleedDropped} notes ignored as backing bleed</p>
       )}

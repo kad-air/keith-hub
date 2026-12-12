@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { PROGRESSION_LIB, findProgression } from "@/lib/music/progressions";
 import { KEY_NAMES, parseRoman, resolveProgression } from "@/lib/music/roman";
 import type { ImprovResult, PlayedNote } from "@/lib/scale-hero/improv";
-import { jamBars, jamBox, jamSpec, jamToQuery, type JamParams } from "@/lib/scale-hero/jamParams";
+import { jamBars, jamBox, jamFromQuery, jamSpec, jamToQuery, type JamParams } from "@/lib/scale-hero/jamParams";
 import { positionsFor } from "@/lib/scale-hero/patterns";
 import { ImprovView } from "./game/ImprovView";
 import { saveImprovRun } from "./runs";
@@ -31,6 +31,17 @@ export function JamClient({ initial }: { initial: JamParams }) {
   const positions = useMemo(() => positionsFor(p.key, box.scale), [p.key, box.scale]);
   const chords = useMemo(() => resolveProgression(p.numerals, p.key) ?? [], [p.numerals, p.key]);
   const bars = jamBars(p);
+
+  // Offline, the cached page was rendered without this URL's query: read it here.
+  useEffect(() => {
+    if (!window.location.search) return;
+    const fromUrl = jamFromQuery(Object.fromEntries(new URLSearchParams(window.location.search)));
+    if (jamToQuery(fromUrl) !== jamToQuery(initial)) {
+      setP(fromUrl);
+      if (!fromUrl.prog) setTyped(fromUrl.numerals);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     router.replace(`/practice/scale-hero/jam?${q}`, { scroll: false });
