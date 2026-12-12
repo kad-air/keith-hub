@@ -102,20 +102,33 @@ mic ─getUserMedia─▶ AudioContext ─▶ capture worklet ──MessagePort�
 
 ## Game model
 
-- **Pattern → chart** (`lib/scale-hero/patterns.ts`): a pattern is
-  `{scale, key, position, direction, sequence, subdivision, octaves}`; it
-  resolves to fretted notes (`string`, `fret`, `midi`) and then to a chart of
-  expected notes at beat times. Positions are computed from the scale's pitch
-  classes inside a fret window, three notes per string for 7-note scales and
-  two for pentatonics, so every key and mode reuses one generator.
-- **Judge** (`lib/scale-hero/judge.ts`): each expected note has a time and a
-  midi. Windows Perfect/Good/OK scale with the level's tolerance (±250 ms at
-  level 1 down to ±60 ms). Pitch is pitch-class only early, exact octave later.
-  Each detected note matches at most one expected note (closest in time among
-  pitch matches); extra or wrong notes cost a small fixed amount. Score =
-  base points × combo multiplier (1×, 2× from 8, 3× from 16, 4× from 32).
-  Results: accuracy, 1–3 stars, mean signed timing ("rushing by ~40 ms"), and
-  the worst fretboard spots.
+- **Pattern → chart** (`lib/scale-hero/patterns.ts`): `shape(key, scale,
+  loFret, hiFret)` is every scale note in the fret window, strings 6 → 1,
+  ascending, each pitch once (the lower string keeps a pitch that is on two),
+  so every key and mode reuses one generator; A minor pentatonic 5–8 is box 1
+  exactly (pinned). `buildChart` plays it `up / down / updown / downup`,
+  straight or in threes / fours / thirds, at 1–4 notes a beat (`beat` counts
+  from the first note); `chartBeats` rounds up to whole bars.
+- **Timeline** (`lib/scale-hero/timeline.ts`): a one-bar count-in, then the
+  chart; clicks on every beat to the end of the last bar, accented on 1.
+- **Judge** (`lib/scale-hero/judge.ts`): each chart note has an absolute
+  time. A heard note (onset minus the calibrated latency) hits the NEAREST
+  un-judged chart note of the right pitch inside the OK window (so a repeated
+  pitch goes to the right one). Windows from the OK width: Perfect 30 %, Good
+  60 % (`windowsFor`). Pitch-class only early, exact octave later. A heard note
+  that hits nothing is an extra: −10 points, combo kept (the miss that follows
+  breaks it). Points 100/70/40 × multiplier (+1 every 8 in a row, up to 4×; the
+  hit that completes eight is the first at 2×). Results: grade-weighted
+  accuracy (1 / .75 / .5 / 0), stars at 70 / 85 / 95 %, mean signed offset
+  ("a little late, 40 ms"), and the three worst positions (misses count double
+  an OK).
+- **Run** (`components/scale-hero/game/engine.ts`): schedules the clicks
+  ~150 ms ahead on the audio clock, feeds the mic's note events to the judge,
+  closes windows 150 ms late (a verdict can't arrive before the tracker is
+  sure), and ends after the last bar. The highway draws at the HEARD time
+  (`currentTime − outputLatency`), so a gem crosses the line as its click
+  sounds. **Demo** mode plays the chart on a Karplus-Strong pluck
+  (`game/synth.ts`) and judges each note as its gem arrives; no mic.
 - **Levels** (`lib/scale-hero/levels.ts`): the ladder from the brief, 1–13,
   seeded into `scale_levels` on boot (idempotent). Stars unlock the next level.
 - **Speed ladder:** loop a pattern, +4 bpm (configurable) after each clean
@@ -136,11 +149,14 @@ mic ─getUserMedia─▶ AudioContext ─▶ capture worklet ──MessagePort�
 
 ## Rendering
 
-Canvas highway, six lanes, high e on top like tab, fret-number gems moving
-right to left into a hit line, drawn every animation frame from
-`AudioContext.currentTime`. Gems burst on a hit and grey out on a miss; the
-combo counter sits by the hit line. The current position's Fretboard diagram
-sits above. Big type for a music stand.
+Canvas highway (`game/Highway.tsx`), six lanes, high e on top like tab (or
+inverted, from settings), fret-number gems moving right to left into a hit
+line, ~6 beats visible (1.8–4 s), drawn every animation frame from the run's
+clock, colours from the theme's CSS variables. Beat lines, heavier on the
+bar. Gems burst at the line on a hit (colour by grade; a still ring under
+reduced motion) and grey out on a miss; the count-in number fills the lane
+area. Score, combo, multiplier and the last verdict sit above it; the shared
+Fretboard diagram below shows the shape with the next note lit.
 
 ## Data (SQLite, `lib/db.ts`)
 
@@ -198,3 +214,9 @@ Settings are also mirrored in localStorage so the game starts offline.
   runs up to eighths at 160 bpm with strings ringing), latency calibration
   page, Note log page (live pitch roll + every event), `scale-hero:report`
   over real recordings in `scale-hero-fixture/recordings/`.
+- Phase 3: shapes and charts, timeline, judge, the run engine (clicks,
+  count-in, demo guitar), canvas highway, results panel; the Play tab plays
+  A minor pentatonic box 1 at a chosen tempo. `check:scale-hero` adds shapes,
+  sequences, judging, and an end-to-end synthetic player (80 ms late, jittered)
+  scoring three stars; the browser check runs the demo to 100 % and a mic run
+  to the results.

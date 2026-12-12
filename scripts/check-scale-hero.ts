@@ -9,6 +9,9 @@
 import { fft, PitchDetector } from "../lib/scale-hero/pitch.ts";
 import { FrameAnalyser, DEFAULT_GATE, type AnalysisFrame } from "../lib/scale-hero/frames.ts";
 import { TunerSmoother } from "../lib/scale-hero/tuner.ts";
+import { shape, buildChart, chartBeats, SCALES } from "../lib/scale-hero/patterns.ts";
+import { Judge, windowsFor, starsFor } from "../lib/scale-hero/judge.ts";
+import { makeTimeline, timeChart } from "../lib/scale-hero/timeline.ts";
 import { NoteTracker, latencyFromPlayAlong, type NoteEvent } from "../lib/scale-hero/noteEvents.ts";
 import { nearestOpenString, noteLabel, freqToMidi } from "../lib/scale-hero/notes.ts";
 import { noiseFloorFrom, normalizeSettings } from "../lib/scale-hero/settings.ts";
@@ -334,6 +337,119 @@ section("10. Latency from a play-along: the median, robust to a missed and a dou
   ok(r !== null && Math.abs(r.latencyMs - 85) <= 6, `latency ${r?.latencyMs} ms, expected ~85`);
   ok(r !== null && r.matched === 7, `matched ${r?.matched}, expected 7`);
   ok(latencyFromPlayAlong(clicks, [1.1, 1.7]) === null, "two plucks are not a calibration");
+}
+
+// ---------------------------------------------------------------------------
+section("11. Scale shapes and charts");
+{
+  const box1 = shape("A", "minorPentatonic", 5, 8);
+  ok(box1.map((p) => p.midi).join() === BOX.join(), `A minor pentatonic box 1: ${box1.map((p) => p.midi).join(" ")}`);
+  ok(box1.map((p) => p.string).join() === BOX_STR.join(), "box 1 strings, two per string");
+  ok(box1.map((p) => p.fret).join() === "5,8,5,7,5,7,5,7,5,8,5,8", `box 1 frets ${box1.map((p) => p.fret).join()}`);
+  // Every shape: ascending, in the scale, inside its window.
+  for (const [key, sc, lo, hi] of [["G", "major", 2, 5], ["E", "naturalMinor", 7, 10], ["D", "dorian", 9, 13], ["C", "blues", 7, 11]] as const) {
+    const sh = shape(key, sc, lo, hi);
+    const root = ["C", "", "D", "", "E", "", "", "G"].indexOf(key);
+    const pcs = new Set(SCALES[sc].intervals.map((i) => (root + i) % 12));
+    ok(sh.length >= SCALES[sc].intervals.length * 2, `${key} ${sc} ${lo}-${hi}: only ${sh.length} notes`);
+    ok(sh.every((p, i) => i === 0 || p.midi > sh[i - 1].midi), `${key} ${sc}: not strictly ascending`);
+    ok(sh.every((p) => pcs.has(p.midi % 12) && p.fret >= lo && p.fret <= hi), `${key} ${sc}: a note outside the scale or window`);
+  }
+  const c = (o: Parameters<typeof buildChart>[0]) => buildChart(o).map((n) => n.midi - 45).join(",");
+  ok(c({ positions: box1, count: 5, order: "up", perBeat: 1 }) === "0,3,5,7,10", "level 1: first five notes up");
+  ok(c({ positions: box1, count: 5, order: "down", perBeat: 1 }) === "10,7,5,3,0", "first five down");
+  ok(c({ positions: box1, count: 4, order: "updown", perBeat: 1 }) === "0,3,5,7,5,3,0", "up-down doesn't repeat the top");
+  ok(c({ positions: box1, count: 5, order: "up", sequence: "threes", perBeat: 1 }) === "0,3,5,3,5,7,5,7,10", "threes");
+  ok(c({ positions: box1, count: 4, order: "up", sequence: "thirds", perBeat: 1 }) === "0,5,3,7", "thirds");
+  ok(c({ positions: box1, count: 4, order: "down", sequence: "threes", perBeat: 1 }) === "7,5,3,5,3,0", "threes descending");
+  const eighths = buildChart({ positions: box1, order: "up", perBeat: 2 });
+  ok(eighths[3].beat === 1.5 && chartBeats(eighths) === 8, "eighths: beat positions and whole bars");
+}
+
+// ---------------------------------------------------------------------------
+section("12. Judging: windows, grades, octaves, extras, misses, results");
+{
+  const box1 = shape("A", "minorPentatonic", 5, 8);
+  const chart = buildChart({ positions: box1, count: 5, order: "up", perBeat: 1 });
+  const tl = makeTimeline({ bpm: 60, start: 10, chartBeats: chartBeats(chart) });
+  ok(tl.clicks.length === 12 && tl.clicks[0].countIn && !tl.clicks[4].countIn && tl.at(0) === 14, "one-bar count-in, then the chart");
+  const notes = timeChart(chart, tl);
+  const w = windowsFor(200);
+  const mk = (exactOctave = false) => new Judge(notes, { windows: w, exactOctave });
+  let j = mk();
+  notes.forEach((n) => j.hear(n.midi, n.time + 0.01));
+  let r = j.summary();
+  ok(r.counts.perfect === 5 && r.accuracy === 100 && r.stars === 3 && r.maxCombo === 5, `all perfect: ${JSON.stringify(r.counts)}`);
+  j = mk();
+  const ev = [0.05, -0.1, 0.19].map((d, i) => j.hear(notes[i].midi, notes[i].time + d));
+  ok(ev.map((e) => (e.kind === "hit" ? e.grade : e.kind)).join() === "perfect,good,ok", `grades by distance: ${ev.map((e) => (e.kind === "hit" ? e.grade : e.kind)).join()}`);
+  ok(j.hear(notes[3].midi, notes[3].time + 0.21).kind === "extra", "outside the OK window is an extra");
+  ok(j.tick(notes[4].time + 1).length === 2 && j.combo === 0, "unplayed notes miss when their window closes, combo resets");
+  r = j.summary();
+  ok(r.counts.miss === 2 && r.extras === 1 && r.accuracy === 45 && r.stars === 0, `results: ${JSON.stringify({ c: r.counts, a: r.accuracy })}`);
+  ok(r.trouble[0].misses === 1 && r.trouble.length === 3, "trouble spots: misses first");
+  // Octaves.
+  j = mk(false);
+  ok(j.hear(notes[0].midi + 12, notes[0].time).kind === "hit", "pitch-class mode accepts the octave");
+  j = mk(true);
+  ok(j.hear(notes[0].midi + 12, notes[0].time).kind === "extra", "exact mode refuses the octave");
+  ok(j.hear(notes[0].midi + 1, notes[0].time).kind === "extra", "a wrong note is an extra");
+  ok(j.combo === 0 && j.extras === 2 && j.hear(notes[0].midi, notes[0].time).kind === "hit", "extras don't consume the note");
+  // A repeated pitch goes to the nearest of its two notes.
+  const rep = timeChart(buildChart({ positions: [box1[0], box1[0], box1[0]], order: "up", perBeat: 4 }), tl);
+  j = new Judge(rep, { windows: w, exactOctave: true });
+  const e2 = j.hear(45, rep[1].time + 0.02);
+  ok(e2.kind === "hit" && e2.index === 1, "a repeat hits the nearest note, not the first open one");
+  // Tendency and multiplier.
+  j = mk();
+  notes.forEach((n) => j.hear(n.midi, n.time + 0.04));
+  ok(j.summary().tendency === "late" && j.summary().meanOffsetMs === 40, "40 ms late reads late");
+  ok(starsFor(94.9) === 2 && starsFor(95) === 3 && starsFor(69.9) === 0, "star thresholds");
+  const long = timeChart(buildChart({ positions: box1, order: "updown", perBeat: 2 }), tl);
+  j = new Judge(long, { windows: w, exactOctave: true });
+  long.forEach((n) => j.hear(n.midi, n.time));
+  ok(j.multiplier === 3 && j.maxCombo === 23, `multiplier after 23 in a row: ${j.multiplier}`);
+  // The hit that completes 8 in a row is the first at 2×: 7 at 1×, 8 at 2×, 8 at 3×.
+  ok(j.score === 100 * (7 + 16 + 24), `score ${j.score}`);
+}
+
+// ---------------------------------------------------------------------------
+section("13. End to end: a player 80 ms late with a few ms of jitter scores three stars");
+{
+  // Synthesise the player: each chart note plucked at its time + latency +
+  // jitter, strings ringing as in section 9, through the analyser and the
+  // tracker; the judge takes the latency off as the game does.
+  const sr = 48000;
+  const box1 = shape("A", "minorPentatonic", 5, 8);
+  const latency = 0.08;
+  for (const [bpm, perBeat] of [[70, 1], [90, 2]] as const) {
+    const chart = buildChart({ positions: box1, order: "updown", perBeat });
+    const tl = makeTimeline({ bpm, start: 0.2, chartBeats: chartBeats(chart) });
+    const notes = timeChart(chart, tl);
+    const rand = rng(bpm);
+    const plucks = notes.map((n, i) => {
+      let k = i + 1;
+      while (k < notes.length && notes[k].string !== n.string) k++;
+      const start = n.time + latency + (rand() - 0.5) * 0.02;
+      const until = k < notes.length ? notes[k].time + latency : start + 1.2;
+      return { freq: midiFreq(n.midi), start, dur: Math.min(until - start, 1.2), amp: 0.3, body: true };
+    });
+    const buf = renderPlucks(plucks, sr, tl.end + 1, bpm);
+    addNoise(buf, 0.002);
+    const a = new FrameAnalyser(sr);
+    const tr = new NoteTracker({ sampleRate: sr, windowSize: 2048, hop: 256 });
+    const j = new Judge(notes, { windows: windowsFor(120), exactOctave: true });
+    for (let i = 0; i < buf.length; i += 512) {
+      for (const e of tr.push(a.push(i, buf.subarray(i, i + 512)))) {
+        if (e.type === "note") j.hear(e.note.midi, e.note.onsetTime - latency);
+      }
+      j.tick(i / sr - latency - 0.2);
+    }
+    j.tick(Infinity);
+    const r = j.summary();
+    ok(r.stars === 3 && r.counts.miss === 0 && r.extras === 0, `${bpm} bpm ×${perBeat}: ${r.accuracy}% ${JSON.stringify(r.counts)} extras ${r.extras}`);
+    ok(r.meanOffsetMs !== null && Math.abs(r.meanOffsetMs) <= 8, `${bpm} bpm: mean offset ${r.meanOffsetMs} ms after the latency correction`);
+  }
 }
 
 console.log(`\nscale-hero: ${passes} passed, ${failures} failed`);
