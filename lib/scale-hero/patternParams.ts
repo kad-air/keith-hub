@@ -1,6 +1,7 @@
 // A pattern as URL parameters, for free play and the speed ladder. Pure.
 
 import { keyPc, KEY_NAMES } from "../music/roman.ts";
+import { boxOf } from "./boxes.ts";
 import { buildChart, patternKey, patternLabel, SCALES, shape, type ChartNote, type Order, type ScaleId, type Sequence } from "./patterns.ts";
 
 export type PatternParams = {
@@ -100,5 +101,5 @@ export function keyOf(p: PatternParams): string {
 }
 
 export function labelOf(p: PatternParams): string {
-  return patternLabel(p);
+  return patternLabel({ ...p, box: boxOf(p.key, p.scale, p.lo, p.hi) });
 }
