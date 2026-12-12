@@ -61,6 +61,13 @@ const TILES: Tile[] = [
     href: "/practice/scale-hero",
     available: true,
   },
+  {
+    key: "triads",
+    title: "Triad trainer",
+    desc: "Famous progressions as three-note triads on the top strings, with playback.",
+    href: "/practice/triads",
+    available: true,
+  },
 ];
 
 export default function PracticeLandingPage() {

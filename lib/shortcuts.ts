@@ -166,6 +166,15 @@ export const SECTION_SHORTCUTS: Record<string, ShortcutGroup[]> = {
       ],
     },
   ],
+  triads: [
+    {
+      section: "Triad trainer",
+      rows: [
+        { keys: ["←", "→"], label: "Previous / next chord" },
+        { keys: ["space"], label: "Play / stop" },
+      ],
+    },
+  ],
   practice: [
     {
       section: "Practice",
