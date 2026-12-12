@@ -133,10 +133,17 @@ mic ─getUserMedia─▶ AudioContext ─▶ capture worklet ──MessagePort�
   level is a shape + order + tempo + OK window + octave rule; windows only
   tighten going up (pinned). Level 1 is always open; a level opens once the
   one before has a star. A locked level can still be played for practice.
-- **Speed ladder:** loop a pattern, +4 bpm (configurable) after each clean
-  pass (≥ 90 % and no miss streak), ends after two failed passes; max clean
-  bpm per pattern goes into `speed_bests` with its history.
-- **Free play:** any scale, position, key, direction, sequence and tempo.
+- **Speed ladder** (`lib/scale-hero/speed.ts`, page `/speed?…`): loops one
+  pattern, +4 bpm (2–10) after each clean pass (≥ 90 % accuracy and at most
+  one miss), ends after two failed passes in a row; the session (every pass)
+  is saved and the best clean bpm per pattern key is kept with its history.
+  Offered from levels marked for it once they have a star, and from Free play.
+- **Free play** (`lib/scale-hero/patternParams.ts`, page `/free`): key,
+  scale, position (from the scale's own boxes), direction, sequence,
+  subdivision, window and tempo, all in the URL; saved as `kind: free`.
+- **Pattern key**: `patternKey` names a pattern by shape + order + sequence +
+  subdivision, without tempo, so a level and the same pattern in Free play
+  share one speed best.
 - **Improvisation** (`lib/scale-hero/improv.ts`): stay-in-key (duration
   weighted), target-the-changes (chord tones on beats 1 and 3 and just after a
   change) and the full solo breakdown — in key, fits the chords, phrasing,
@@ -167,7 +174,8 @@ Fretboard diagram below shows the shape with the next note lit.
 | `scale_levels` | level definitions, re-seeded from `levels.ts` (idempotent, on every ladder read) |
 | `scale_progress` | per level: best stars, best accuracy, best score, plays, first starred, last played. "Unlocked" is derived (a star on the level before), never stored |
 | `scale_runs` | every played run (demos aren't saved): kind, level, pattern, bpm, window, grade counts, extras, accuracy, stars, score, combo, mean offset, trouble spots, latency used, date. Unique `client_id` |
-| `speed_bests` | every clean speed-ladder pass; the max per pattern is the best |
+| `speed_bests` | per pattern key: label, pattern JSON, best clean bpm, when |
+| `speed_passes` | every speed-ladder pass: session, pass number, bpm, accuracy, misses, clean (the history the progress chart draws) |
 | `solo_runs` | note log JSON, score breakdown, progression, date |
 | `kv: scale_hero_settings` | latency offset, noise floor, tab orientation, instrument |
 
@@ -177,7 +185,10 @@ check drives the real ones on a throwaway database. 🔴 The server recomputes
 accuracy and stars from the grade counts and refuses a level run whose counts
 don't add up to that level's chart; it never trusts the client's own figures.
 Routes: `GET /api/scale-hero/levels` (ladder + progress + 20 latest runs),
-`POST /api/scale-hero/runs`, `GET/PUT /api/scale-hero/settings`.
+`POST /api/scale-hero/runs`, `GET/POST /api/scale-hero/speed`,
+`GET /api/scale-hero/progress` (ladder, speed bests with history, activity
+times for the streak, recent runs), `GET/PUT /api/scale-hero/settings`. The
+streak is counted in the viewer's time zone (`streak.ts`).
 
 Settings are also mirrored in localStorage so the game starts offline. A
 finished run goes into a localStorage outbox first and leaves it on a 2xx
@@ -239,3 +250,9 @@ ladder is cached locally too.
   outbox for runs. The check adds the ladder, the store on a throwaway
   database (server-side accuracy, idempotent resend, refusals); the browser
   check saves a played level-1 run and reads it back on the ladder.
+- Phase 5: levels 4–10 (pulse with exact octave, eighths, G major two
+  octaves, threes, box 2, open E minor, A blues), speed ladder with saved
+  sessions and per-pattern bests, Free play, Progress (streak, 12-week
+  calendar, levels map, speed-best charts, recent runs). The check adds the
+  new levels, speed rules, URL round trips and the streak in Mountain time;
+  the browser check reads the progress page and runs a free-play demo.

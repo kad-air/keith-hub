@@ -4,7 +4,7 @@
 // source of truth and re-seeding is idempotent.
 
 import { keyPc } from "../music/roman.ts";
-import { buildChart, shape, type ChartNote, type Order, type ScaleId, type Sequence } from "./patterns.ts";
+import { buildChart, patternKey, shape, type ChartNote, type Order, type ScaleId, type Sequence } from "./patterns.ts";
 
 export type LevelDef = {
   id: number;
@@ -18,6 +18,9 @@ export type LevelDef = {
   /** Fret window of the shape. */
   lo: number;
   hi: number;
+  /** Start on the lowest root, for `octaves` octaves. */
+  fromRoot?: boolean;
+  octaves?: number;
   count?: number;
   order: Order;
   sequence?: Sequence;
@@ -26,6 +29,8 @@ export type LevelDef = {
   /** OK window, ms (Perfect and Good scale from it). */
   okMs: number;
   exactOctave: boolean;
+  /** Offers the speed ladder on this pattern once the level has a star. */
+  speedLadder?: boolean;
 };
 
 export const LEVELS: LevelDef[] = [
@@ -76,6 +81,120 @@ export const LEVELS: LevelDef[] = [
     okMs: 210,
     exactOctave: false,
   },
+  {
+    id: 4,
+    title: "Find the pulse",
+    blurb: "The whole box at 70 bpm, and now the octave counts.",
+    how: "Same box, faster. From here the exact note counts: an A on the wrong string an octave off is a miss.",
+    key: "A",
+    scale: "minorPentatonic",
+    lo: 5,
+    hi: 8,
+    order: "updown",
+    perBeat: 1,
+    bpm: 70,
+    okMs: 180,
+    exactOctave: true,
+  },
+  {
+    id: 5,
+    title: "Eighth notes",
+    blurb: "Two notes a click. Opens the speed ladder.",
+    how: "Box 1 up and down, two notes to every click. Alternate pick: down on the click, up between.",
+    key: "A",
+    scale: "minorPentatonic",
+    lo: 5,
+    hi: 8,
+    order: "updown",
+    perBeat: 2,
+    bpm: 60,
+    okMs: 150,
+    exactOctave: true,
+    speedLadder: true,
+  },
+  {
+    id: 6,
+    title: "G major, two octaves",
+    blurb: "Your first seven-note scale, from G to G to G.",
+    how: "Start on the low E string 3rd fret (G). Three notes on most strings; the 2nd and 5th frets are the stretch.",
+    key: "G",
+    scale: "major",
+    lo: 2,
+    hi: 5,
+    fromRoot: true,
+    octaves: 2,
+    order: "updown",
+    perBeat: 1,
+    bpm: 70,
+    okMs: 150,
+    exactOctave: true,
+    speedLadder: true,
+  },
+  {
+    id: 7,
+    title: "In threes",
+    blurb: "Box 1 as a sequence: 1-2-3, 2-3-4, 3-4-5…",
+    how: "Three notes, step back two, three more. It sounds like a lick and trains your fingers out of autopilot.",
+    key: "A",
+    scale: "minorPentatonic",
+    lo: 5,
+    hi: 8,
+    order: "updown",
+    sequence: "threes",
+    perBeat: 2,
+    bpm: 60,
+    okMs: 140,
+    exactOctave: true,
+    speedLadder: true,
+  },
+  {
+    id: 8,
+    title: "Box 2",
+    blurb: "The next shape up the neck, frets 7 to 10.",
+    how: "A minor pentatonic box 2 joins box 1 at the top. Low E 8th and 10th, A 7th and 10th, D 7th and 10th, G 7th and 9th, B 8th and 10th, e 8th and 10th.",
+    key: "A",
+    scale: "minorPentatonic",
+    lo: 7,
+    hi: 10,
+    order: "updown",
+    perBeat: 2,
+    bpm: 60,
+    okMs: 130,
+    exactOctave: true,
+    speedLadder: true,
+  },
+  {
+    id: 9,
+    title: "A new key: E minor",
+    blurb: "E minor pentatonic in open position.",
+    how: "The same shape as box 1, moved to the nut: open strings and the 2nd and 3rd frets.",
+    key: "E",
+    scale: "minorPentatonic",
+    lo: 0,
+    hi: 3,
+    order: "updown",
+    perBeat: 2,
+    bpm: 70,
+    okMs: 120,
+    exactOctave: true,
+    speedLadder: true,
+  },
+  {
+    id: 10,
+    title: "The blue note",
+    blurb: "A blues scale: box 1 plus the flat five.",
+    how: "Box 1 with one extra note: the 6th fret on the A string and the 8th on the G string (E♭).",
+    key: "A",
+    scale: "blues",
+    lo: 5,
+    hi: 8,
+    order: "updown",
+    perBeat: 2,
+    bpm: 70,
+    okMs: 110,
+    exactOctave: true,
+    speedLadder: true,
+  },
 ];
 
 export function levelById(id: number): LevelDef | undefined {
@@ -85,6 +204,8 @@ export function levelById(id: number): LevelDef | undefined {
 export function levelChart(l: LevelDef): ChartNote[] {
   return buildChart({
     positions: shape(l.key, l.scale, l.lo, l.hi),
+    fromRootPc: l.fromRoot ? keyPc(l.key) : undefined,
+    octaves: l.octaves,
     count: l.count,
     order: l.order,
     sequence: l.sequence,
@@ -105,4 +226,9 @@ export function unlockedLevels(bestStars: Record<number, number>): Set<number> {
     else break;
   }
   return open;
+}
+
+/** The speed-ladder key for a level's pattern. */
+export function levelPatternKey(l: LevelDef): string {
+  return patternKey({ ...l, fromRoot: l.fromRoot });
 }

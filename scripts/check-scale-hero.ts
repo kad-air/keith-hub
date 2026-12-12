@@ -15,7 +15,12 @@ import { makeTimeline, timeChart } from "../lib/scale-hero/timeline.ts";
 import Database from "better-sqlite3";
 import { SCALE_HERO_SCHEMA } from "../lib/scale-hero/schema.ts";
 import { getLadder, recordRun, seedLevels, validateRun, recentRuns } from "../lib/scale-hero/store.ts";
-import { LEVELS, levelChart, unlockedLevels } from "../lib/scale-hero/levels.ts";
+import { LEVELS, levelChart, unlockedLevels, levelPatternKey } from "../lib/scale-hero/levels.ts";
+import { afterPass, startLadder, isClean } from "../lib/scale-hero/speed.ts";
+import { streakFrom } from "../lib/scale-hero/streak.ts";
+import { fromQuery, toQuery, chartFor, keyOf, DEFAULT_PATTERN } from "../lib/scale-hero/patternParams.ts";
+import { positionsFor } from "../lib/scale-hero/patterns.ts";
+import { recordSpeedSession, validateSpeedSession, getSpeedBests, activityTimes } from "../lib/scale-hero/store.ts";
 import { NoteTracker, latencyFromPlayAlong, type NoteEvent } from "../lib/scale-hero/noteEvents.ts";
 import { nearestOpenString, noteLabel, freqToMidi } from "../lib/scale-hero/notes.ts";
 import { noiseFloorFrom, normalizeSettings } from "../lib/scale-hero/settings.ts";
@@ -515,6 +520,85 @@ section("14. Levels, saved runs and progress (throwaway database, the real store
   ];
   for (const [why, patch] of bad) ok(!validateRun({ ...base, ...patch }).ok, `refuses ${why}`);
   ok(validateRun({ ...base, kind: "free", levelId: null, counts: { perfect: 9, good: 0, ok: 0, miss: 0 }, maxCombo: 9 }).ok, "a free run has any length");
+}
+
+// ---------------------------------------------------------------------------
+section("15. Levels 4-10, the speed ladder, free-play patterns, the streak");
+{
+  ok(LEVELS.length === 10, `ten levels, got ${LEVELS.length}`);
+  for (const l of LEVELS) {
+    const c = levelChart(l);
+    ok(c.length >= 5 && c.every((n) => n.fret >= 0 && n.fret <= 15), `level ${l.id}: ${c.length} playable notes`);
+    ok(c.every((n, i) => i === 0 || n.beat > c[i - 1].beat), `level ${l.id}: beats strictly increase`);
+  }
+  ok(LEVELS.filter((l) => l.id >= 4).every((l) => l.exactOctave), "exact octave from level 4");
+  const g = levelChart(LEVELS[5]);
+  ok(g[0].midi === 43 && Math.max(...g.map((n) => n.midi)) === 67, "level 6 is G2 to G4 and back");
+  ok(levelChart(LEVELS[8])[0].fret === 0, "level 9 is in open position");
+  ok(levelChart(LEVELS[9]).some((n) => n.midi % 12 === 3), "level 10 has the blue note (E flat)");
+
+  // Speed ladder rules.
+  ok(isClean(90, 1) && !isClean(89.9, 0) && !isClean(95, 2), "clean = 90% and at most one miss");
+  let st = startLadder(60);
+  st = afterPass(st, 95, 0);
+  st = afterPass(st, 92, 1);
+  ok(st.bpm === 68 && st.best === 64 && !st.over, `two clean passes: ${st.bpm} bpm, best ${st.best}`);
+  st = afterPass(st, 80, 3);
+  ok(st.bpm === 68 && st.fails === 1 && !st.over, "a failed pass keeps the tempo");
+  st = afterPass(st, 96, 0);
+  st = afterPass(st, 70, 5);
+  ok(st.over && st.best === 68 && st.passes.length === 5, `ends at the second fail, best ${st.best}`);
+  ok(afterPass(st, 100, 0) === st, "nothing after the end");
+
+  // Free-play parameters.
+  const p = { ...DEFAULT_PATTERN, key: "Bb", scale: "dorian" as const, lo: 6, hi: 10, sequence: "fours" as const, perBeat: 4, bpm: 88, okMs: 90, fromRoot: true, octaves: 2 };
+  const back = fromQuery(Object.fromEntries(new URLSearchParams(toQuery(p))));
+  const canon = (o: object) => JSON.stringify(Object.entries(o).sort());
+  ok(canon(back) === canon(p), `query round trip: ${toQuery(p)}`);
+  const junk = fromQuery({ key: "H", scale: "lydian", lo: "-3", per: "9", bpm: "2000", order: "sideways" });
+  ok(junk.key === "A" && junk.scale === "minorPentatonic" && junk.perBeat === 1 && junk.bpm === 70 && junk.order === "updown", "junk falls back to defaults");
+  ok(chartFor(p).length > 10, "a free pattern builds");
+  ok(positionsFor("A", "minorPentatonic").map((x) => x.lo).join() === "0,3,5,8,10,12", "A minor pentatonic: five boxes from the low E notes, 0-12");
+  ok(keyOf({ ...DEFAULT_PATTERN, perBeat: 2, bpm: 99, okMs: 99 }) === levelPatternKey(LEVELS[4]), "level 5 and the same free pattern share a speed best (tempo and window aren't part of the key)");
+
+  // Speed sessions in the store.
+  const db = new Database(":memory:");
+  db.exec(SCALE_HERO_SCHEMA);
+  const sess = (id: string, passes: [number, number, number][], day: string) =>
+    validateSpeedSession({
+      sessionId: id,
+      patternKey: "key-1",
+      label: "A minor pentatonic",
+      pattern: { key: "A" },
+      passes: passes.map(([bpm, accuracy, misses], i) => ({ bpm, accuracy, misses, playedAt: `${day}T0${i}:00:00.000Z` })),
+    });
+  const s1 = sess("session-0001", [[60, 95, 0], [64, 91, 1], [68, 70, 4], [68, 80, 2]], "2026-12-01");
+  ok(s1.ok, "a session validates");
+  let res = recordSpeedSession(db, (s1 as { s: Parameters<typeof recordSpeedSession>[1] }).s);
+  ok(res.best === 64 && res.newBest && res.previousBest === null, `first session: ${JSON.stringify(res)}`);
+  res = recordSpeedSession(db, (s1 as { s: Parameters<typeof recordSpeedSession>[1] }).s);
+  ok((db.prepare("SELECT COUNT(*) n FROM speed_passes").get() as { n: number }).n === 4 && !res.newBest, "a resent session adds nothing");
+  const s2 = sess("session-0002", [[64, 93, 0], [68, 97, 0], [72, 60, 6], [72, 50, 9]], "2026-12-03");
+  res = recordSpeedSession(db, (s2 as { s: Parameters<typeof recordSpeedSession>[1] }).s);
+  ok(res.best === 68 && res.previousBest === 64 && res.newBest, "a faster clean pass is the new best");
+  const bests = getSpeedBests(db);
+  ok(bests.length === 1 && bests[0].history.map((h) => h.bpm).join() === "64,68", `history per session: ${JSON.stringify(bests[0]?.history)}`);
+  ok(!validateSpeedSession({ ...s1, sessionId: "x" }).ok && !validateSpeedSession({ sessionId: "session-0003", patternKey: "key-1", label: "l", pattern: {}, passes: [] }).ok, "refuses a bad id and an empty session");
+  ok(activityTimes(db, "2026-01-01").length === 8, "speed passes count as activity");
+
+  // Streak, in a zone.
+  const tz = "America/Denver";
+  const now = new Date("2026-12-12T18:00:00Z"); // 11 AM Dec 12 in Denver
+  const t = (s: string) => new Date(s).toISOString();
+  let k = streakFrom([t("2026-12-12T16:00:00Z"), t("2026-12-11T16:00:00Z"), t("2026-12-10T16:00:00Z"), t("2026-12-05T16:00:00Z")], tz, now);
+  ok(k.current === 3 && k.longest === 3 && k.playedToday, `three days running: ${JSON.stringify(k)}`);
+  k = streakFrom([t("2026-12-11T16:00:00Z"), t("2026-12-10T16:00:00Z")], tz, now);
+  ok(k.current === 2 && !k.playedToday, "not played yet today: the streak still stands");
+  // 9 PM in Denver on Dec 11 is already Dec 12 in UTC.
+  k = streakFrom([t("2026-12-12T04:00:00Z")], tz, now);
+  ok(k.days[0] === "2026-12-11" && k.current === 1, `a Denver evening counts on its own day: ${k.days}`);
+  k = streakFrom([t("2026-12-09T16:00:00Z")], tz, now);
+  ok(k.current === 0 && k.longest === 1, "a gap breaks it");
 }
 
 console.log(`\nscale-hero: ${passes} passed, ${failures} failed`);

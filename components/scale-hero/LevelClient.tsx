@@ -59,6 +59,13 @@ export function LevelClient({ id }: { id: number }) {
           Best {row.progress.bestAccuracy}% · {"★".repeat(row.progress.bestStars) || "no stars yet"}
         </p>
       )}
+      {level.speedLadder && (row?.progress?.bestStars ?? 0) >= 1 && (
+        <p className="mt-2 text-sm">
+          <Link href={`/practice/scale-hero/speed?level=${level.id}`} className="text-cat-practice underline">
+            Speed ladder on this pattern →
+          </Link>
+        </p>
+      )}
       {locked && (
         <p className="mt-3 rounded border border-rule/60 p-3 text-sm text-cream-dim">
           This level opens once level {id - 1} has a star. You can still play it for practice.
