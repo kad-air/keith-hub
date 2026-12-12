@@ -5,7 +5,10 @@
 //
 // Two takes: the detuned open strings through the Tuner (each string's cents
 // within 2 of the truth), and the A minor pentatonic run through the Note log
-// (the twelve notes, in order, each once).
+// (the twelve notes, in order, each once). Then the game: the demo of the
+// first five notes must score 100% with three stars, and a Play run with the
+// recorded run as the mic must reach the results with the notes it heard
+// counted (as hits or extras: the recording isn't in time with the game).
 //
 // Chrome's fake media device plays a WAV file into getUserMedia, so the whole
 // pipeline runs: the tap, the AudioContext, the capture worklet, the pitch
@@ -83,8 +86,29 @@ await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero/notes"
   if (!good) failed++;
 });
 
+await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero", async (page) => {
+  await page.getByRole("button", { name: "Watch demo", exact: true }).click();
+  // 0.4 s + one bar count-in + two bars at 60 bpm + the closing window.
+  const panel = page.getByRole("region", { name: "Results" });
+  await panel.waitFor({ timeout: 20000 });
+  const text = await panel.innerText();
+  const good = text.includes("100%") && text.includes("5 perfect") && /3 of 3 stars/.test(await panel.locator("[aria-label$='stars']").getAttribute("aria-label"));
+  console.log(`${good ? "✓" : "✗"} demo: ${text.split("\n").slice(0, 3).join(" | ")}`);
+  if (!good) failed++;
+
+  await page.getByRole("button", { name: "Play again", exact: true }).click();
+  await page.getByRole("region", { name: "Results" }).waitFor({ state: "detached", timeout: 5000 });
+  await page.getByRole("region", { name: "Results" }).waitFor({ timeout: 20000 });
+  const played = await page.getByRole("region", { name: "Results" }).innerText();
+  const m = /(\d+) perfect · (\d+) good · (\d+) ok · (\d+) missed(?: · (\d+) extra)?/.exec(played);
+  const heard = m ? Number(m[1]) + Number(m[2]) + Number(m[3]) + Number(m[5] ?? 0) : 0;
+  const ok2 = m !== null && Number(m[1]) + Number(m[2]) + Number(m[3]) + Number(m[4]) === 5 && heard >= 2;
+  console.log(`${ok2 ? "✓" : "✗"} play with the mic: ${m ? m[0] : played}`);
+  if (!ok2) failed++;
+});
+
 if (failed) {
   console.error(`check:scale-hero:browser: ${failed} problem(s)`);
   process.exit(1);
 }
-console.log("check:scale-hero:browser: the tuner heard every string and the note log heard the run");
+console.log("check:scale-hero:browser: tuner, note log, demo and a played run all passed");
