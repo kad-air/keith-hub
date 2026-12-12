@@ -130,6 +130,20 @@ const HOOPS_SIM_SECTION: Section = {
   match: (p) => p.startsWith("/hoops/sim"),
 };
 
+// Scale Hero (docs/scale-hero.md): the mic-scored scale game. It lives under
+// /practice/scale-hero, so — like Discworld under Books — it must come BEFORE
+// PRACTICE_SECTION in SECTIONS: getCurrentSection returns the first match.
+const SCALE_HERO_SECTION: Section = {
+  key: "scale-hero",
+  num: "",
+  name: "Scale Hero",
+  href: "/practice/scale-hero",
+  group: "Guitar",
+  desc: "Mic-scored scales · speed ladder · solo rating",
+  hotkey: "e",
+  match: (p) => p === "/practice/scale-hero" || p.startsWith("/practice/scale-hero/"),
+};
+
 const PRACTICE_SECTION: Section = {
   key: "practice",
   num: "",
@@ -220,6 +234,7 @@ export const SECTIONS: Section[] = (() => {
     COMICS_SECTION,
     HOOPS_SCORES_SECTION,
     HOOPS_SIM_SECTION,
+    SCALE_HERO_SECTION,
     PRACTICE_SECTION,
     CHARTS_SECTION,
     CHRISTMAS_SECTION,

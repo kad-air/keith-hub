@@ -54,6 +54,13 @@ const TILES: Tile[] = [
     href: "/practice/licks",
     available: true,
   },
+  {
+    key: "scale-hero",
+    title: "Scale Hero",
+    desc: "Play scales into the mic and get scored. Starts very easy.",
+    href: "/practice/scale-hero",
+    available: true,
+  },
 ];
 
 export default function PracticeLandingPage() {
