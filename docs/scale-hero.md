@@ -51,8 +51,11 @@ mic ─getUserMedia─▶ AudioContext ─▶ capture worklet ──MessagePort�
   and note event is stamped in `AudioContext.currentTime` seconds. The game
   clock is the same clock; nothing reads `Date` for timing.
 - **Detector** (`lib/scale-hero/pitch.ts`): McLeod Pitch Method (normalised
-  square difference via FFT autocorrelation, key-maximum picking at 0.9 × the
-  highest peak, parabolic interpolation). 2048-sample window (≈43 ms at
+  square difference via FFT autocorrelation, key-maximum picking at 0.93 × the
+  highest peak, parabolic interpolation). 0.9 read a bright synthetic string
+  with a dominant 3rd harmonic a fifth sharp. A sound whose true period is
+  shorter than the highest guitar note (the game's own click) is rejected
+  outright rather than reported as one of its multiples. 2048-sample window (≈43 ms at
   48 kHz, 3.5 periods of low E2 at 82 Hz), hop 256–512. Range 70–1400 Hz
   (E2 to past E6). Each frame gives `{time, freq, clarity, rms}`; a frame is
   voiced when clarity ≥ 0.8 and the level is a margin above the calibrated
@@ -139,8 +142,14 @@ Settings are also mirrored in localStorage so the game starts offline.
 - `scale-hero-fixture/recordings/`: drop real recordings (WAV) of yourself
   with a sidecar `.json` of the notes you played, then
   `npm run scale-hero:report` prints what the detector heard against it.
-- `node scripts/scale-hero-fixtures.ts --out <dir>` writes the synthetic
-  fixtures as WAVs so you can listen to them. Nothing in the build plays audio.
+- `npm run scale-hero:fixtures -- --out <dir>` writes the synthetic fixtures
+  as WAVs so you can listen to them. Nothing in the build plays audio.
+- `npm run check:scale-hero:browser` (needs a running server, not in
+  prebuild): Chrome's fake media device feeds a fixture WAV into
+  getUserMedia, so the real tap → worklet → worker → React path runs; output
+  is muted. The tuner must read every open string's detuning within 2 cents.
+  🔴 The first visit installs the service worker, which reloads the page once;
+  tap Start after that or the reload kills the mic.
 
 ## Open questions / things not certain
 
@@ -156,3 +165,7 @@ Settings are also mirrored in localStorage so the game starts offline.
 ## Status
 
 - Phase 0: section entry, this note, shared progression library and parser.
+- Phase 1: mic engine (worklet → worker), MPM detector, tuner page with cents
+  readout, level meter, per-string tuning check and noise-floor calibration;
+  settings in kv + localStorage; `check:scale-hero` (synthetic strings E2–E6:
+  worst error under 3 cents) and the browser check.

@@ -1,4 +1,5 @@
 import { SECTIONS, type Section } from "@/lib/sections";
+import { SCALE_HERO_TABS } from "@/lib/scale-hero/nav";
 
 /**
  * The user-facing keyboard map, in one place.
@@ -192,7 +193,16 @@ export const SECTION_SHORTCUTS: Record<string, ShortcutGroup[]> = {
         { keys: ["2"], label: "Fretboard" },
         { keys: ["3"], label: "CAGED" },
         { keys: ["4"], label: "Licks" },
+        { keys: ["5"], label: "Scale Hero" },
+        { keys: ["6"], label: "Triad trainer" },
+        { keys: ["7"], label: "Ska chords" },
       ],
+    },
+  ],
+  "scale-hero": [
+    {
+      section: "Scale Hero",
+      rows: SCALE_HERO_TABS.map((t, i) => ({ keys: [String(i + 1)], label: t.label })),
     },
   ],
   charts: [
