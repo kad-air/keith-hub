@@ -185,6 +185,12 @@ export const SECTION_SHORTCUTS: Record<string, ShortcutGroup[]> = {
       ],
     },
   ],
+  notes: [
+    {
+      section: "Fretboard notes",
+      rows: [{ keys: ["enter"], label: "Next question (after an answer)" }],
+    },
+  ],
   practice: [
     {
       section: "Practice",
@@ -196,6 +202,7 @@ export const SECTION_SHORTCUTS: Record<string, ShortcutGroup[]> = {
         { keys: ["5"], label: "Scale Hero" },
         { keys: ["6"], label: "Triad trainer" },
         { keys: ["7"], label: "Ska chords" },
+        { keys: ["8"], label: "Fretboard notes" },
       ],
     },
   ],

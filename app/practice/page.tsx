@@ -75,6 +75,13 @@ const TILES: Tile[] = [
     href: "/practice/ska",
     available: true,
   },
+  {
+    key: "notes",
+    title: "Fretboard notes",
+    desc: "Find and name every note on the neck. Leans on your weak spots; tap or play the answer.",
+    href: "/practice/notes",
+    available: true,
+  },
 ];
 
 export default function PracticeLandingPage() {

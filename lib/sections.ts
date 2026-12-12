@@ -172,6 +172,19 @@ const SKA_SECTION: Section = {
   match: (p) => p === "/practice/ska" || p.startsWith("/practice/ska/"),
 };
 
+// Fretboard notes: the note memorizer. Under /practice/notes, so it too must
+// come BEFORE PRACTICE_SECTION in SECTIONS.
+const NOTES_SECTION: Section = {
+  key: "notes",
+  num: "",
+  name: "Fretboard notes",
+  href: "/practice/notes",
+  group: "Guitar",
+  desc: "Find and name every note · tap or play it",
+  hotkey: "f",
+  match: (p) => p === "/practice/notes" || p.startsWith("/practice/notes/"),
+};
+
 const PRACTICE_SECTION: Section = {
   key: "practice",
   num: "",
@@ -265,6 +278,7 @@ export const SECTIONS: Section[] = (() => {
     SCALE_HERO_SECTION,
     TRIADS_SECTION,
     SKA_SECTION,
+    NOTES_SECTION,
     PRACTICE_SECTION,
     CHARTS_SECTION,
     CHRISTMAS_SECTION,

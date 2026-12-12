@@ -84,6 +84,7 @@ npm run check:christmas          # Christmas list gate: the REAL middleware (no 
                                  #   the store's seed + validation in a throwaway DB, the six can't be removed and Family
                                  #   splits six ways (worked longhand, shares add back to the total), the helper's six tools run for real
                                  #   (batch undo restores the list exactly, the strict-schema budget), the rate limiter (same)
+npm run check:note-quiz          # Fretboard notes gate: the neck by hand, mic verdicts, weak spots come back (same)
 npm run check:jobs               # Jobs gate: config/jobs.yml resolves for every collector; the collectors, over board
                                  #   responses recorded 2026-12-08, reproduce the ten HAND-CHECKED roles (range, fit, remote);
                                  #   request signing fails closed; baselines never notify; a failed board changes nothing;
@@ -2382,6 +2383,31 @@ the hub's red accent (all three theme blocks in `app/globals.css`), a little CSS
   per-request budget (20 strict tools, 24 optional params, 16 union/nullable params); the tools use
   6/13/3 and `check:christmas` pins it. Limits: 6/min and 40/hour per device, a durable
   `CHRISTMAS_HELPER_DAILY_CAP` (default 150) per UTC day in `kv`, questions ≤1000 chars.
+
+### Fretboard notes (`/practice/notes`, `g f`)
+
+A note memorizer under Guitar. Two questions about one (string, note) cell: **Find it** ("Find G on
+the A string": tap the fret, or play it into the mic) and **Name it** (a dot on the neck, pick its
+name from twelve); **Mix** alternates. Settings: strings, a fret window, naturals only.
+- **Engine** `lib/practice/noteQuiz.ts` (**pure**, imports NOTHING). Each cell keeps `n`, right
+  first time, streak, a recent-accuracy average and a time-to-right average; `mastery` is accuracy
+  × a speed factor (full at ≤2.5 s, half at ≥8 s), shrunk until three answers. The next question is
+  drawn with weight `(1 − mastery)² × 4 + 0.15` (unseen = 3), never the same cell twice running.
+  A miss followed by the right answer is still a miss.
+- 🔴 **The mic can't tell strings apart** — G3 is the open G AND the A string's 10th fret. "Right"
+  means the exact pitch the asked string makes at an answer fret inside the window; the right name
+  in another octave is a hint ("not one the A string plays here"), not a miss. Notes that began
+  before the question are ignored (the last answer still ringing). Three wrong notes reveal it.
+- **Mic is Scale Hero's** (`components/scale-hero/useMic.ts` + its calibrated noise floor), reused
+  untouched. Tap mode needs no mic; on a phone a row of fret buttons sits under the (small) neck.
+- **Storage**: localStorage `fretboard-notes:v1` first, mirrored to kv `fretboard_notes` via
+  `GET/PUT/DELETE /api/practice/notes` (`lib/practice/noteQuizStore.ts`); stats merge per cell
+  toward the copy with more answers.
+- **Gate: `npm run check:note-quiz`** (in `prebuild`): the first twelve frets of every string
+  against a hand-written neck, the mic verdicts, the record, a seeded learner who always misses one
+  cell (it must come back >4× a fair share and head the weak spots), storage. Falsified 6/6 at
+  writing (flat weights, octave-blind mic, repeats allowed, a mistuned string, naturals ignored,
+  merge reversed).
 
 ### Charts (the chord-chart library + setlists)
 The **Charts** section (`/charts`) is a personal library of guitar chord charts plus named **setlists** built from that library. It's the one section explicitly built to work offline — the use case is playing a gig with no signal.
