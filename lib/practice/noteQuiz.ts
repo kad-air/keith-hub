@@ -322,3 +322,49 @@ export function mergeStats(a: QuizStats, b: QuizStats): QuizStats {
   }
   return { version: 1, cells, total: Math.max(a.total, b.total) };
 }
+
+// ── Explore: the whole neck as a map ───────────────────────────────────────
+
+/** Scientific pitch name: MIDI 60 is C4, the low E is E2, the high e open is E4. */
+export function noteName(midi: number): string {
+  const m = Math.round(midi);
+  return `${SHARP[pcOf(m)]}${Math.floor(m / 12) - 1}`;
+}
+
+export type Position = { string: StringNum; fret: number; midi: number };
+
+/** Every place a note name lives on the neck, frets 0..maxFret, low string first. */
+export function positionsOf(pc: number, maxFret: number): Position[] {
+  const out: Position[] = [];
+  for (const s of [6, 5, 4, 3, 2, 1] as StringNum[]) {
+    for (const f of fretsFor(s, pc, 0, maxFret)) out.push({ string: s, fret: f, midi: midiAt(s, f) });
+  }
+  return out;
+}
+
+/** Where else the exact same pitch is played (the same note, not just the same name). */
+export function unisonsOf(string: StringNum, fret: number, maxFret: number): Position[] {
+  const midi = midiAt(string, fret);
+  return positionsOf(pcOf(midi), maxFret).filter((p) => p.midi === midi && p.string !== string);
+}
+
+/**
+ * The octave shapes: the same note an octave up or down, two strings over.
+ * From the low E or A it is two frets further up the neck; from the D or G it
+ * is three, because the B string is tuned a fret lower than the rest. Only
+ * partners inside 0..maxFret are returned, higher string first.
+ */
+export function octaveShapes(string: StringNum, fret: number, maxFret: number): Position[] {
+  const midi = midiAt(string, fret);
+  const out: Position[] = [];
+  for (const [t, target] of [
+    [string - 2, midi + 12],
+    [string + 2, midi - 12],
+  ] as const) {
+    if (t < 1 || t > 6) continue;
+    const s = t as StringNum;
+    const f = target - OPEN_MIDI[s];
+    if (f >= 0 && f <= maxFret) out.push({ string: s, fret: f, midi: target });
+  }
+  return out;
+}

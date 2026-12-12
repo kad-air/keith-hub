@@ -391,14 +391,7 @@ export function NoteQuizClient() {
   const avgMs = session.rightCount ? session.msSum / session.rightCount : null;
 
   return (
-    <article className="mx-auto max-w-[720px] px-4 pb-24 pt-6 sm:px-6 lg:max-w-[960px]">
-      <header className="mb-4">
-        <p className="font-mono text-[0.7rem] uppercase tracking-kicker text-cat-practice">Practice · Fretboard notes</p>
-        <h1 className="mt-1 font-display text-2xl text-cream">Fretboard notes</h1>
-        <p className="mt-1 text-sm text-cream-dim">
-          Learn where every note lives. Questions lean toward the notes you miss or are slow on.
-        </p>
-      </header>
+    <div>
 
       {/* Mode + mic */}
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -594,13 +587,13 @@ export function NoteQuizClient() {
           Reset progress
         </button>
       </section>
-    </article>
+    </div>
   );
 }
 
 // ── Pieces ────────────────────────────────────────────────────────────────
 
-function Segmented({
+export function Segmented({
   label,
   value,
   options,

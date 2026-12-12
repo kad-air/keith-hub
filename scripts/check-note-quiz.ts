@@ -27,6 +27,10 @@ import {
   mergeStats,
   midiAt,
   nextQuestion,
+  noteName,
+  octaveShapes,
+  positionsOf,
+  unisonsOf,
   normalizeQuiz,
   normalizeStats,
   pcOf,
@@ -181,6 +185,30 @@ ok(mergeStats(a, b).cells[cellKey(c)].n === 2 && mergeStats(b, a).cells[cellKey(
 ok(normalizeQuiz({ strings: [], minFret: 9, maxFret: 3, mode: "x" }).strings.length > 0, "settings never end up with no strings");
 const sw = normalizeQuiz({ minFret: 9, maxFret: 3 });
 ok(sw.minFret === 3 && sw.maxFret === 9 && sw.mode === "find", "a backwards window is put right");
+
+
+// 6b. Explore: names, positions, unisons and the octave shapes.
+ok(noteName(40) === "E2" && noteName(64) === "E4" && noteName(60) === "C4" && noteName(69) === "A4", "E2, E4, C4, A4 by name");
+ok(noteName(midiAt(5, 10)) === "G3" && noteName(midiAt(3, 0)) === "G3", "A string 10th fret and open G are both G3");
+const gAll = positionsOf(7, 12);
+ok(gAll.map((p) => `${p.string}:${p.fret}`).join() === "6:3,5:10,4:5,3:0,3:12,2:8,1:3", `G inside 0–12, low string first (got ${gAll.map((p) => `${p.string}:${p.fret}`).join()})`);
+ok(gAll.every((p) => pcOf(p.midi) === 7 && p.midi === midiAt(p.string, p.fret)), "every G position is a G");
+for (let pc = 0; pc < 12; pc++) {
+  const n = positionsOf(pc, 11).length;
+  ok(n === 6, `frets 0–11 hold every note exactly once a string (${pcShort(pc)}: ${n})`);
+}
+ok(unisonsOf(5, 10, 12).map((p) => `${p.string}:${p.fret}`).join() === "4:5,3:0", "G3 on the A is also D 5 and open G");
+ok(unisonsOf(6, 0, 12).length === 0, "nothing else plays the open low E");
+ok(octaveShapes(6, 3, 12).map((p) => `${p.string}:${p.fret}`).join() === "4:5", "low E root: two strings over, two frets up");
+ok(octaveShapes(5, 3, 12).map((p) => `${p.string}:${p.fret}`).join() === "3:5", "A root: two strings over, two frets up");
+ok(octaveShapes(4, 5, 12).map((p) => `${p.string}:${p.fret}`).join() === "2:8,6:3", "D root: three frets up to the B (the B-string fret), two down to the low E");
+ok(octaveShapes(3, 0, 12).map((p) => `${p.string}:${p.fret}`).join() === "1:3", "open G: high e 3rd fret, nothing below the nut on the A");
+for (const s of STRINGS) for (let f = 0; f <= 15; f++) {
+  for (const p of octaveShapes(s, f, 15)) {
+    ok(Math.abs(p.midi - midiAt(s, f)) === 12 && Math.abs(p.string - s) === 2 && p.midi === midiAt(p.string, p.fret) && p.fret >= 0 && p.fret <= 15,
+      `octave shape from ${s}:${f} to ${p.string}:${p.fret} is a real octave on the neck`);
+  }
+}
 
 // 7. Purity: the module imports nothing (it ships to the client).
 const src = readFileSync(new URL("../lib/practice/noteQuiz.ts", import.meta.url), "utf8");
