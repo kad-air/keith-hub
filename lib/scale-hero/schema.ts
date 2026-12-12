@@ -48,4 +48,27 @@ export const SCALE_HERO_SCHEMA = `
     played_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS scale_runs_played ON scale_runs(played_at);
+
+  -- Speed ladder: one row per pattern with its best CLEAN tempo, and every
+  -- pass of every session as its history.
+  CREATE TABLE IF NOT EXISTS speed_bests (
+    pattern_key TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    pattern_json TEXT NOT NULL,
+    best_bpm INTEGER NOT NULL,
+    achieved_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS speed_passes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    pattern_key TEXT NOT NULL,
+    pass_no INTEGER NOT NULL,
+    bpm INTEGER NOT NULL,
+    accuracy REAL NOT NULL,
+    misses INTEGER NOT NULL,
+    clean INTEGER NOT NULL,
+    played_at TEXT NOT NULL,
+    UNIQUE (session_id, pass_no)
+  );
+  CREATE INDEX IF NOT EXISTS speed_passes_pattern ON speed_passes(pattern_key, played_at);
 `;

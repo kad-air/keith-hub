@@ -8,16 +8,22 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { RunResults } from "@/lib/scale-hero/judge";
-import type { LadderRow, RecordResult, RunRow } from "@/lib/scale-hero/store";
+import type { LadderRow, RecordResult, RunRow, SpeedResult } from "@/lib/scale-hero/store";
 
 const OUTBOX = "scale-hero:outbox:v1";
 const LADDER = "scale-hero:ladder:v1";
 
-type Pending = Record<string, unknown> & { clientId: string };
+type Pending = { endpoint: string; id: string; body: Record<string, unknown> };
 
 function readOutbox(): Pending[] {
   try {
-    return JSON.parse(localStorage.getItem(OUTBOX) ?? "[]");
+    const xs = JSON.parse(localStorage.getItem(OUTBOX) ?? "[]") as (Pending | (Record<string, unknown> & { clientId: string }))[];
+    // Entries written before speed sessions joined the queue were bare runs.
+    return xs.map((x) =>
+      "endpoint" in x && typeof x.endpoint === "string"
+        ? (x as Pending)
+        : { endpoint: "/api/scale-hero/runs", id: String((x as { clientId: string }).clientId), body: x as Record<string, unknown> },
+    );
   } catch {
     return [];
   }
@@ -34,24 +40,24 @@ function newId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-async function post(run: Pending): Promise<RecordResult | null> {
-  const r = await fetch("/api/scale-hero/runs", {
+async function post<T>(item: Pending): Promise<T | null> {
+  const r = await fetch(item.endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(run),
+    body: JSON.stringify(item.body),
     keepalive: true,
   });
-  if (r.ok) return (await r.json()) as RecordResult;
+  if (r.ok) return (await r.json()) as T;
   // A 400 will never succeed; drop it rather than wedge the queue.
   if (r.status === 400) return null;
   throw new Error(`HTTP ${r.status}`);
 }
 
 export async function flushOutbox(): Promise<void> {
-  for (const run of readOutbox()) {
+  for (const item of readOutbox()) {
     try {
-      await post(run);
-      writeOutbox(readOutbox().filter((x) => x.clientId !== run.clientId));
+      await post(item);
+      writeOutbox(readOutbox().filter((x) => x.id !== item.id));
     } catch {
       return; // offline or server trouble: try again later, in order
     }
@@ -71,8 +77,9 @@ export type SaveArgs = {
 
 /** Queue and send a run. Resolves with the server's verdict, or null if it's still queued. */
 export async function saveRun(a: SaveArgs): Promise<RecordResult | null> {
-  const run: Pending = {
-    clientId: newId(),
+  const id = newId();
+  const run: Record<string, unknown> = {
+    clientId: id,
     kind: a.kind,
     levelId: a.levelId,
     pattern: a.pattern,
@@ -88,15 +95,31 @@ export async function saveRun(a: SaveArgs): Promise<RecordResult | null> {
     latencyMs: Math.round(a.latencyMs),
     playedAt: new Date().toISOString(),
   };
-  writeOutbox([...readOutbox(), run]);
+  return send<RecordResult>({ endpoint: "/api/scale-hero/runs", id, body: run });
+}
+
+async function send<T>(item: Pending): Promise<T | null> {
+  writeOutbox([...readOutbox(), item]);
   try {
-    const res = await post(run);
-    writeOutbox(readOutbox().filter((x) => x.clientId !== run.clientId));
+    const res = await post<T>(item);
+    writeOutbox(readOutbox().filter((x) => x.id !== item.id));
     void flushOutbox();
     return res;
   } catch {
     return null; // stays queued
   }
+}
+
+export type SpeedSave = {
+  patternKey: string;
+  label: string;
+  pattern: Record<string, unknown>;
+  passes: { bpm: number; accuracy: number; misses: number; playedAt: string }[];
+};
+
+export function saveSpeedSession(s: SpeedSave): Promise<SpeedResult | null> {
+  const id = newId();
+  return send<SpeedResult>({ endpoint: "/api/scale-hero/speed", id, body: { sessionId: id, ...s } });
 }
 
 export type Ladder = { ladder: LadderRow[]; recent: RunRow[] };

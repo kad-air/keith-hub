@@ -114,6 +114,22 @@ await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero/level/
   const plays = /(\d+) plays?/.test(lvl1);
   console.log(`${plays ? "✓" : "✗"} the ladder shows level 1's plays: ${lvl1.replace(/\n/g, " | ")}`);
   if (!plays) failed++;
+
+  await page.goto(`${BASE}/practice/scale-hero/progress`);
+  const recent = await page.locator("table").first().innerText({ timeout: 8000 }).catch(() => "");
+  const prog = recent.includes("Level 1");
+  console.log(`${prog ? "✓" : "✗"} progress lists the run: ${recent.split("\n")[0] ?? ""}`);
+  if (!prog) failed++;
+
+  // Free play, a short pattern, demo.
+  await page.goto(`${BASE}/practice/scale-hero/free?key=E&scale=minorPentatonic&lo=0&hi=3&order=up&seq=straight&per=2&bpm=120&ok=150&oct=1`);
+  await page.getByRole("button", { name: "Watch demo", exact: true }).click();
+  const fp = page.getByRole("region", { name: "Results" });
+  await fp.waitFor({ timeout: 20000 });
+  const ftext = await fp.innerText();
+  const fgood = ftext.includes("100%") && ftext.includes("12 perfect");
+  console.log(`${fgood ? "✓" : "✗"} free-play demo: ${ftext.split("\n").slice(0, 2).join(" | ")}`);
+  if (!fgood) failed++;
 });
 
 if (failed) {

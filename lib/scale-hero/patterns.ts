@@ -58,6 +58,10 @@ export type ChartNote = Position & { i: number; beat: number };
 
 export type ChartSpec = {
   positions: Position[];
+  /** Start on the lowest ROOT in the shape (pc given) instead of its lowest note. */
+  fromRootPc?: number;
+  /** With fromRootPc: stop at the root this many octaves up. */
+  octaves?: number;
   /** Use only the first N positions (lowest N notes). */
   count?: number;
   order: Order;
@@ -80,7 +84,15 @@ function sequenceIdx(n: number, seq: Sequence): number[] {
 }
 
 export function buildChart(spec: ChartSpec): ChartNote[] {
-  const pos = spec.positions.slice(0, spec.count ?? spec.positions.length);
+  let all = spec.positions;
+  if (spec.fromRootPc !== undefined) {
+    const k = all.findIndex((p) => pitchClass(p.midi) === spec.fromRootPc);
+    if (k >= 0) {
+      all = all.slice(k);
+      if (spec.octaves) all = all.filter((p) => p.midi <= all[0].midi + 12 * spec.octaves!);
+    }
+  }
+  const pos = all.slice(0, spec.count ?? all.length);
   const n = pos.length;
   const seq = spec.sequence ?? "straight";
   const up = sequenceIdx(n, seq);
@@ -112,3 +124,54 @@ export function chartBeats(chart: ChartNote[], beatsPerBar = 4): number {
 }
 
 export { KEY_NAMES };
+
+/** A stable key for "this pattern", for speed bests. */
+export function patternKey(p: {
+  key: string;
+  scale: ScaleId;
+  lo: number;
+  hi: number;
+  fromRoot?: boolean;
+  octaves?: number;
+  count?: number;
+  order: Order;
+  sequence?: Sequence;
+  perBeat: number;
+}): string {
+  return [
+    p.key,
+    p.scale,
+    `${p.lo}-${p.hi}`,
+    p.fromRoot ? `root${p.octaves ?? ""}` : "",
+    p.count ? `n${p.count}` : "",
+    p.order,
+    p.sequence ?? "straight",
+    `x${p.perBeat}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** "A minor pentatonic, frets 5–8, up and down in eighths". */
+export function patternLabel(p: Parameters<typeof patternKey>[0]): string {
+  const ord = { up: "up", down: "down", updown: "up and down", downup: "down and up" }[p.order];
+  const seq = p.sequence && p.sequence !== "straight" ? ` in ${p.sequence}` : "";
+  const sub = { 1: "quarters", 2: "eighths", 3: "triplets", 4: "sixteenths" }[p.perBeat] ?? `${p.perBeat} a beat`;
+  const win = p.lo === 0 ? "open position" : `frets ${p.lo}–${p.hi}`;
+  const oct = p.fromRoot && p.octaves ? `, ${p.octaves} octave${p.octaves > 1 ? "s" : ""}` : "";
+  return `${p.key} ${SCALES[p.scale].name}, ${win}${oct}, ${ord}${seq}, ${sub}`;
+}
+
+/**
+ * Positions to offer for a key and scale: a window starting at each scale
+ * note on the low E string (frets 0..12), 4 frets wide for pentatonic-sized
+ * scales, 5 for seven-note ones.
+ */
+export function positionsFor(key: string, scale: ScaleId): { lo: number; hi: number }[] {
+  const root = keyPc(key);
+  const pcs = new Set(SCALES[scale].intervals.map((i) => (root + i) % 12));
+  const span = SCALES[scale].intervals.length <= 6 ? 3 : 4;
+  const out: { lo: number; hi: number }[] = [];
+  for (let f = 0; f <= 12; f++) if (pcs.has(pitchClass(STANDARD_TUNING[6] + f))) out.push({ lo: f, hi: f + span });
+  return out;
+}

@@ -8,6 +8,7 @@
 
 import type Database from "better-sqlite3";
 import { GRADE_WEIGHT, starsFor } from "./judge.ts";
+import { isClean } from "./speed.ts";
 import { LEVELS, levelById, levelChart, unlockedLevels, type LevelDef } from "./levels.ts";
 
 type DB = Database.Database;
@@ -280,4 +281,119 @@ export function recentRuns(db: DB, limit = 20): RunRow[] {
     score: r.score,
     playedAt: r.played_at,
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Speed ladder
+
+export type SpeedSessionInput = {
+  sessionId: string;
+  patternKey: string;
+  label: string;
+  pattern: Record<string, unknown>;
+  passes: { bpm: number; accuracy: number; misses: number; playedAt: string }[];
+};
+
+export function validateSpeedSession(x: unknown): { ok: true; s: SpeedSessionInput } | { ok: false; error: string } {
+  if (!x || typeof x !== "object") return { ok: false, error: "session must be an object" };
+  const o = x as Record<string, unknown>;
+  const fail = (error: string) => ({ ok: false as const, error });
+  if (typeof o.sessionId !== "string" || !/^[A-Za-z0-9_-]{8,64}$/.test(o.sessionId)) return fail("sessionId");
+  if (typeof o.patternKey !== "string" || o.patternKey.length < 3 || o.patternKey.length > 200) return fail("patternKey");
+  if (typeof o.label !== "string" || o.label.length < 1 || o.label.length > 200) return fail("label");
+  if (!o.pattern || typeof o.pattern !== "object" || JSON.stringify(o.pattern).length > 2000) return fail("pattern");
+  if (!Array.isArray(o.passes) || o.passes.length < 1 || o.passes.length > 200) return fail("passes");
+  const passes: SpeedSessionInput["passes"] = [];
+  for (const p of o.passes) {
+    const r = p as Record<string, unknown>;
+    const bpm = int(r.bpm, 20, 400);
+    const misses = int(r.misses, 0, 10000);
+    const acc = typeof r.accuracy === "number" && r.accuracy >= 0 && r.accuracy <= 100 ? r.accuracy : null;
+    const at = typeof r.playedAt === "string" && !Number.isNaN(Date.parse(r.playedAt)) ? new Date(r.playedAt).toISOString() : null;
+    if (bpm === null || misses === null || acc === null || !at) return fail("a pass");
+    passes.push({ bpm, accuracy: acc, misses, playedAt: at });
+  }
+  return { ok: true, s: { sessionId: o.sessionId, patternKey: o.patternKey, label: o.label, pattern: o.pattern as Record<string, unknown>, passes } };
+}
+
+export type SpeedResult = { best: number | null; previousBest: number | null; newBest: boolean };
+
+/** Store a session's passes (idempotent per session + pass) and re-derive the best. */
+export function recordSpeedSession(db: DB, s: SpeedSessionInput): SpeedResult {
+  return db.transaction((): SpeedResult => {
+    const prev = db.prepare(`SELECT best_bpm FROM speed_bests WHERE pattern_key = ?`).get(s.patternKey) as { best_bpm: number } | undefined;
+    const ins = db.prepare(
+      `INSERT OR IGNORE INTO speed_passes (session_id, pattern_key, pass_no, bpm, accuracy, misses, clean, played_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    s.passes.forEach((p, i) =>
+      ins.run(s.sessionId, s.patternKey, i + 1, p.bpm, p.accuracy, p.misses, isClean(p.accuracy, p.misses) ? 1 : 0, p.playedAt),
+    );
+    const best = db
+      .prepare(
+        `SELECT bpm, MIN(played_at) AS at FROM speed_passes WHERE pattern_key = ? AND clean = 1
+         GROUP BY bpm ORDER BY bpm DESC LIMIT 1`,
+      )
+      .get(s.patternKey) as { bpm: number; at: string } | undefined;
+    if (best) {
+      db.prepare(
+        `INSERT INTO speed_bests (pattern_key, label, pattern_json, best_bpm, achieved_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(pattern_key) DO UPDATE SET label = excluded.label, pattern_json = excluded.pattern_json,
+           best_bpm = excluded.best_bpm, achieved_at = excluded.achieved_at`,
+      ).run(s.patternKey, s.label, JSON.stringify(s.pattern), best.bpm, best.at);
+    }
+    const b = best?.bpm ?? null;
+    const p = prev?.best_bpm ?? null;
+    return { best: b, previousBest: p, newBest: b !== null && (p === null || b > p) };
+  })();
+}
+
+export type SpeedBest = {
+  patternKey: string;
+  label: string;
+  pattern: Record<string, unknown>;
+  bestBpm: number;
+  achievedAt: string;
+  /** Per session: the highest clean tempo, oldest first. */
+  history: { at: string; bpm: number }[];
+};
+
+export function getSpeedBests(db: DB): SpeedBest[] {
+  const bests = db.prepare(`SELECT pattern_key, label, pattern_json, best_bpm, achieved_at FROM speed_bests ORDER BY achieved_at DESC`).all() as {
+    pattern_key: string;
+    label: string;
+    pattern_json: string;
+    best_bpm: number;
+    achieved_at: string;
+  }[];
+  const hist = db.prepare(
+    `SELECT MIN(played_at) AS at, MAX(bpm) AS bpm FROM speed_passes WHERE pattern_key = ? AND clean = 1
+     GROUP BY session_id ORDER BY at`,
+  );
+  return bests.map((b) => ({
+    patternKey: b.pattern_key,
+    label: b.label,
+    pattern: JSON.parse(b.pattern_json),
+    bestBpm: b.best_bpm,
+    achievedAt: b.achieved_at,
+    history: hist.all(b.pattern_key) as { at: string; bpm: number }[],
+  }));
+}
+
+export function bestFor(db: DB, patternKey: string): number | null {
+  const r = db.prepare(`SELECT best_bpm FROM speed_bests WHERE pattern_key = ?`).get(patternKey) as { best_bpm: number } | undefined;
+  return r?.best_bpm ?? null;
+}
+
+/** When anything was played (runs and speed passes), newest first, for the streak. */
+export function activityTimes(db: DB, since: string): string[] {
+  return (
+    db
+      .prepare(
+        `SELECT played_at AS t FROM scale_runs WHERE played_at >= ?
+         UNION ALL SELECT played_at AS t FROM speed_passes WHERE played_at >= ?
+         ORDER BY t DESC LIMIT 5000`,
+      )
+      .all(since, since) as { t: string }[]
+  ).map((r) => r.t);
 }
