@@ -3,6 +3,7 @@
 export const SCALE_HERO_TABS = [
   { href: "/practice/scale-hero", label: "Levels" },
   { href: "/practice/scale-hero/free", label: "Free play" },
+  { href: "/practice/scale-hero/jam", label: "Jam" },
   { href: "/practice/scale-hero/progress", label: "Progress" },
   { href: "/practice/scale-hero/tuner", label: "Tuner" },
   { href: "/practice/scale-hero/calibrate", label: "Calibrate" },

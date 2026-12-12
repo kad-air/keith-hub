@@ -144,17 +144,41 @@ mic ─getUserMedia─▶ AudioContext ─▶ capture worklet ──MessagePort�
 - **Pattern key**: `patternKey` names a pattern by shape + order + sequence +
   subdivision, without tempo, so a level and the same pattern in Free play
   share one speed best.
-- **Improvisation** (`lib/scale-hero/improv.ts`): stay-in-key (duration
-  weighted), target-the-changes (chord tones on beats 1 and 3 and just after a
-  change) and the full solo breakdown — in key, fits the chords, phrasing,
+- **Backing** (`lib/scale-hero/backing.ts` is the schedule, pure;
+  `game/backingPlayer.ts` synthesises it): a one-bar count-in, the click on
+  every beat, a bass (root on 1, fifth on 3, C2–B2), and the chords as a
+  sawtooth pad or a Karplus-Strong strum on every beat, voiced E3–E4. Each
+  part on its own gain: volume, mute bass / chords / click (the count-in
+  always clicks). Progressions come from the shared library
+  (`lib/music/progressions.ts`, the Triad trainer's list) or typed numerals.
+- **Bleed filter** (optional, off by default): a heard note whose onset lands
+  −30…+150 ms from a backing attack of the same note or an octave is dropped as
+  the speaker. Sustained pads make no onset, so only attacks matter. The cost,
+  stated in the UI: a player landing on that exact note on the beat loses it.
+- **Improvisation** (`lib/scale-hero/improv.ts`, pure, run on the phone AND on
+  the server, which re-scores the saved note log). A note log is { onset, how
+  long it sounded, note } on the progression's clock (`NoteLog` closes a note
+  at its end event or the next onset).
+  - Tier 11, stay in key: share of SOUNDING TIME on notes of the key (major or
+    natural minor, minor only when the progression starts on i, plus the
+    box's own scale, e.g. the blues scale's flat five). Under 12 notes the
+    score is scaled down.
+  - Tier 12, target the changes: the note sounding on beats 1 and 3 (struck up
+    to a beat before and still ringing, or up to 150 ms after); the first beat
+    of a new chord counts double. Chord tone 1, other key note 0.35, outside
+    0. Play on under half the strong beats and the score is scaled down.
+  - Levels 11 (Am G F G, A minor pentatonic box 1, 80 bpm × 16 bars) and 12
+    (Am F C G two bars each, C major frets 5–8, 70 bpm × 24 bars). The
+    timeline colours every note chord tone / key / outside.
+  - **Jam** (`lib/scale-hero/jamParams.ts`, page `/jam`): any library
+    progression or typed numerals, key, tempo, bars a chord, times round,
+    tier, box (pentatonic / full / blues) and position, all in the URL.
+- **Solo rating (tier 13, phase 7):** in key, fits the chords, phrasing,
   range and motion, rhythm, ending — each a 0–100 sub-score with the numbers
-  that produced it. The solo replays as a timeline coloured chord-tone /
-  scale-tone / outside against the chord chart.
-- **AI coach:** `POST /api/scale-hero/coach` sends the note log (never audio)
-  and the progression to Claude with the hub's existing key; rate-limited per
-  minute and per day.
-- **Backing** (`lib/scale-hero/backing.ts` schedules, the client synthesises):
-  click, a simple bass and a pad per chord, one-bar count-in, volume and mute.
+  that produced it.
+- **AI coach (phase 7):** `POST /api/scale-hero/coach` sends the note log
+  (never audio) and the progression to Claude with the hub's existing key;
+  rate-limited per minute and per day.
 
 ## Rendering
 
@@ -176,7 +200,7 @@ Fretboard diagram below shows the shape with the next note lit.
 | `scale_runs` | every played run (demos aren't saved): kind, level, pattern, bpm, window, grade counts, extras, accuracy, stars, score, combo, mean offset, trouble spots, latency used, date. Unique `client_id` |
 | `speed_bests` | per pattern key: label, pattern JSON, best clean bpm, when |
 | `speed_passes` | every speed-ladder pass: session, pass number, bpm, accuracy, misses, clean (the history the progress chart draws) |
-| `solo_runs` | note log JSON, score breakdown, progression, date |
+| `solo_runs` | improvised runs (tiers 11–13, levels and jams): spec, note log JSON, the server's score and breakdown, date. Unique `client_id` |
 | `kv: scale_hero_settings` | latency offset, noise floor, tab orientation, instrument |
 
 The schema lives in `lib/scale-hero/schema.ts` (executed by `lib/db.ts`); every
@@ -186,6 +210,7 @@ accuracy and stars from the grade counts and refuses a level run whose counts
 don't add up to that level's chart; it never trusts the client's own figures.
 Routes: `GET /api/scale-hero/levels` (ladder + progress + 20 latest runs),
 `POST /api/scale-hero/runs`, `GET/POST /api/scale-hero/speed`,
+`POST /api/scale-hero/improv` (note log in, server score out),
 `GET /api/scale-hero/progress` (ladder, speed bests with history, activity
 times for the streak, recent runs), `GET/PUT /api/scale-hero/settings`. The
 streak is counted in the viewer's time zone (`streak.ts`).
@@ -256,3 +281,10 @@ ladder is cached locally too.
   calendar, levels map, speed-best charts, recent runs). The check adds the
   new levels, speed rules, URL round trips and the streak in Mountain time;
   the browser check reads the progress page and runs a free-play demo.
+- Phase 6: backing tracks (click, bass, pad or strum, volume and mutes,
+  one-bar count-in) from the shared progression library, the optional bleed
+  filter, improvisation tiers 11 (stay in key) and 12 (target the changes) as
+  levels, and Jam over any progression. The check adds the backing schedule,
+  bleed, both tiers' scoring (duration weighting, late landings, coverage),
+  a synthetic solo through the tracker, and the server-scored store; the
+  browser check runs a jam demo to 100 % and saves a played jam.

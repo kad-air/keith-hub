@@ -9,7 +9,10 @@
 import type Database from "better-sqlite3";
 import { GRADE_WEIGHT, starsFor } from "./judge.ts";
 import { isClean } from "./speed.ts";
-import { LEVELS, levelById, levelChart, unlockedLevels, type LevelDef } from "./levels.ts";
+import { LEVELS, levelById, levelChart, levelImprovSpec, unlockedLevels, type LevelDef } from "./levels.ts";
+import { scoreImprov, type ImprovResult, type ImprovSpec, type PlayedNote } from "./improv.ts";
+import { parseRoman, keyPc } from "../music/roman.ts";
+import { SCALES, type ScaleId } from "./patterns.ts";
 
 type DB = Database.Database;
 
@@ -216,36 +219,40 @@ export function recordRun(db: DB, run: RunInput): RecordResult {
         run.latencyMs,
         run.playedAt,
       );
-    let newBest = false;
-    let unlocked: number | null = null;
-    if (run.levelId !== null) {
-      const prev = db.prepare(`SELECT best_stars, best_accuracy FROM scale_progress WHERE level_id = ?`).get(run.levelId) as
-        | { best_stars: number; best_accuracy: number }
-        | undefined;
-      newBest = !prev || accuracy > prev.best_accuracy;
-      db.prepare(
-        `INSERT INTO scale_progress (level_id, best_stars, best_accuracy, best_score, plays, first_starred_at, last_played_at)
-         VALUES (@level, @stars, @acc, @score, 1, @starred, @at)
-         ON CONFLICT(level_id) DO UPDATE SET
-           best_stars = MAX(best_stars, @stars),
-           best_accuracy = MAX(best_accuracy, @acc),
-           best_score = MAX(best_score, @score),
-           plays = plays + 1,
-           first_starred_at = COALESCE(first_starred_at, @starred),
-           last_played_at = MAX(last_played_at, @at)`,
-      ).run({
-        level: run.levelId,
-        stars,
-        acc: accuracy,
-        score: run.score,
-        starred: stars >= 1 ? run.playedAt : null,
-        at: run.playedAt,
-      });
-      const after = openLevels(db);
-      for (const id of after) if (!before!.has(id)) unlocked = id;
-    }
+    const { newBest, unlocked } =
+      run.levelId !== null ? bumpProgress(db, run.levelId, stars, accuracy, run.score, run.playedAt, before!) : { newBest: false, unlocked: null };
     return { id: Number(info.lastInsertRowid), duplicate: false, accuracy, stars, unlocked, newBest };
   })();
+}
+
+/** Fold one run into a level's best-of row; says whether it was a best and what it opened. */
+function bumpProgress(
+  db: DB,
+  levelId: number,
+  stars: number,
+  accuracy: number,
+  score: number,
+  playedAt: string,
+  before: Set<number>,
+): { newBest: boolean; unlocked: number | null } {
+  const prev = db.prepare(`SELECT best_stars, best_accuracy FROM scale_progress WHERE level_id = ?`).get(levelId) as
+    | { best_stars: number; best_accuracy: number }
+    | undefined;
+  const newBest = !prev || accuracy > prev.best_accuracy;
+  db.prepare(
+    `INSERT INTO scale_progress (level_id, best_stars, best_accuracy, best_score, plays, first_starred_at, last_played_at)
+     VALUES (@level, @stars, @acc, @score, 1, @starred, @at)
+     ON CONFLICT(level_id) DO UPDATE SET
+       best_stars = MAX(best_stars, @stars),
+       best_accuracy = MAX(best_accuracy, @acc),
+       best_score = MAX(best_score, @score),
+       plays = plays + 1,
+       first_starred_at = COALESCE(first_starred_at, @starred),
+       last_played_at = MAX(last_played_at, @at)`,
+  ).run({ level: levelId, stars, acc: accuracy, score, starred: stars >= 1 ? playedAt : null, at: playedAt });
+  let unlocked: number | null = null;
+  for (const id of openLevels(db)) if (!before.has(id)) unlocked = id;
+  return { newBest, unlocked };
 }
 
 function openLevels(db: DB): Set<number> {
@@ -268,7 +275,10 @@ export function recentRuns(db: DB, limit = 20): RunRow[] {
   return (
     db
       .prepare(
-        `SELECT id, kind, level_id, bpm, accuracy, stars, score, played_at FROM scale_runs ORDER BY played_at DESC, id DESC LIMIT ?`,
+        `SELECT id, kind, level_id, bpm, accuracy, stars, score, played_at FROM scale_runs
+         UNION ALL
+         SELECT id, 'improv' AS kind, level_id, bpm, score AS accuracy, stars, CAST(ROUND(score * 100) AS INTEGER) AS score, played_at FROM solo_runs
+         ORDER BY played_at DESC, id DESC LIMIT ?`,
       )
       .all(limit) as { id: number; kind: string; level_id: number | null; bpm: number; accuracy: number; stars: number; score: number; played_at: string }[]
   ).map((r) => ({
@@ -392,8 +402,118 @@ export function activityTimes(db: DB, since: string): string[] {
       .prepare(
         `SELECT played_at AS t FROM scale_runs WHERE played_at >= ?
          UNION ALL SELECT played_at AS t FROM speed_passes WHERE played_at >= ?
+         UNION ALL SELECT played_at AS t FROM solo_runs WHERE played_at >= ?
          ORDER BY t DESC LIMIT 5000`,
       )
-      .all(since, since) as { t: string }[]
+      .all(since, since, since) as { t: string }[]
   ).map((r) => r.t);
+}
+
+// ---------------------------------------------------------------------------
+// Improvisation (tiers 11-12; 13 joins in phase 7)
+
+export type ImprovRunInput = {
+  clientId: string;
+  levelId: number | null;
+  spec: ImprovSpec;
+  notes: PlayedNote[];
+  latencyMs: number;
+  playedAt: string;
+};
+
+export const MAX_SOLO_NOTES = 4000;
+
+/** Validate an improvised run. A level run takes its spec from the level, never the client. */
+export function validateImprovRun(x: unknown): { ok: true; run: ImprovRunInput } | { ok: false; error: string } {
+  if (!x || typeof x !== "object") return { ok: false, error: "run must be an object" };
+  const o = x as Record<string, unknown>;
+  const fail = (error: string) => ({ ok: false as const, error });
+  if (typeof o.clientId !== "string" || !/^[A-Za-z0-9_-]{8,64}$/.test(o.clientId)) return fail("clientId");
+  const levelId = o.levelId === null || o.levelId === undefined ? null : int(o.levelId, 1, 999);
+  let spec: ImprovSpec | null = null;
+  if (levelId !== null) {
+    const l = levelById(levelId);
+    spec = l ? levelImprovSpec(l) : null;
+    if (!spec) return fail("not an improvisation level");
+  } else {
+    const p = (o.spec ?? {}) as Record<string, unknown>;
+    const tier = p.tier === "key" || p.tier === "changes" ? p.tier : null;
+    const bpm = int(p.bpm, 30, 240);
+    const loops = int(p.loops, 1, 16);
+    const bpc = int(p.barsPerChord, 1, 4);
+    if (!tier || bpm === null || loops === null || bpc === null) return fail("spec");
+    if (typeof p.progression !== "string" || p.progression.length > 200 || !parseRoman(p.progression)) return fail("progression");
+    if (typeof p.key !== "string" || keyPc(p.key) < 0) return fail("key");
+    const roman = parseRoman(p.progression)!;
+    if (roman.length * loops * bpc > 256) return fail("too long");
+    if (p.scale !== undefined && (typeof p.scale !== "string" || !(p.scale in SCALES))) return fail("scale");
+    spec = { tier, progression: p.progression, key: p.key, bpm, loops, barsPerChord: bpc, scale: p.scale as ScaleId | undefined };
+  }
+  if (!Array.isArray(o.notes) || o.notes.length > MAX_SOLO_NOTES) return fail("notes");
+  const notes: PlayedNote[] = [];
+  for (const n of o.notes) {
+    const r = n as Record<string, unknown>;
+    const t = typeof r.t === "number" && Number.isFinite(r.t) && r.t > -10 && r.t < 3600 ? r.t : null;
+    const d = typeof r.d === "number" && Number.isFinite(r.d) && r.d >= 0 && r.d < 60 ? r.d : null;
+    const midi = int(r.midi, 20, 110);
+    if (t === null || d === null || midi === null) return fail("a note");
+    notes.push({ t: Math.round(t * 1000) / 1000, d: Math.round(d * 1000) / 1000, midi });
+  }
+  const latencyMs = int(o.latencyMs, -100, 1000);
+  if (latencyMs === null) return fail("latencyMs");
+  const playedAt = typeof o.playedAt === "string" && !Number.isNaN(Date.parse(o.playedAt)) ? new Date(o.playedAt).toISOString() : null;
+  if (!playedAt) return fail("playedAt");
+  return { ok: true, run: { clientId: o.clientId, levelId, spec, notes, latencyMs, playedAt } };
+}
+
+export type ImprovRecordResult = {
+  id: number;
+  duplicate: boolean;
+  score: number;
+  stars: number;
+  result: ImprovResult;
+  unlocked: number | null;
+  newBest: boolean;
+};
+
+/** Score the note log here and store it; idempotent on clientId. */
+export function recordImprovRun(db: DB, run: ImprovRunInput): ImprovRecordResult {
+  seedLevels(db);
+  const result = scoreImprov(run.spec, run.notes);
+  const score = result.score;
+  const stars = starsFor(score);
+  const existing = db.prepare(`SELECT id FROM solo_runs WHERE client_id = ?`).get(run.clientId) as { id: number } | undefined;
+  if (existing) return { id: existing.id, duplicate: true, score, stars, result, unlocked: null, newBest: false };
+  return db.transaction((): ImprovRecordResult => {
+    const before = openLevels(db);
+    const info = db
+      .prepare(
+        `INSERT INTO solo_runs (client_id, tier, level_id, progression, key, bpm, loops, bars_per_chord, spec_json, notes_json,
+           note_count, score, stars, breakdown_json, latency_ms, played_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        run.clientId,
+        run.spec.tier,
+        run.levelId,
+        run.spec.progression,
+        run.spec.key,
+        run.spec.bpm,
+        run.spec.loops,
+        run.spec.barsPerChord,
+        JSON.stringify(run.spec),
+        JSON.stringify(run.notes),
+        run.notes.length,
+        score,
+        stars,
+        JSON.stringify(result.breakdown),
+        run.latencyMs,
+        run.playedAt,
+      );
+    const { newBest, unlocked } =
+      run.levelId !== null
+        ? bumpProgress(db, run.levelId, stars, score, Math.round(score * 100), run.playedAt, before)
+        : { newBest: false, unlocked: null };
+    return { id: Number(info.lastInsertRowid), duplicate: false, score, stars, result, unlocked, newBest };
+  })();
 }

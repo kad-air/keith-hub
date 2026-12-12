@@ -4,6 +4,7 @@
 // source of truth and re-seeding is idempotent.
 
 import { keyPc } from "../music/roman.ts";
+import type { ImprovSpec, ImprovTier } from "./improv.ts";
 import { buildChart, patternKey, shape, type ChartNote, type Order, type ScaleId, type Sequence } from "./patterns.ts";
 
 export type LevelDef = {
@@ -31,6 +32,11 @@ export type LevelDef = {
   exactOctave: boolean;
   /** Offers the speed ladder on this pattern once the level has a star. */
   speedLadder?: boolean;
+  /**
+   * An improvisation level: no chart. The shape above is the box to improvise
+   * in; `bpm` is the backing's tempo; `okMs`/`order`/`perBeat` are unused.
+   */
+  improv?: { tier: ImprovTier; progression: string; loops: number; barsPerChord: number };
 };
 
 export const LEVELS: LevelDef[] = [
@@ -195,7 +201,53 @@ export const LEVELS: LevelDef[] = [
     exactOctave: true,
     speedLadder: true,
   },
+  {
+    id: 11,
+    title: "Stay in key",
+    blurb: "Improvise over a backing track. Any notes, as long as they're in A minor.",
+    how: "Am, G, F, G, round four times. Play whatever you like from box 1; scored on how much of the time you're on a note of the key (a long wrong note costs more than a passing one).",
+    key: "A",
+    scale: "minorPentatonic",
+    lo: 5,
+    hi: 8,
+    order: "updown",
+    perBeat: 1,
+    bpm: 80,
+    okMs: 150,
+    exactOctave: false,
+    improv: { tier: "key", progression: "i bVII bVI bVII", loops: 4, barsPerChord: 1 },
+  },
+  {
+    id: 12,
+    title: "Target the changes",
+    blurb: "Land on a note of the chord on beats 1 and 3, and right on every change.",
+    how: "Am, F, C, G, two bars each. The fretboard lights the chord's notes as it comes round; be on one when the chord changes. Other notes of the key earn a little, outside notes nothing.",
+    key: "C",
+    scale: "major",
+    lo: 5,
+    hi: 8,
+    order: "updown",
+    perBeat: 1,
+    bpm: 70,
+    okMs: 150,
+    exactOctave: false,
+    improv: { tier: "changes", progression: "vi IV I V", loops: 3, barsPerChord: 2 },
+  },
 ];
+
+/** The improvisation spec of an improv level. */
+export function levelImprovSpec(l: LevelDef): ImprovSpec | null {
+  if (!l.improv) return null;
+  return {
+    tier: l.improv.tier,
+    progression: l.improv.progression,
+    key: l.key,
+    bpm: l.bpm,
+    loops: l.improv.loops,
+    barsPerChord: l.improv.barsPerChord,
+    scale: l.scale,
+  };
+}
 
 export function levelById(id: number): LevelDef | undefined {
   return LEVELS.find((l) => l.id === id);

@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { RunResults } from "@/lib/scale-hero/judge";
-import { levelById, levelChart, levelRootPc } from "@/lib/scale-hero/levels";
+import type { ImprovResult, PlayedNote } from "@/lib/scale-hero/improv";
+import { levelById, levelChart, levelImprovSpec, levelRootPc } from "@/lib/scale-hero/levels";
 import type { RecordResult } from "@/lib/scale-hero/store";
 import type { RunMode } from "./game/engine";
 import { GameView } from "./game/GameView";
-import { saveRun, useLadder } from "./runs";
+import { ImprovView } from "./game/ImprovView";
+import { saveImprovRun, saveRun, useLadder } from "./runs";
 import { ScaleHeroNav } from "./ScaleHeroNav";
 import { useScaleHeroSettings } from "./useSettings";
 
@@ -15,7 +17,8 @@ export function LevelClient({ id }: { id: number }) {
   const level = levelById(id)!;
   const [settings] = useScaleHeroSettings();
   const [data, reload] = useLadder();
-  const [saved, setSaved] = useState<RecordResult | "queued" | null>(null);
+  const [saved, setSaved] = useState<Pick<RecordResult, "newBest" | "unlocked"> | "queued" | null>(null);
+  const improv = useMemo(() => levelImprovSpec(level), [level]);
   const spec = useMemo(
     () => ({
       chart: levelChart(level),
@@ -46,6 +49,14 @@ export function LevelClient({ id }: { id: number }) {
     reload();
   };
 
+  const onImprovFinish = async (_r: ImprovResult, notes: PlayedNote[], mode: "demo" | "play") => {
+    setSaved(null);
+    if (mode !== "play" || !improv) return;
+    const res = await saveImprovRun({ levelId: id, spec: improv, notes, latencyMs: settings.latencyMs });
+    setSaved(res ?? "queued");
+    reload();
+  };
+
   return (
     <article className="mx-auto max-w-[720px] px-4 pb-24 pt-6 sm:px-6 lg:max-w-[960px]">
       <ScaleHeroNav />
@@ -72,7 +83,15 @@ export function LevelClient({ id }: { id: number }) {
         </p>
       )}
       <div className="mt-4">
-        <GameView spec={spec} onFinish={(r, m) => void onFinish(r, m)} />
+        {improv ? (
+          <ImprovView
+            spec={improv}
+            box={{ key: level.key, scale: level.scale, lo: level.lo, hi: level.hi }}
+            onFinish={(r, n, m) => void onImprovFinish(r, n, m)}
+          />
+        ) : (
+          <GameView spec={spec} onFinish={(r, m) => void onFinish(r, m)} />
+        )}
       </div>
       {saved && (
         <p className="mt-3 text-sm text-cream-dim" aria-live="polite">

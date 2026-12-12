@@ -109,7 +109,7 @@ export function ProgressClient() {
                 {data.recent.map((r) => (
                   <tr key={r.id} className="border-t border-rule/30">
                     <td className="py-1 pr-2">{new Date(r.playedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</td>
-                    <td className="py-1 pr-2 text-cream">{r.levelId ? `Level ${r.levelId}${levelById(r.levelId) ? `: ${levelById(r.levelId)!.title}` : ""}` : "Free play"}</td>
+                    <td className="py-1 pr-2 text-cream">{r.levelId ? `Level ${r.levelId}${levelById(r.levelId) ? `: ${levelById(r.levelId)!.title}` : ""}` : r.kind === "improv" ? "Jam" : "Free play"}</td>
                     <td className="py-1 pr-2">{r.bpm} bpm</td>
                     <td className="py-1 pr-2 text-right">{r.accuracy}%</td>
                     <td className="py-1 text-right text-cat-practice">{"★".repeat(r.stars)}</td>
