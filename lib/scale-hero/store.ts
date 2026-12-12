@@ -437,7 +437,7 @@ export function validateImprovRun(x: unknown): { ok: true; run: ImprovRunInput }
     if (!spec) return fail("not an improvisation level");
   } else {
     const p = (o.spec ?? {}) as Record<string, unknown>;
-    const tier = p.tier === "key" || p.tier === "changes" ? p.tier : null;
+    const tier = p.tier === "key" || p.tier === "changes" || p.tier === "solo" ? p.tier : null;
     const bpm = int(p.bpm, 30, 240);
     const loops = int(p.loops, 1, 16);
     const bpc = int(p.barsPerChord, 1, 4);

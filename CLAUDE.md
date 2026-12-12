@@ -2478,8 +2478,10 @@ The login/logout `POST` handlers (`app/api/auth/{login,logout}/route.ts`) must r
   `/api/christmas/*` only. **Unset = only a hub login opens it** (fail CLOSED). Changing it signs
   every device out. `CHRISTMAS_HELPER_DAILY_CAP` (optional, default 150) caps helper calls per day.
 - `ANTHROPIC_API_KEY` — Anthropic API key for "Ask about what you've read" on a book's page (see
-  the Books section), for the Christmas list helper, and for the Jobs scoring pass. **Unset = the
-  first two are refused with a reason and Jobs roles stay "Not scored yet"**; nothing else is affected.
+  the Books section), for the Christmas list helper, for the Jobs scoring pass, and for Scale Hero's
+  coach (`/api/scale-hero/coach`, note log only, never audio; `docs/scale-hero.md`). **Unset = the
+  first two and the coach are refused with a reason and Jobs roles stay "Not scored yet"**; nothing
+  else is affected. `SCALE_HERO_COACH_DAILY_CAP` (optional, default 30) caps coach calls per day.
 - `ADOBE_ADEPT_KEY` — Adobe account RSA private key (PKCS#8 DER, base64) used to strip ADEPT DRM
   from an uploaded epub (see the Books "DRM" section). **Unset = DRM'ed uploads are refused with a
   reason, never ingested broken** (fail CLOSED); a DRM-free library needs nothing here. Optional

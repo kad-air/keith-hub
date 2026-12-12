@@ -86,9 +86,10 @@ export function JamClient({ initial }: { initial: JamParams }) {
             </option>
           ))}
         </select>
-        <select aria-label="Scoring" className={sel} value={p.tier} onChange={(e) => set({ tier: e.target.value === "changes" ? "changes" : "key" })}>
+        <select aria-label="Scoring" className={sel} value={p.tier} onChange={(e) => set({ tier: e.target.value as JamParams["tier"] })}>
           <option value="key">Stay in key</option>
           <option value="changes">Target the changes</option>
+          <option value="solo">Rate my solo</option>
         </select>
         <select aria-label="Box" className={sel} value={p.box} onChange={(e) => set({ box: e.target.value as JamParams["box"] })}>
           <option value="pent">Pentatonic</option>

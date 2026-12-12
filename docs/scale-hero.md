@@ -173,12 +173,32 @@ mic ─getUserMedia─▶ AudioContext ─▶ capture worklet ──MessagePort�
   - **Jam** (`lib/scale-hero/jamParams.ts`, page `/jam`): any library
     progression or typed numerals, key, tempo, bars a chord, times round,
     tier, box (pentatonic / full / blues) and position, all in the URL.
-- **Solo rating (tier 13, phase 7):** in key, fits the chords, phrasing,
-  range and motion, rhythm, ending — each a 0–100 sub-score with the numbers
-  that produced it.
-- **AI coach (phase 7):** `POST /api/scale-hero/coach` sends the note log
-  (never audio) and the progression to Claude with the hub's existing key;
-  rate-limited per minute and per day.
+- **Solo rating, tier 13** (`scoreSolo` in `improv.ts`): six parts, each
+  0–100 with a sentence of the numbers behind it, total = weighted mean
+  (in key .2, fits the chords .25, phrasing .15, range and motion .15,
+  rhythm .15, ending .1), scaled down under 16 notes.
+  - In key: share of sounding time on key notes.
+  - Fits the chords: each note against the chord under it, by duration; on
+    beats 1 and 3 it counts double and a non-chord note earns less (key note
+    .4 there, .85 between beats; outside 0 / .2).
+  - Phrasing: phrases split at a silence of a beat (≥ 0.5 s); full marks for
+    20–60 % rest and 3–12 notes a phrase.
+  - Range and motion: 4 → 12 semitones of range; mostly steps (≥ 45 %), some
+    leaps (5–35 %), few repeated notes (≤ 40 %).
+  - Rhythm: onsets on an eighth or triplet grid (±8 % of a beat, ≥ 50 ms),
+    and at least three note lengths in use.
+  - Ending: the last note on the key's home note or the last chord's root
+    (full), another chord tone (.8), a key note (.4), let ring for a beat.
+  - Level 13: 12-bar blues in A, 90 bpm, twice round, A blues box 1. Jam
+    offers "Rate my solo" on any progression.
+- **AI coach** (`lib/scale-hero/coach.ts`, `POST /api/scale-hero/coach`): the
+  progression, key, tempo, the note log as text (≤ 400 notes, each with its
+  bar, beat, length and how it sits on the chord) and the recomputed scores
+  go to Claude (`claude-opus-5-5`, effort low); ≤ 150 words back, one thing
+  that went well and two to try. Never audio. Offered after a played (not
+  demo) improvised run. 3 a minute and 20 an hour per device, 30 a day in kv
+  (`SCALE_HERO_COACH_DAILY_CAP`); 503 with a reason without
+  `ANTHROPIC_API_KEY`.
 
 ## Rendering
 
@@ -211,6 +231,7 @@ don't add up to that level's chart; it never trusts the client's own figures.
 Routes: `GET /api/scale-hero/levels` (ladder + progress + 20 latest runs),
 `POST /api/scale-hero/runs`, `GET/POST /api/scale-hero/speed`,
 `POST /api/scale-hero/improv` (note log in, server score out),
+`POST /api/scale-hero/coach`,
 `GET /api/scale-hero/progress` (ladder, speed bests with history, activity
 times for the streak, recent runs), `GET/PUT /api/scale-hero/settings`. The
 streak is counted in the viewer's time zone (`streak.ts`).
@@ -288,3 +309,8 @@ ladder is cached locally too.
   bleed, both tiers' scoring (duration weighting, late landings, coverage),
   a synthetic solo through the tracker, and the server-scored store; the
   browser check runs a jam demo to 100 % and saves a played jam.
+- Phase 7: tier 13 solo rating (six parts with their numbers, level 13 and
+  Jam's "Rate my solo"), the AI coach. The check adds the rating against
+  built solos (a wall of notes, a drone, off-grid, a bad ending, all outside,
+  silence), the coach's prompt and its daily allowance; the browser check
+  rates a jam solo and finds the coach on a played run.

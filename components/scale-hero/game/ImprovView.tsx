@@ -12,6 +12,7 @@ import { gateFor } from "@/lib/scale-hero/frames";
 import {
   MIN_COVERAGE,
   MIN_NOTES,
+  SOLO_MIN_NOTES,
   chordsOf,
   classify,
   describeTier,
@@ -208,7 +209,7 @@ export function ImprovView({
         <p className="mt-1 font-mono text-xs text-cream-dimmer">{live!.bleedDropped} notes ignored as backing bleed</p>
       )}
 
-      {done && <ImprovResults r={done.r} demo={done.mode === "demo"} />}
+      {done && <ImprovResults r={done.r} demo={done.mode === "demo"} spec={spec} notes={done.notes} latencyMs={settings.latencyMs} />}
 
       <BackingControls settings={settings} save={save} />
 
@@ -365,7 +366,19 @@ export function SoloTimeline({
   );
 }
 
-function ImprovResults({ r, demo }: { r: ImprovResult; demo: boolean }) {
+function ImprovResults({
+  r,
+  demo,
+  spec,
+  notes,
+  latencyMs,
+}: {
+  r: ImprovResult;
+  demo: boolean;
+  spec: ImprovSpec;
+  notes: PlayedNote[];
+  latencyMs: number;
+}) {
   const stars = starsFor(r.score);
   const b = r.breakdown;
   return (
@@ -378,7 +391,32 @@ function ImprovResults({ r, demo }: { r: ImprovResult; demo: boolean }) {
         </p>
         {demo && <p className="font-mono text-xs uppercase tracking-kicker text-cream-dimmer">demo</p>}
       </div>
-      {b.tier === "key" ? (
+      {b.tier === "solo" ? (
+        <>
+          <table className="mt-2 w-full text-sm">
+            <tbody>
+              {b.parts.map((p) => (
+                <tr key={p.id} className="border-t border-rule/30 align-top">
+                  <th scope="row" className="w-36 py-1.5 pr-2 text-left font-normal text-cream">
+                    {p.label}
+                    <span className="block font-mono text-[0.65rem] text-cream-dimmer">×{p.weight}</span>
+                  </th>
+                  <td className="w-24 py-1.5 pr-2">
+                    <span className="font-mono text-cream">{Math.round(p.score)}</span>
+                    <span className="mt-1 block h-1.5 rounded bg-rule/40">
+                      <span className="block h-1.5 rounded bg-cat-practice" style={{ width: `${p.score}%` }} />
+                    </span>
+                  </td>
+                  <td className="py-1.5 text-cream-dim">{p.why}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {b.notes < SOLO_MIN_NOTES && (
+            <p className="mt-1 text-sm text-cream-dim">Fewer than {SOLO_MIN_NOTES} notes, so the total is scaled down.</p>
+          )}
+        </>
+      ) : b.tier === "key" ? (
         <>
           <p className="mt-1 text-sm text-cream-dim">
             {b.inKeyPct}% of the time on a note of the key ({b.inKeySec} of {b.soundingSec} seconds sounding), {b.notes} notes.
@@ -412,6 +450,53 @@ function ImprovResults({ r, demo }: { r: ImprovResult; demo: boolean }) {
       <p className="mt-2 text-xs text-cream-dimmer">
         Stars at {STAR_THRESHOLDS[0]}%, {STAR_THRESHOLDS[1]}% and {STAR_THRESHOLDS[2]}%.
       </p>
+      {!demo && <Coach spec={spec} notes={notes} latencyMs={latencyMs} />}
     </section>
+  );
+}
+
+/** Ask Claude for feedback on this run: the note log goes, never audio. */
+function Coach({ spec, notes, latencyMs }: { spec: ImprovSpec; notes: PlayedNote[]; latencyMs: number }) {
+  const [state, setState] = useState<{ busy: boolean; text: string | null; error: string | null }>({ busy: false, text: null, error: null });
+  const ask = async () => {
+    setState({ busy: true, text: null, error: null });
+    try {
+      const r = await fetch("/api/scale-hero/coach", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          clientId: `coach-${Date.now().toString(36)}`,
+          levelId: null,
+          spec,
+          notes: notes.map((n) => ({ t: Math.round(n.t * 1000) / 1000, d: Math.round(n.d * 1000) / 1000, midi: n.midi })),
+          latencyMs: Math.round(latencyMs),
+          playedAt: new Date().toISOString(),
+        }),
+      });
+      const j = (await r.json().catch(() => ({}))) as { text?: string; error?: string };
+      setState({ busy: false, text: j.text ?? null, error: r.ok ? null : (j.error ?? `HTTP ${r.status}`) });
+    } catch {
+      setState({ busy: false, text: null, error: "No connection; the coach needs the network." });
+    }
+  };
+  return (
+    <div className="mt-3 border-t border-rule/40 pt-3">
+      {state.text ? (
+        <p className="whitespace-pre-line text-sm leading-relaxed text-cream">{state.text}</p>
+      ) : (
+        <button
+          type="button"
+          onClick={() => void ask()}
+          disabled={state.busy}
+          className="rounded-md border border-cat-practice/70 px-4 py-2 font-mono text-xs uppercase tracking-kicker text-cream disabled:opacity-60"
+        >
+          {state.busy ? "Listening back…" : "Ask the coach"}
+        </button>
+      )}
+      {state.error && <p className="mt-1 text-sm text-accent">{state.error}</p>}
+      {!state.text && (
+        <p className="mt-1 text-xs text-cream-dimmer">Sends the notes you played (names and timings, never audio) to Claude.</p>
+      )}
+    </div>
   );
 }
