@@ -176,6 +176,15 @@ export const SECTION_SHORTCUTS: Record<string, ShortcutGroup[]> = {
       ],
     },
   ],
+  ska: [
+    {
+      section: "Ska chords",
+      rows: [
+        { keys: ["←", "→"], label: "Previous / next chord" },
+        { keys: ["space"], label: "Play / stop" },
+      ],
+    },
+  ],
   practice: [
     {
       section: "Practice",
@@ -186,6 +195,7 @@ export const SECTION_SHORTCUTS: Record<string, ShortcutGroup[]> = {
         { keys: ["4"], label: "Licks" },
         { keys: ["5"], label: "Scale Hero" },
         { keys: ["6"], label: "Triad trainer" },
+        { keys: ["7"], label: "Ska chords" },
       ],
     },
   ],

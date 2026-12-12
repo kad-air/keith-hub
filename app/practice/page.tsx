@@ -68,6 +68,13 @@ const TILES: Tile[] = [
     href: "/practice/triads",
     available: true,
   },
+  {
+    key: "ska",
+    title: "Ska chords",
+    desc: "The offbeat chop on the top strings, found inside the barre chords you know.",
+    href: "/practice/ska",
+    available: true,
+  },
 ];
 
 export default function PracticeLandingPage() {
