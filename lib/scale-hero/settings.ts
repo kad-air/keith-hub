@@ -26,6 +26,8 @@ export type ScaleHeroSettings = {
   muteClick: boolean;
   /** Drop heard notes that match a backing note's attack (speaker bleed). */
   bleedFilter: boolean;
+  /** The one-time "headphones work best with a backing track" note has been dismissed. */
+  backingHintSeen: boolean;
 };
 
 export const DEFAULT_SETTINGS: ScaleHeroSettings = {
@@ -43,6 +45,7 @@ export const DEFAULT_SETTINGS: ScaleHeroSettings = {
   muteChords: false,
   muteClick: false,
   bleedFilter: false,
+  backingHintSeen: false,
 };
 
 export const SETTINGS_LS_KEY = "scale-hero:settings:v1";
@@ -72,6 +75,7 @@ export function normalizeSettings(raw: unknown): ScaleHeroSettings {
     muteChords: r.muteChords === true,
     muteClick: r.muteClick === true,
     bleedFilter: r.bleedFilter === true,
+    backingHintSeen: r.backingHintSeen === true,
   };
 }
 

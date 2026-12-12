@@ -4,9 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import SectionTabKeys from "@/components/SectionTabKeys";
 import { SCALE_HERO_TABS } from "@/lib/scale-hero/nav";
+import { useOfflineWarm } from "./useOfflineWarm";
 
 export function ScaleHeroNav() {
   const path = usePathname() ?? "";
+  useOfflineWarm();
   // The longest matching tab wins, so /tuner doesn't also light "Play".
   const active = [...SCALE_HERO_TABS]
     .filter((t) => path === t.href || path.startsWith(t.href + "/"))

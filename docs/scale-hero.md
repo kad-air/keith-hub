@@ -211,6 +211,23 @@ reduced motion) and grey out on a miss; the count-in number fills the lane
 area. Score, combo, multiplier and the last verdict sit above it; the shared
 Fretboard diagram below shows the shape with the next note lit.
 
+On the phone: the highway's height follows the screen
+(`clamp(11rem, 36vh, 26rem)`), so it stays readable on the narrow cover screen
+and fills more of the square inner screen; the browser check asserts no page
+scrolls sideways at 280, 375, 430, 884 (inner screen) and 1280 wide. While a
+run or a jam is going the screen is held awake (`useWakeLock`, let go a few
+seconds after it stops, re-taken on coming back into view). A miss gives a
+short buzz where the phone supports it (`haptics.ts`; Safari on iPhone
+doesn't, so it's silent there) and never under reduced motion. The first
+time backing plays, a one-line hint suggests headphones, since a speaker
+next to the mic is what the bleed filter exists for (`backingHintSeen`).
+
+Offline: the service worker caches every Scale Hero page (`scale-hero-pages`,
+network first, keyed without the query) and the section warms all of them
+once a session, so the game opens with no signal. Free play and Jam re-read
+their settings from the address on load, because a cached page was rendered
+without them. Runs played offline wait in the outbox.
+
 ## Data (SQLite, `lib/db.ts`)
 
 | table | what |
@@ -314,3 +331,7 @@ ladder is cached locally too.
   built solos (a wall of notes, a drone, off-grid, a bad ending, all outside,
   silence), the coach's prompt and its daily allowance; the browser check
   rates a jam solo and finds the coach on a played run.
+- Phase 8: polish. Screen held awake during play, a buzz on a miss (not
+  under reduced motion), the one-time headphones hint, the highway sized to
+  the screen, every page cached for offline play. The browser check adds a
+  no-sideways-scroll sweep over 11 pages at five screen sizes.

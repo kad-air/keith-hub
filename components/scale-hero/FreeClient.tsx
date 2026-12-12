@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { keyPc, KEY_NAMES } from "@/lib/music/roman";
 import type { RunResults } from "@/lib/scale-hero/judge";
-import { chartFor, labelOf, toQuery, type PatternParams } from "@/lib/scale-hero/patternParams";
+import { chartFor, fromQuery, labelOf, toQuery, type PatternParams } from "@/lib/scale-hero/patternParams";
 import { positionsFor, SCALES, type Order, type ScaleId, type Sequence } from "@/lib/scale-hero/patterns";
 import type { RunMode } from "./game/engine";
 import { GameView } from "./game/GameView";
@@ -51,6 +51,14 @@ export function FreeClient({ initial }: { initial: PatternParams }) {
   const positions = useMemo(() => positionsFor(p.key, p.scale), [p.key, p.scale]);
   const chart = useMemo(() => chartFor(p), [p]);
   const q = toQuery(p);
+
+  // Offline, the cached page was rendered without this URL's query: read it here.
+  useEffect(() => {
+    if (!window.location.search) return;
+    const fromUrl = fromQuery(Object.fromEntries(new URLSearchParams(window.location.search)));
+    if (toQuery(fromUrl) !== toQuery(initial)) setP(fromUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     router.replace(`/practice/scale-hero/free?${q}`, { scroll: false });

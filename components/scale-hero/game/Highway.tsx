@@ -162,7 +162,7 @@ export function Highway({
   }, [run, orientation, reducedMotion]);
 
   return (
-    <div ref={boxRef} className={className ?? "relative h-60 w-full overflow-hidden rounded border border-rule/60 bg-ink-raised/40"}>
+    <div ref={boxRef} className={className ?? "relative h-[clamp(11rem,36vh,26rem)] w-full overflow-hidden rounded border border-rule/60 bg-ink-raised/40"}>
       <canvas ref={canvasRef} className="absolute inset-0" aria-label="Note highway" role="img" />
     </div>
   );
