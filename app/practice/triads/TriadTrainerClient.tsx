@@ -485,6 +485,15 @@ export function TriadTrainerClient() {
       /* private mode */
     }
     const s = loadSettings(raw);
+    // A link from a chord chart (?p=I V vi IV&key=G) opens on that song's progression.
+    const q = new URLSearchParams(window.location.search);
+    const linked = q.get("p");
+    if (linked && parseRoman(linked)) {
+      s.prog = "custom";
+      s.custom = linked;
+      const k = q.get("key");
+      if (k && KEY_NAMES.includes(k)) s.key = k;
+    }
     setS(s);
     setCustomDraft(s.custom);
     setLoaded(true);

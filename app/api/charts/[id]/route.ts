@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { deleteChart, getChart, updateChart } from "@/lib/charts";
+import { analyzeSoon } from "@/lib/chart-analysis";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ export async function PUT(
       artist: typeof body.artist === "string" ? body.artist : null,
       content,
     });
+    analyzeSoon(params.id);
     return NextResponse.json({ chart });
   } catch (err) {
     console.error("[api/charts PUT] Error:", err);
