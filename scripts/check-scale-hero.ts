@@ -9,12 +9,29 @@
 import { fft, PitchDetector } from "../lib/scale-hero/pitch.ts";
 import { FrameAnalyser, DEFAULT_GATE, type AnalysisFrame } from "../lib/scale-hero/frames.ts";
 import { TunerSmoother } from "../lib/scale-hero/tuner.ts";
+import { shape, buildChart, chartBeats, SCALES } from "../lib/scale-hero/patterns.ts";
+import { Judge, windowsFor, starsFor } from "../lib/scale-hero/judge.ts";
+import { makeTimeline, timeChart } from "../lib/scale-hero/timeline.ts";
+import Database from "better-sqlite3";
+import { SCALE_HERO_SCHEMA } from "../lib/scale-hero/schema.ts";
+import { getLadder, recordRun, seedLevels, validateRun, recentRuns } from "../lib/scale-hero/store.ts";
+import { LEVELS, levelChart, unlockedLevels, levelPatternKey } from "../lib/scale-hero/levels.ts";
+import { afterPass, startLadder, isClean } from "../lib/scale-hero/speed.ts";
+import { streakFrom } from "../lib/scale-hero/streak.ts";
+import { fromQuery, toQuery, chartFor, keyOf, DEFAULT_PATTERN } from "../lib/scale-hero/patternParams.ts";
+import { positionsFor } from "../lib/scale-hero/patterns.ts";
+import { recordSpeedSession, validateSpeedSession, getSpeedBests, activityTimes } from "../lib/scale-hero/store.ts";
 import { NoteTracker, latencyFromPlayAlong, type NoteEvent } from "../lib/scale-hero/noteEvents.ts";
 import { nearestOpenString, noteLabel, freqToMidi } from "../lib/scale-hero/notes.ts";
 import { noiseFloorFrom, normalizeSettings } from "../lib/scale-hero/settings.ts";
 import { ALL_PROGRESSIONS } from "../lib/music/progressions.ts";
 import { parseRoman, resolveProgression } from "../lib/music/roman.ts";
 import { addNoise, midiFreq, renderPlucks, rng } from "./lib/scale-hero-synth.ts";
+import { makeBacking, spanAt, isBleed, attacks, voiceChord, bassRoot } from "../lib/scale-hero/backing.ts";
+import { NoteLog, chordsOf, demoSolo, gridOf, keySet, scoreImprov, type ImprovSpec, type PlayedNote } from "../lib/scale-hero/improv.ts";
+import { levelImprovSpec, levelById } from "../lib/scale-hero/levels.ts";
+import { recordImprovRun, validateImprovRun } from "../lib/scale-hero/store.ts";
+import { jamFromQuery, jamToQuery, jamSpec, jamBox, DEFAULT_JAM } from "../lib/scale-hero/jamParams.ts";
 
 let failures = 0;
 let passes = 0;
@@ -334,6 +351,392 @@ section("10. Latency from a play-along: the median, robust to a missed and a dou
   ok(r !== null && Math.abs(r.latencyMs - 85) <= 6, `latency ${r?.latencyMs} ms, expected ~85`);
   ok(r !== null && r.matched === 7, `matched ${r?.matched}, expected 7`);
   ok(latencyFromPlayAlong(clicks, [1.1, 1.7]) === null, "two plucks are not a calibration");
+}
+
+// ---------------------------------------------------------------------------
+section("11. Scale shapes and charts");
+{
+  const box1 = shape("A", "minorPentatonic", 5, 8);
+  ok(box1.map((p) => p.midi).join() === BOX.join(), `A minor pentatonic box 1: ${box1.map((p) => p.midi).join(" ")}`);
+  ok(box1.map((p) => p.string).join() === BOX_STR.join(), "box 1 strings, two per string");
+  ok(box1.map((p) => p.fret).join() === "5,8,5,7,5,7,5,7,5,8,5,8", `box 1 frets ${box1.map((p) => p.fret).join()}`);
+  // Every shape: ascending, in the scale, inside its window.
+  for (const [key, sc, lo, hi] of [["G", "major", 2, 5], ["E", "naturalMinor", 7, 10], ["D", "dorian", 9, 13], ["C", "blues", 7, 11]] as const) {
+    const sh = shape(key, sc, lo, hi);
+    const root = ["C", "", "D", "", "E", "", "", "G"].indexOf(key);
+    const pcs = new Set(SCALES[sc].intervals.map((i) => (root + i) % 12));
+    ok(sh.length >= SCALES[sc].intervals.length * 2, `${key} ${sc} ${lo}-${hi}: only ${sh.length} notes`);
+    ok(sh.every((p, i) => i === 0 || p.midi > sh[i - 1].midi), `${key} ${sc}: not strictly ascending`);
+    ok(sh.every((p) => pcs.has(p.midi % 12) && p.fret >= lo && p.fret <= hi), `${key} ${sc}: a note outside the scale or window`);
+  }
+  const c = (o: Parameters<typeof buildChart>[0]) => buildChart(o).map((n) => n.midi - 45).join(",");
+  ok(c({ positions: box1, count: 5, order: "up", perBeat: 1 }) === "0,3,5,7,10", "level 1: first five notes up");
+  ok(c({ positions: box1, count: 5, order: "down", perBeat: 1 }) === "10,7,5,3,0", "first five down");
+  ok(c({ positions: box1, count: 4, order: "updown", perBeat: 1 }) === "0,3,5,7,5,3,0", "up-down doesn't repeat the top");
+  ok(c({ positions: box1, count: 5, order: "up", sequence: "threes", perBeat: 1 }) === "0,3,5,3,5,7,5,7,10", "threes");
+  ok(c({ positions: box1, count: 4, order: "up", sequence: "thirds", perBeat: 1 }) === "0,5,3,7", "thirds");
+  ok(c({ positions: box1, count: 4, order: "down", sequence: "threes", perBeat: 1 }) === "7,5,3,5,3,0", "threes descending");
+  const eighths = buildChart({ positions: box1, order: "up", perBeat: 2 });
+  ok(eighths[3].beat === 1.5 && chartBeats(eighths) === 8, "eighths: beat positions and whole bars");
+}
+
+// ---------------------------------------------------------------------------
+section("12. Judging: windows, grades, octaves, extras, misses, results");
+{
+  const box1 = shape("A", "minorPentatonic", 5, 8);
+  const chart = buildChart({ positions: box1, count: 5, order: "up", perBeat: 1 });
+  const tl = makeTimeline({ bpm: 60, start: 10, chartBeats: chartBeats(chart) });
+  ok(tl.clicks.length === 12 && tl.clicks[0].countIn && !tl.clicks[4].countIn && tl.at(0) === 14, "one-bar count-in, then the chart");
+  const notes = timeChart(chart, tl);
+  const w = windowsFor(200);
+  const mk = (exactOctave = false) => new Judge(notes, { windows: w, exactOctave });
+  let j = mk();
+  notes.forEach((n) => j.hear(n.midi, n.time + 0.01));
+  let r = j.summary();
+  ok(r.counts.perfect === 5 && r.accuracy === 100 && r.stars === 3 && r.maxCombo === 5, `all perfect: ${JSON.stringify(r.counts)}`);
+  j = mk();
+  const ev = [0.05, -0.1, 0.19].map((d, i) => j.hear(notes[i].midi, notes[i].time + d));
+  ok(ev.map((e) => (e.kind === "hit" ? e.grade : e.kind)).join() === "perfect,good,ok", `grades by distance: ${ev.map((e) => (e.kind === "hit" ? e.grade : e.kind)).join()}`);
+  ok(j.hear(notes[3].midi, notes[3].time + 0.21).kind === "extra", "outside the OK window is an extra");
+  ok(j.tick(notes[4].time + 1).length === 2 && j.combo === 0, "unplayed notes miss when their window closes, combo resets");
+  r = j.summary();
+  ok(r.counts.miss === 2 && r.extras === 1 && r.accuracy === 45 && r.stars === 0, `results: ${JSON.stringify({ c: r.counts, a: r.accuracy })}`);
+  ok(r.trouble[0].misses === 1 && r.trouble.length === 3, "trouble spots: misses first");
+  // Octaves.
+  j = mk(false);
+  ok(j.hear(notes[0].midi + 12, notes[0].time).kind === "hit", "pitch-class mode accepts the octave");
+  j = mk(true);
+  ok(j.hear(notes[0].midi + 12, notes[0].time).kind === "extra", "exact mode refuses the octave");
+  ok(j.hear(notes[0].midi + 1, notes[0].time).kind === "extra", "a wrong note is an extra");
+  ok(j.combo === 0 && j.extras === 2 && j.hear(notes[0].midi, notes[0].time).kind === "hit", "extras don't consume the note");
+  // A repeated pitch goes to the nearest of its two notes.
+  const rep = timeChart(buildChart({ positions: [box1[0], box1[0], box1[0]], order: "up", perBeat: 4 }), tl);
+  j = new Judge(rep, { windows: w, exactOctave: true });
+  const e2 = j.hear(45, rep[1].time + 0.02);
+  ok(e2.kind === "hit" && e2.index === 1, "a repeat hits the nearest note, not the first open one");
+  // Tendency and multiplier.
+  j = mk();
+  notes.forEach((n) => j.hear(n.midi, n.time + 0.04));
+  ok(j.summary().tendency === "late" && j.summary().meanOffsetMs === 40, "40 ms late reads late");
+  ok(starsFor(94.9) === 2 && starsFor(95) === 3 && starsFor(69.9) === 0, "star thresholds");
+  const long = timeChart(buildChart({ positions: box1, order: "updown", perBeat: 2 }), tl);
+  j = new Judge(long, { windows: w, exactOctave: true });
+  long.forEach((n) => j.hear(n.midi, n.time));
+  ok(j.multiplier === 3 && j.maxCombo === 23, `multiplier after 23 in a row: ${j.multiplier}`);
+  // The hit that completes 8 in a row is the first at 2×: 7 at 1×, 8 at 2×, 8 at 3×.
+  ok(j.score === 100 * (7 + 16 + 24), `score ${j.score}`);
+}
+
+// ---------------------------------------------------------------------------
+section("13. End to end: a player 80 ms late with a few ms of jitter scores three stars");
+{
+  // Synthesise the player: each chart note plucked at its time + latency +
+  // jitter, strings ringing as in section 9, through the analyser and the
+  // tracker; the judge takes the latency off as the game does.
+  const sr = 48000;
+  const box1 = shape("A", "minorPentatonic", 5, 8);
+  const latency = 0.08;
+  for (const [bpm, perBeat] of [[70, 1], [90, 2]] as const) {
+    const chart = buildChart({ positions: box1, order: "updown", perBeat });
+    const tl = makeTimeline({ bpm, start: 0.2, chartBeats: chartBeats(chart) });
+    const notes = timeChart(chart, tl);
+    const rand = rng(bpm);
+    const plucks = notes.map((n, i) => {
+      let k = i + 1;
+      while (k < notes.length && notes[k].string !== n.string) k++;
+      const start = n.time + latency + (rand() - 0.5) * 0.02;
+      const until = k < notes.length ? notes[k].time + latency : start + 1.2;
+      return { freq: midiFreq(n.midi), start, dur: Math.min(until - start, 1.2), amp: 0.3, body: true };
+    });
+    const buf = renderPlucks(plucks, sr, tl.end + 1, bpm);
+    addNoise(buf, 0.002);
+    const a = new FrameAnalyser(sr);
+    const tr = new NoteTracker({ sampleRate: sr, windowSize: 2048, hop: 256 });
+    const j = new Judge(notes, { windows: windowsFor(120), exactOctave: true });
+    for (let i = 0; i < buf.length; i += 512) {
+      for (const e of tr.push(a.push(i, buf.subarray(i, i + 512)))) {
+        if (e.type === "note") j.hear(e.note.midi, e.note.onsetTime - latency);
+      }
+      j.tick(i / sr - latency - 0.2);
+    }
+    j.tick(Infinity);
+    const r = j.summary();
+    ok(r.stars === 3 && r.counts.miss === 0 && r.extras === 0, `${bpm} bpm ×${perBeat}: ${r.accuracy}% ${JSON.stringify(r.counts)} extras ${r.extras}`);
+    ok(r.meanOffsetMs !== null && Math.abs(r.meanOffsetMs) <= 8, `${bpm} bpm: mean offset ${r.meanOffsetMs} ms after the latency correction`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+section("14. Levels, saved runs and progress (throwaway database, the real store)");
+{
+  ok(LEVELS.every((l, i) => l.id === i + 1), "level ids run 1..n");
+  ok(levelChart(LEVELS[0]).map((n) => n.midi).join() === "45,48,50,52,55", "level 1 is the first five notes of box 1, up");
+  ok(levelChart(LEVELS[1]).map((n) => n.midi).join() === "55,52,50,48,45", "level 2 is the same five, down");
+  ok(levelChart(LEVELS[2]).length === 23, "level 3 is the whole box up and down");
+  const charted = LEVELS.filter((l) => !l.improv);
+  ok(charted.every((l, i) => i === 0 || l.okMs <= charted[i - 1].okMs), "windows only tighten up the ladder");
+  ok([...unlockedLevels({})].join() === "1" && [...unlockedLevels({ 1: 1 })].join() === "1,2" && [...unlockedLevels({ 1: 0, 2: 3 })].join() === "1", "unlock rule");
+
+  const db = new Database(":memory:");
+  db.exec(SCALE_HERO_SCHEMA);
+  seedLevels(db);
+  seedLevels(db);
+  ok((db.prepare("SELECT COUNT(*) n FROM scale_levels").get() as { n: number }).n === LEVELS.length, "seeding twice leaves one row a level");
+  const base = {
+    clientId: "run-00000001",
+    kind: "level",
+    levelId: 1,
+    pattern: { level: 1 },
+    bpm: 50,
+    okMs: 250,
+    exactOctave: false,
+    counts: { perfect: 3, good: 1, ok: 0, miss: 1 },
+    extras: 2,
+    score: 370,
+    maxCombo: 4,
+    meanOffsetMs: 14,
+    trouble: [{ string: 4, fret: 5, midi: 55, misses: 1, oks: 0 }],
+    latencyMs: 90,
+    playedAt: "2026-12-12T20:00:00.000Z",
+  };
+  const v = validateRun({ ...base, accuracy: 100, stars: 3 });
+  ok(v.ok, `a good run validates: ${v.ok ? "" : v.error}`);
+  const r1 = recordRun(db, (v as { run: Parameters<typeof recordRun>[1] }).run);
+  // 3 + 0.75 of 5 = 75%: the server's figure, not the client's 100.
+  ok(r1.accuracy === 75 && r1.stars === 1 && r1.unlocked === 2 && r1.newBest, `first run: ${JSON.stringify(r1)}`);
+  const again = recordRun(db, (validateRun(base) as { run: Parameters<typeof recordRun>[1] }).run);
+  ok(again.duplicate && again.id === r1.id, "a resent run (same clientId) is stored once");
+  const worse = validateRun({ ...base, clientId: "run-00000002", counts: { perfect: 0, good: 0, ok: 1, miss: 4 }, playedAt: "2026-12-12T20:05:00.000Z" });
+  const r2 = recordRun(db, (worse as { run: Parameters<typeof recordRun>[1] }).run);
+  ok(r2.stars === 0 && !r2.newBest && r2.unlocked === null, "a worse run is saved but changes no best");
+  const ladder = getLadder(db);
+  const l1 = ladder[0];
+  ok(l1.progress?.bestStars === 1 && l1.progress.bestAccuracy === 75 && l1.progress.plays === 2, `level 1 progress: ${JSON.stringify(l1.progress)}`);
+  ok(ladder[1].unlocked && !ladder[2].unlocked, "level 2 open, level 3 not");
+  ok(recentRuns(db).length === 2 && recentRuns(db)[0].accuracy === 10, "recent runs, newest first");
+  // Refusals.
+  const bad: [string, Record<string, unknown>][] = [
+    ["counts that don't match the level's chart", { counts: { perfect: 5, good: 0, ok: 0, miss: 1 } }],
+    ["an unknown level", { levelId: 99 }],
+    ["a negative count", { counts: { perfect: -1, good: 3, ok: 2, miss: 1 } }],
+    ["a combo longer than the run", { maxCombo: 9 }],
+    ["a bad clientId", { clientId: "x" }],
+    ["a bad date", { playedAt: "yesterday" }],
+    ["an off-neck trouble spot", { trouble: [{ string: 7, fret: 5, midi: 55, misses: 1, oks: 0 }] }],
+  ];
+  for (const [why, patch] of bad) ok(!validateRun({ ...base, ...patch }).ok, `refuses ${why}`);
+  ok(validateRun({ ...base, kind: "free", levelId: null, counts: { perfect: 9, good: 0, ok: 0, miss: 0 }, maxCombo: 9 }).ok, "a free run has any length");
+}
+
+// ---------------------------------------------------------------------------
+section("15. Levels 4-10, the speed ladder, free-play patterns, the streak");
+{
+  ok(LEVELS.filter((l) => !l.improv).length === 10, `ten charted levels, got ${LEVELS.length}`);
+  for (const l of LEVELS) {
+    const c = levelChart(l);
+    ok(c.length >= 5 && c.every((n) => n.fret >= 0 && n.fret <= 15), `level ${l.id}: ${c.length} playable notes`);
+    ok(c.every((n, i) => i === 0 || n.beat > c[i - 1].beat), `level ${l.id}: beats strictly increase`);
+  }
+  ok(LEVELS.filter((l) => l.id >= 4 && !l.improv).every((l) => l.exactOctave), "exact octave from level 4");
+  const g = levelChart(LEVELS[5]);
+  ok(g[0].midi === 43 && Math.max(...g.map((n) => n.midi)) === 67, "level 6 is G2 to G4 and back");
+  ok(levelChart(LEVELS[8])[0].fret === 0, "level 9 is in open position");
+  ok(levelChart(LEVELS[9]).some((n) => n.midi % 12 === 3), "level 10 has the blue note (E flat)");
+
+  // Speed ladder rules.
+  ok(isClean(90, 1) && !isClean(89.9, 0) && !isClean(95, 2), "clean = 90% and at most one miss");
+  let st = startLadder(60);
+  st = afterPass(st, 95, 0);
+  st = afterPass(st, 92, 1);
+  ok(st.bpm === 68 && st.best === 64 && !st.over, `two clean passes: ${st.bpm} bpm, best ${st.best}`);
+  st = afterPass(st, 80, 3);
+  ok(st.bpm === 68 && st.fails === 1 && !st.over, "a failed pass keeps the tempo");
+  st = afterPass(st, 96, 0);
+  st = afterPass(st, 70, 5);
+  ok(st.over && st.best === 68 && st.passes.length === 5, `ends at the second fail, best ${st.best}`);
+  ok(afterPass(st, 100, 0) === st, "nothing after the end");
+
+  // Free-play parameters.
+  const p = { ...DEFAULT_PATTERN, key: "Bb", scale: "dorian" as const, lo: 6, hi: 10, sequence: "fours" as const, perBeat: 4, bpm: 88, okMs: 90, fromRoot: true, octaves: 2 };
+  const back = fromQuery(Object.fromEntries(new URLSearchParams(toQuery(p))));
+  const canon = (o: object) => JSON.stringify(Object.entries(o).sort());
+  ok(canon(back) === canon(p), `query round trip: ${toQuery(p)}`);
+  const junk = fromQuery({ key: "H", scale: "lydian", lo: "-3", per: "9", bpm: "2000", order: "sideways" });
+  ok(junk.key === "A" && junk.scale === "minorPentatonic" && junk.perBeat === 1 && junk.bpm === 70 && junk.order === "updown", "junk falls back to defaults");
+  ok(chartFor(p).length > 10, "a free pattern builds");
+  ok(positionsFor("A", "minorPentatonic").map((x) => x.lo).join() === "0,3,5,8,10,12", "A minor pentatonic: five boxes from the low E notes, 0-12");
+  ok(keyOf({ ...DEFAULT_PATTERN, perBeat: 2, bpm: 99, okMs: 99 }) === levelPatternKey(LEVELS[4]), "level 5 and the same free pattern share a speed best (tempo and window aren't part of the key)");
+
+  // Speed sessions in the store.
+  const db = new Database(":memory:");
+  db.exec(SCALE_HERO_SCHEMA);
+  const sess = (id: string, passes: [number, number, number][], day: string) =>
+    validateSpeedSession({
+      sessionId: id,
+      patternKey: "key-1",
+      label: "A minor pentatonic",
+      pattern: { key: "A" },
+      passes: passes.map(([bpm, accuracy, misses], i) => ({ bpm, accuracy, misses, playedAt: `${day}T0${i}:00:00.000Z` })),
+    });
+  const s1 = sess("session-0001", [[60, 95, 0], [64, 91, 1], [68, 70, 4], [68, 80, 2]], "2026-12-01");
+  ok(s1.ok, "a session validates");
+  let res = recordSpeedSession(db, (s1 as { s: Parameters<typeof recordSpeedSession>[1] }).s);
+  ok(res.best === 64 && res.newBest && res.previousBest === null, `first session: ${JSON.stringify(res)}`);
+  res = recordSpeedSession(db, (s1 as { s: Parameters<typeof recordSpeedSession>[1] }).s);
+  ok((db.prepare("SELECT COUNT(*) n FROM speed_passes").get() as { n: number }).n === 4 && !res.newBest, "a resent session adds nothing");
+  const s2 = sess("session-0002", [[64, 93, 0], [68, 97, 0], [72, 60, 6], [72, 50, 9]], "2026-12-03");
+  res = recordSpeedSession(db, (s2 as { s: Parameters<typeof recordSpeedSession>[1] }).s);
+  ok(res.best === 68 && res.previousBest === 64 && res.newBest, "a faster clean pass is the new best");
+  const bests = getSpeedBests(db);
+  ok(bests.length === 1 && bests[0].history.map((h) => h.bpm).join() === "64,68", `history per session: ${JSON.stringify(bests[0]?.history)}`);
+  ok(!validateSpeedSession({ ...s1, sessionId: "x" }).ok && !validateSpeedSession({ sessionId: "session-0003", patternKey: "key-1", label: "l", pattern: {}, passes: [] }).ok, "refuses a bad id and an empty session");
+  ok(activityTimes(db, "2026-01-01").length === 8, "speed passes count as activity");
+
+  // Streak, in a zone.
+  const tz = "America/Denver";
+  const now = new Date("2026-12-12T18:00:00Z"); // 11 AM Dec 12 in Denver
+  const t = (s: string) => new Date(s).toISOString();
+  let k = streakFrom([t("2026-12-12T16:00:00Z"), t("2026-12-11T16:00:00Z"), t("2026-12-10T16:00:00Z"), t("2026-12-05T16:00:00Z")], tz, now);
+  ok(k.current === 3 && k.longest === 3 && k.playedToday, `three days running: ${JSON.stringify(k)}`);
+  k = streakFrom([t("2026-12-11T16:00:00Z"), t("2026-12-10T16:00:00Z")], tz, now);
+  ok(k.current === 2 && !k.playedToday, "not played yet today: the streak still stands");
+  // 9 PM in Denver on Dec 11 is already Dec 12 in UTC.
+  k = streakFrom([t("2026-12-12T04:00:00Z")], tz, now);
+  ok(k.days[0] === "2026-12-11" && k.current === 1, `a Denver evening counts on its own day: ${k.days}`);
+  k = streakFrom([t("2026-12-09T16:00:00Z")], tz, now);
+  ok(k.current === 0 && k.longest === 1, "a gap breaks it");
+}
+
+// ---------------------------------------------------------------------------
+section("16. Backing tracks, the bleed filter, improvisation tiers 11-12, jams");
+{
+  // The schedule.
+  const chords = resolveProgression("i bVII bVI bVII", "A")!;
+  const b = makeBacking({ chords, bpm: 80, at: 1, loops: 2 });
+  const bar = 3; // 4 beats at 80
+  ok(b.spans.length === 8 && Math.abs(b.start - (1 + bar)) < 1e-9 && Math.abs(b.end - (1 + 9 * bar)) < 1e-9, `8 bars after a one-bar count-in: ${b.start}..${b.end}`);
+  ok(b.clicks.length === 36 && b.clicks.filter((c) => c.countIn).length === 4 && b.clicks.filter((c) => c.accent).length === 9, "a click every beat, count-in first, accent on 1");
+  ok(b.bass.length === 16 && b.chordHits.length === 8, "bass on 1 and 3, a pad chord a bar");
+  ok(spanAt(b, b.start + 1.5 * bar)?.chord.name === "G" && spanAt(b, b.start - 0.1) === null && spanAt(b, b.end) === null, "the chord under a moment");
+  ok(makeBacking({ chords, bpm: 80, at: 0, style: "strum" }).chordHits.length === 16, "strum: every beat");
+  ok(makeBacking({ chords, bpm: 80, at: 0, barsPerChord: 2 }).spans[1].t0 - makeBacking({ chords, bpm: 80, at: 0, barsPerChord: 2 }).spans[0].t0 === 2 * bar, "two bars a chord");
+  const voiced = chords.map((c) => voiceChord(c.pcs));
+  ok(voiced.every((v) => v.every((m) => m >= 52 && m < 64)) && voiced[0].join() === "52,57,60", `pad voicing E3..E4: ${voiced[0]}`);
+  ok(chords.every((c) => bassRoot(c.root) >= 36 && bassRoot(c.root) < 48 && bassRoot(c.root) % 12 === c.root), "bass roots C2..B2");
+
+  // Bleed: an attack of the same note (or octave), just after, is the speaker.
+  const atk = attacks(b);
+  const a0 = b.start; // Am: bass A2 (45), pad E3 A3 C4
+  ok(isBleed(b, 45, a0 + 0.05, atk) && isBleed(b, 57, a0 + 0.1, atk) && isBleed(b, 69, a0 + 0.02, atk), "same note or an octave, just after the attack: bleed");
+  ok(!isBleed(b, 50, a0 + 0.05, atk) && !isBleed(b, 57, a0 + 0.4, atk) && !isBleed(b, 57, a0 - 0.2, atk), "another note, or long after/before: not bleed");
+
+  // Scoring: tier 11.
+  const lvl11 = levelImprovSpec(levelById(11)!)!;
+  const lvl12 = levelImprovSpec(levelById(12)!)!;
+  ok(lvl11.tier === "key" && lvl12.tier === "changes" && chordsOf(lvl12).map((c) => c.name).join() === "Am,F,C,G", "levels 11 and 12");
+  ok([...keySet(lvl12)].sort((x, y) => x - y).join() === "0,2,4,5,7,9,11", "vi IV I V is C major, not A minor's key");
+  ok(keySet(lvl11).has(7) && !keySet(lvl11).has(6), "A minor: G in, F# out");
+  const demo11 = demoSolo(lvl11);
+  ok(scoreImprov(lvl11, demo11).score === 100, `demo solo stays in key: ${scoreImprov(lvl11, demo11).score}`);
+  const beat = 60 / lvl11.bpm;
+  // 20 in-key quarter notes and one wrong note held 2 beats: duration-weighted.
+  const mixed: PlayedNote[] = Array.from({ length: 20 }, (_, k) => ({ t: k * beat, d: beat, midi: 57 + [0, 3, 5, 7, 10][k % 5] }));
+  mixed.push({ t: 20 * beat, d: 2 * beat, midi: 58 });
+  const r11 = scoreImprov(lvl11, mixed);
+  ok(Math.abs(r11.score - (100 * 20) / 22) < 0.11, `a long wrong note costs its length: ${r11.score} (expected ${(100 * 20 / 22).toFixed(1)})`);
+  const shortWrong = [...mixed.slice(0, 20), { t: 20 * beat, d: 0.1 * beat, midi: 58 }];
+  ok(scoreImprov(lvl11, shortWrong).score > r11.score, "a passing wrong note costs less than a held one");
+  ok(scoreImprov(lvl11, mixed.slice(0, 6)).score === 50, "six notes: scaled to half (MIN_NOTES 12)");
+  ok(scoreImprov(lvl11, [...mixed, { t: 999, d: 1, midi: 58 }]).score === r11.score, "notes after the end don't count");
+
+  // Tier 12.
+  const demo12 = demoSolo(lvl12);
+  const r12 = scoreImprov(lvl12, demo12);
+  ok(r12.score === 100 && r12.breakdown.tier === "changes" && r12.breakdown.changesHit === r12.breakdown.changes, `demo lands chord tones on every change: ${r12.score}`);
+  const g12 = gridOf(lvl12);
+  ok(r12.breakdown.tier === "changes" && r12.breakdown.landings === g12.bars * 2 && r12.breakdown.changes === 12, "two strong beats a bar; 12 changes in 24 bars");
+  const late = demo12.map((n) => ({ ...n, t: n.t + 0.12 }));
+  ok(scoreImprov(lvl12, late).score === 100, "120 ms late still lands");
+  // Holding the previous chord's root over every change: a scale tone at best.
+  const stale: PlayedNote[] = [];
+  for (const sp of g12.spans) for (let k = 0; k < 4; k++) stale.push({ t: sp.t0 + k * g12.beat * 2 - (k === 0 ? 0.3 : 0), d: g12.beat * 2, midi: 57 });
+  const rs = scoreImprov(lvl12, stale);
+  ok(rs.score < 80 && rs.breakdown.tier === "changes" && rs.breakdown.changesHit < rs.breakdown.changes, `an A over every chord: ${rs.score}`);
+  const outside = demo12.map((n) => ({ ...n, midi: 61 })); // C#: outside C major
+  ok(scoreImprov(lvl12, outside).score === 0, "outside notes on every strong beat: 0");
+  const firstQuarter = demo12.filter((n) => n.t < g12.length / 4);
+  const rq = scoreImprov(lvl12, firstQuarter);
+  ok(rq.breakdown.tier === "changes" && Math.abs(rq.breakdown.coveragePct - 25) < 3 && Math.abs(rq.score - 50) < 6, `a quarter of the strong beats: coverage ${rq.breakdown.tier === "changes" ? rq.breakdown.coveragePct : "?"}%, score ${rq.score}`);
+
+  // NoteLog: notes end at their end event or the next onset, latency removed.
+  const log = new NoteLog(10, 0.08);
+  log.start(1, 60, 10.58);
+  log.start(2, 62, 11.08);
+  log.end(2, 11.58);
+  log.start(3, 64, 12.08);
+  const ns = log.closeAll(12.58);
+  ok(ns.map((n) => `${n.t.toFixed(2)}/${n.d.toFixed(2)}`).join() === "0.50/0.50,1.00/0.50,2.00/0.50", `note log: ${ns.map((n) => `${n.t.toFixed(2)}/${n.d.toFixed(2)}`)}`);
+
+  // End to end: the demo solo plucked (80 ms late, strings ringing) through the tracker into the log.
+  {
+    const sr = 48000;
+    const latency = 0.08;
+    const origin = 0.5;
+    const solo = demoSolo(lvl12).slice(0, 48);
+    const plucks = solo.map((n) => ({ freq: midiFreq(n.midi), start: origin + n.t + latency, dur: n.d, amp: 0.3, body: true }));
+    const total = origin + solo[solo.length - 1].t + 2;
+    const buf = renderPlucks(plucks, sr, total, 12);
+    addNoise(buf, 0.002);
+    const a = new FrameAnalyser(sr);
+    const tr = new NoteTracker({ sampleRate: sr, windowSize: 2048, hop: 256 });
+    const l2 = new NoteLog(origin, latency);
+    for (let i = 0; i < buf.length; i += 512)
+      for (const e of tr.push(a.push(i, buf.subarray(i, i + 512)))) {
+        if (e.type === "note") l2.start(e.note.id, e.note.midi, e.note.onsetTime);
+        else l2.end(e.id, e.t);
+      }
+    const heard = l2.closeAll(total);
+    const spec12: ImprovSpec = { ...lvl12, loops: 1 };
+    const sc = scoreImprov(spec12, heard);
+    const sd = scoreImprov(spec12, solo);
+    ok(heard.length >= solo.length - 1 && heard.length <= solo.length + 1, `tracker heard ${heard.length} of ${solo.length} solo notes`);
+    ok(sc.score >= sd.score - 5, `the heard solo scores like the played one: ${sc.score} vs ${sd.score}`);
+  }
+
+  // The store: the server scores the note log; a level's spec comes from the level.
+  const db = new Database(":memory:");
+  db.exec(SCALE_HERO_SCHEMA);
+  seedLevels(db);
+  for (let id = 1; id <= 10; id++)
+    db.prepare("INSERT INTO scale_progress (level_id, best_stars, best_accuracy, best_score, plays, last_played_at) VALUES (?, 1, 80, 1, 1, '2026-12-01')").run(id);
+  const run = { clientId: "improv-0001", levelId: 11, spec: { tier: "changes", progression: "I", key: "C", bpm: 60, loops: 1, barsPerChord: 1 }, notes: demo11, latencyMs: 60, playedAt: "2026-12-12T18:00:00Z" };
+  const v = validateImprovRun(run);
+  ok(v.ok && v.run.spec.progression === lvl11.progression && v.run.spec.tier === "key", "a level run takes the level's spec, not the client's");
+  const rec = recordImprovRun(db, (v as { run: Parameters<typeof recordImprovRun>[1] }).run);
+  ok(rec.score === 100 && rec.stars === 3 && rec.unlocked === 12 && !rec.duplicate, `level 11 scored on the server: ${JSON.stringify({ s: rec.score, st: rec.stars, u: rec.unlocked })}`);
+  ok(recordImprovRun(db, (v as { run: Parameters<typeof recordImprovRun>[1] }).run).duplicate, "a resend is a no-op");
+  ok(!validateImprovRun({ ...run, levelId: 5 }).ok, "a charted level isn't an improv level");
+  const jam = { ...run, clientId: "improv-0002", levelId: null, spec: jamSpec(DEFAULT_JAM), notes: demoSolo(jamSpec(DEFAULT_JAM)) };
+  const vj = validateImprovRun(jam);
+  ok(vj.ok && recordImprovRun(db, (vj as { run: Parameters<typeof recordImprovRun>[1] }).run).score === 100, "a jam validates and scores");
+  ok(!validateImprovRun({ ...jam, spec: { ...jam.spec, progression: "I IV zz" } }).ok && !validateImprovRun({ ...jam, spec: { ...jam.spec, key: "H" } }).ok, "refuses junk numerals and keys");
+  ok(!validateImprovRun({ ...jam, spec: { ...jam.spec, loops: 16, barsPerChord: 4 } }).ok, "refuses a jam over 256 bars");
+  ok(!validateImprovRun({ ...jam, notes: [{ t: 1, d: -1, midi: 60 }] }).ok, "refuses a bad note");
+  const recent = recentRuns(db, 5);
+  ok(recent.length === 2 && recent.every((r) => r.kind === "improv") && recent.some((r) => r.levelId === 11), "improv runs are in the recent list");
+  ok(activityTimes(db, "2026-12-01").length === 2, "and count for the streak");
+
+  // Jam URLs.
+  const jp = jamFromQuery({ prog: "Rock|4", bpm: "96", tier: "changes", box: "full", pos: "1", loops: "3", bpc: "2" });
+  ok(jp.numerals === "i bVII bVI bVII" && jp.key === "A" && jp.tier === "changes", "a library pick brings its numerals and key");
+  const back = jamFromQuery(Object.fromEntries(new URLSearchParams(jamToQuery(jp))));
+  ok(JSON.stringify(back) === JSON.stringify(jp), "jam URL round trip");
+  const own = jamFromQuery({ p: "I vi ii V", key: "Bb" });
+  ok(own.prog === "" && own.numerals === "I vi ii V" && own.key === "Bb", "typed numerals");
+  ok(JSON.stringify(jamFromQuery({ p: "Q R", key: "H", bpm: "5000", tier: "x" })) === JSON.stringify(DEFAULT_JAM), "junk falls back to the default jam");
+  const bx = jamBox(DEFAULT_JAM);
+  ok(bx.scale === "blues" && bx.lo === 5, `default jam box: A blues at fret ${bx.lo}`);
+  ok(keySet(jamSpec(DEFAULT_JAM)).has(0) && keySet(jamSpec(DEFAULT_JAM)).has(3), "over a major blues the blues box's C and Eb count as in key");
 }
 
 console.log(`\nscale-hero: ${passes} passed, ${failures} failed`);
