@@ -71,4 +71,27 @@ export const SCALE_HERO_SCHEMA = `
     UNIQUE (session_id, pass_no)
   );
   CREATE INDEX IF NOT EXISTS speed_passes_pattern ON speed_passes(pattern_key, played_at);
+
+  -- Improvised runs over a backing track (tiers 11-13): the note log as
+  -- played and the score the SERVER computed from it.
+  CREATE TABLE IF NOT EXISTS solo_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    client_id TEXT UNIQUE,
+    tier TEXT NOT NULL,
+    level_id INTEGER,
+    progression TEXT NOT NULL,
+    key TEXT NOT NULL,
+    bpm INTEGER NOT NULL,
+    loops INTEGER NOT NULL,
+    bars_per_chord INTEGER NOT NULL,
+    spec_json TEXT NOT NULL,
+    notes_json TEXT NOT NULL,
+    note_count INTEGER NOT NULL,
+    score REAL NOT NULL,
+    stars INTEGER NOT NULL,
+    breakdown_json TEXT NOT NULL,
+    latency_ms INTEGER NOT NULL,
+    played_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS solo_runs_played ON solo_runs(played_at);
 `;

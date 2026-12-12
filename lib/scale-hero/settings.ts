@@ -19,6 +19,13 @@ export type ScaleHeroSettings = {
   /** Click volume 0..1 and backing volume 0..1. */
   clickVolume: number;
   backingVolume: number;
+  /** Backing chords as a held pad or strummed on every beat. */
+  backingStyle: "pad" | "strum";
+  muteBass: boolean;
+  muteChords: boolean;
+  muteClick: boolean;
+  /** Drop heard notes that match a backing note's attack (speaker bleed). */
+  bleedFilter: boolean;
 };
 
 export const DEFAULT_SETTINGS: ScaleHeroSettings = {
@@ -31,6 +38,11 @@ export const DEFAULT_SETTINGS: ScaleHeroSettings = {
   headphonesHintSeen: false,
   clickVolume: 0.6,
   backingVolume: 0.6,
+  backingStyle: "pad",
+  muteBass: false,
+  muteChords: false,
+  muteClick: false,
+  bleedFilter: false,
 };
 
 export const SETTINGS_LS_KEY = "scale-hero:settings:v1";
@@ -55,6 +67,11 @@ export function normalizeSettings(raw: unknown): ScaleHeroSettings {
     headphonesHintSeen: r.headphonesHintSeen === true,
     clickVolume: clamp(r.clickVolume, 0, 1, d.clickVolume),
     backingVolume: clamp(r.backingVolume, 0, 1, d.backingVolume),
+    backingStyle: r.backingStyle === "strum" ? "strum" : "pad",
+    muteBass: r.muteBass === true,
+    muteChords: r.muteChords === true,
+    muteClick: r.muteClick === true,
+    bleedFilter: r.bleedFilter === true,
   };
 }
 

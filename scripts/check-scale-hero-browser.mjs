@@ -130,6 +130,28 @@ await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero/level/
   const fgood = ftext.includes("100%") && ftext.includes("12 perfect");
   console.log(`${fgood ? "✓" : "✗"} free-play demo: ${ftext.split("\n").slice(0, 2).join(" | ")}`);
   if (!fgood) failed++;
+
+  // Jam: a short progression, demo, then a mic run that is saved.
+  const jamUrl = `${BASE}/practice/scale-hero/jam?prog=Pop%7C0&key=C&bpm=160&loops=1&bpc=1&tier=changes&box=pent&pos=2`;
+  await page.goto(jamUrl);
+  await page.getByRole("button", { name: "Watch demo", exact: true }).click();
+  const jr = page.getByRole("region", { name: "Results" });
+  await jr.waitFor({ timeout: 25000 });
+  const jtext = await jr.innerText();
+  const jgood = jtext.includes("100%") && jtext.includes("a chord tone on 4 of 4");
+  console.log(`${jgood ? "✓" : "✗"} jam demo (target the changes): ${jtext.split("\n").slice(0, 3).join(" | ")}`);
+  if (!jgood) failed++;
+  await page.getByRole("button", { name: "Play again", exact: true }).click();
+  await page.getByText(/^Saved/).waitFor({ timeout: 30000 }).catch(() => {});
+  const jsaved = (await page.getByText(/^Saved/).count()) > 0;
+  console.log(`${jsaved ? "✓" : "✗"} a played jam was saved (scored on the server)`);
+  if (!jsaved) failed++;
+
+  await page.goto(`${BASE}/practice/scale-hero/level/11`);
+  const chips = await page.getByRole("list", { name: "The progression" }).innerText({ timeout: 8000 }).catch(() => "");
+  const l11 = chips.replace(/\s+/g, " ").includes("Am") && chips.includes("G") && chips.includes("F");
+  console.log(`${l11 ? "✓" : "✗"} level 11 shows its progression: ${chips.replace(/\s+/g, " ")}`);
+  if (!l11) failed++;
 });
 
 if (failed) {

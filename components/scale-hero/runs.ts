@@ -8,7 +8,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { RunResults } from "@/lib/scale-hero/judge";
-import type { LadderRow, RecordResult, RunRow, SpeedResult } from "@/lib/scale-hero/store";
+import type { ImprovSpec, PlayedNote } from "@/lib/scale-hero/improv";
+import type { ImprovRecordResult, LadderRow, RecordResult, RunRow, SpeedResult } from "@/lib/scale-hero/store";
 
 const OUTBOX = "scale-hero:outbox:v1";
 const LADDER = "scale-hero:ladder:v1";
@@ -41,11 +42,13 @@ function newId(): string {
 }
 
 async function post<T>(item: Pending): Promise<T | null> {
+  const body = JSON.stringify(item.body);
   const r = await fetch(item.endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(item.body),
-    keepalive: true,
+    body,
+    // keepalive bodies are capped at 64 KB; a long solo's note log can be more.
+    keepalive: body.length < 60000,
   });
   if (r.ok) return (await r.json()) as T;
   // A 400 will never succeed; drop it rather than wedge the queue.
@@ -120,6 +123,19 @@ export type SpeedSave = {
 export function saveSpeedSession(s: SpeedSave): Promise<SpeedResult | null> {
   const id = newId();
   return send<SpeedResult>({ endpoint: "/api/scale-hero/speed", id, body: { sessionId: id, ...s } });
+}
+
+export type ImprovSave = { levelId: number | null; spec: ImprovSpec; notes: PlayedNote[]; latencyMs: number };
+
+/** Queue and send an improvised run's note log; the server scores it. */
+export function saveImprovRun(a: ImprovSave): Promise<ImprovRecordResult | null> {
+  const id = newId();
+  const notes = a.notes.map((n) => ({ t: Math.round(n.t * 1000) / 1000, d: Math.round(n.d * 1000) / 1000, midi: n.midi }));
+  return send<ImprovRecordResult>({
+    endpoint: "/api/scale-hero/improv",
+    id,
+    body: { clientId: id, levelId: a.levelId, spec: a.spec, notes, latencyMs: Math.round(a.latencyMs), playedAt: new Date().toISOString() },
+  });
 }
 
 export type Ladder = { ladder: LadderRow[]; recent: RunRow[] };
