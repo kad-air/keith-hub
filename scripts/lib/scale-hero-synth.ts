@@ -36,6 +36,9 @@ export type Pluck = {
   /** Decay of the loop, dB per second (before the averaging filter's own
    *  high-frequency loss). Default 25, roughly a guitar string's sustain. */
   decayDbPerSec?: number;
+  /** Two-stage envelope (fast attack decay, then sustain), as a real string
+   *  does. Default false: the pitch-accuracy sections measure the bare loop. */
+  body?: boolean;
 };
 
 /** Render plucks into a mono Float32Array (adds to `out` if given). */
@@ -93,7 +96,12 @@ export function renderPlucks(
       apY = ap;
       line[idx] = ap;
       idx = idx + 1 === N ? 0 : idx + 1;
-      const env = n > len - fade ? (len - n) / fade : 1;
+      // A real string drops fast for the first ~100 ms (the attack's energy
+      // leaving the body) and then sustains; a bare Karplus-Strong loop decays
+      // at one rate. `body` shapes that, so a new pluck stands out over a
+      // string still ringing from the last note, as it does on a guitar.
+      const body = p.body ? 0.4 + 0.6 * Math.exp(-n / (0.08 * sampleRate)) : 1;
+      const env = (n > len - fade ? (len - n) / fade : 1) * body;
       buf[startI + n] += amp * y * env;
     }
   }

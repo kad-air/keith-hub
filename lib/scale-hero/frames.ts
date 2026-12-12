@@ -11,11 +11,24 @@ export type AnalysisFrame = {
   clarity: number;
   /** Window level, dBFS. */
   db: number;
-  /** Level of just the newest hop, dBFS (sharper, for onsets). */
-  hopDb: number;
+  /** Level of the newest SHORT_WINDOW samples (~21 ms), dBFS: sharper than
+   *  the full window, for onsets, but long enough to span a low E period
+   *  (12 ms) so it doesn't flicker with the waveform. */
+  shortDb: number;
+  /** Level of the sample-to-sample DIFFERENCE over the same short window,
+   *  dBFS: a cheap high-frequency flux. A pick attack is broadband while a
+   *  ringing string loses its highs fast, so this jumps on a new pluck even
+   *  when another string is still ringing loudly. */
+  fluxDb: number;
   /** Passed the clarity and level gates. */
   voiced: boolean;
 };
+
+/** Detector window and hop, samples (43 ms / 5.3 ms at 48 kHz). */
+export const WINDOW = 2048;
+export const HOP = 256;
+/** Samples in the short onset-energy window. */
+export const SHORT_WINDOW = 1024;
 
 export type GateSettings = {
   /** Calibrated noise floor, dBFS. */
@@ -57,7 +70,7 @@ export class FrameAnalyser {
   private sinceHop = 0;
   private lastFrame = -1;
 
-  constructor(sampleRate: number, gate: GateSettings = DEFAULT_GATE, windowSize = 2048, hop = 256) {
+  constructor(sampleRate: number, gate: GateSettings = DEFAULT_GATE, windowSize = WINDOW, hop = HOP) {
     this.sampleRate = sampleRate;
     this.windowSize = windowSize;
     this.hop = hop;
@@ -99,11 +112,18 @@ export class FrameAnalyser {
     lin.set(this.ring.subarray(0, this.write), W - this.write);
     const p = this.det.detect(lin);
     let e = 0;
-    for (let i = W - this.hop; i < W; i++) e += lin[i] * lin[i];
-    const hopDb = rmsToDb(Math.sqrt(e / this.hop));
+    let d = 0;
+    const sw = Math.min(W, SHORT_WINDOW);
+    for (let i = W - sw; i < W; i++) {
+      e += lin[i] * lin[i];
+      const dx = lin[i] - lin[i - 1];
+      d += dx * dx;
+    }
+    const shortDb = rmsToDb(Math.sqrt(e / sw));
+    const fluxDb = rmsToDb(Math.sqrt(d / sw));
     const db = rmsToDb(p.rms);
     const g = this.gate;
     const voiced = p.freq > 0 && p.clarity >= g.minClarity && db >= g.noiseFloorDb + g.marginDb;
-    return { t, freq: voiced ? p.freq : 0, clarity: p.clarity, db, hopDb, voiced };
+    return { t, freq: voiced ? p.freq : 0, clarity: p.clarity, db, shortDb, fluxDb, voiced };
   }
 }

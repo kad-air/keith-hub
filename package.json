@@ -48,7 +48,8 @@
     "jobs:collect": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/jobs-collect.ts",
     "check:scale-hero": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-scale-hero.ts",
     "scale-hero:fixtures": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/scale-hero-fixtures.ts",
-    "check:scale-hero:browser": "node scripts/check-scale-hero-browser.mjs"
+    "check:scale-hero:browser": "node scripts/check-scale-hero-browser.mjs",
+    "scale-hero:report": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/scale-hero-report.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",

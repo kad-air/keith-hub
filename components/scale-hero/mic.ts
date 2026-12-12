@@ -6,6 +6,7 @@
 
 import type { AnalysisFrame, GateSettings } from "@/lib/scale-hero/frames";
 import type { FromWorker, ToWorker } from "@/lib/scale-hero/protocol";
+import type { TrackerEvent } from "@/lib/scale-hero/noteEvents";
 
 export type MicErrorKind = "denied" | "no-mic" | "busy" | "insecure" | "unsupported" | "other";
 
@@ -18,6 +19,7 @@ export class MicError extends Error {
 }
 
 type FrameListener = (frames: AnalysisFrame[]) => void;
+type EventListener = (events: TrackerEvent[]) => void;
 
 export class MicEngine {
   ctx: AudioContext | null = null;
@@ -25,6 +27,7 @@ export class MicEngine {
   private node: AudioWorkletNode | null = null;
   private worker: Worker | null = null;
   private listeners = new Set<FrameListener>();
+  private eventListeners = new Set<EventListener>();
   private gate: GateSettings;
 
   constructor(gate: GateSettings) {
@@ -38,6 +41,12 @@ export class MicEngine {
   onFrames(fn: FrameListener): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
+  }
+
+  /** Note events (onset times on the AudioContext clock, not latency-corrected). */
+  onEvents(fn: EventListener): () => void {
+    this.eventListeners.add(fn);
+    return () => this.eventListeners.delete(fn);
   }
 
   setGate(gate: GateSettings): void {
@@ -110,7 +119,10 @@ export class MicEngine {
     const worker = new Worker(new URL("../../lib/scale-hero/pitch.worker.ts", import.meta.url));
     worker.onmessage = (e: MessageEvent<FromWorker>) => {
       const m = e.data;
-      if (m.type === "frames") this.listeners.forEach((fn) => fn(m.frames));
+      if (m.type === "frames") {
+        this.listeners.forEach((fn) => fn(m.frames));
+        if (m.events.length) this.eventListeners.forEach((fn) => fn(m.events));
+      }
       else if (m.type === "error") console.error("[scale-hero worker]", m.message);
     };
     const channel = new MessageChannel();

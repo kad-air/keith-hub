@@ -56,23 +56,47 @@ mic ─getUserMedia─▶ AudioContext ─▶ capture worklet ──MessagePort�
   with a dominant 3rd harmonic a fifth sharp. A sound whose true period is
   shorter than the highest guitar note (the game's own click) is rejected
   outright rather than reported as one of its multiples. 2048-sample window (≈43 ms at
-  48 kHz, 3.5 periods of low E2 at 82 Hz), hop 256–512. Range 70–1400 Hz
+  48 kHz, 3.5 periods of low E2 at 82 Hz), hop 256. Range 70–1400 Hz
   (E2 to past E6). Each frame gives `{time, freq, clarity, rms}`; a frame is
   voiced when clarity ≥ 0.8 and the level is a margin above the calibrated
   noise floor. Hand-rolled rather than `pitchy` so the worker and the build
   check share one dependency-free file.
-- **Note events** (`lib/scale-hero/noteEvents.ts`): an onset is a jump in
-  frame energy over the recent minimum (a pluck), or a voiced pitch change of
-  more than half a semitone held for the stability window. A note is emitted
-  once its pitch has been stable for ~45 ms: `{midi, cents, onsetTime,
-  confidence}`. Octave errors: a frame an exact octave from the running
-  median of the note so far is folded back before the median is taken.
-- **Calibration**, stored in settings: noise floor (3 s of silence, 90th
-  percentile of frame RMS), input latency (play along to 8 clicks; median
-  detected-onset minus click time, subtracted from every event), and a tuning
-  check showing cents per string.
-- **Bleed:** a headphones hint on first play; the click is a short 2.6–3.2 kHz
-  blip, above the guitar's fundamentals; optional suppression drops detected
+- **Note events** (`lib/scale-hero/noteEvents.ts`, in the worker): a note
+  starts at an ENERGY onset (the 1024-sample level, or the level of the
+  signal's first difference, rises 7 dB / 6 dB over the quietest of the last
+  60 ms; the high-frequency one catches a pluck over a loud ringing string) or
+  at a PITCH onset (a different pitch holds while a note sounds: a hammer-on,
+  a slide). It is emitted once its pitch has held ~45 ms within 0.4 semitone
+  and within 0.35 of a real note, so an event arrives ~65 ms after the pluck
+  but carries the pluck's own time: `{midi, cents, onsetTime, detectedAt,
+  confidence, source}`. Things each rule is there for, all found on synthetic
+  runs with strings left ringing, the way a scale is played:
+  - the onset is EDGE-triggered (the rise must fall back before another can
+    fire), or one pluck re-fires every 50 ms and the onset lands ~50 ms late;
+  - frames whose window still mostly holds the old note are skipped
+    (`acceptFrom`), so the new note's pitch isn't a blend;
+  - two strings ringing a tone apart read as a steady pitch between them,
+    which is why "near a real note" is required;
+  - a blend can lock onto the strings' common period, an octave or two below
+    the new note (E4 over a ringing A4 reads A2); a jump of more than an
+    octave from the last note is folded to within a fifth of it;
+  - a pitch onset to the pitch CLASS of a note plucked in the last 1.5 s is
+    that string still ringing as the newer note fades, not a new note.
+  Stated limit: sixteenths at 120 bpm over ringing strings are ~95% right;
+  sixteenths at 150 and up are out of reach of a 43 ms window when every
+  string rings. Muting as you go (as a player does at speed) helps.
+- **Calibration**, stored in settings: noise floor (Tuner: 3 s of silence,
+  90th percentile of frame level), input latency (Calibrate: four count-in
+  clicks then pluck on eight; the median click-to-onset gap, `latencyFromPlayAlong`,
+  matched within −150..+400 ms, at least five matches), and a tuning check
+  showing cents per string. The latency covers everything between the click
+  being scheduled and the pluck being stamped (output, ears, hands, input,
+  detector), which is exactly what the game subtracts, because the player
+  plays to the same clicks there.
+- **Bleed:** a headphones hint on first play; the click is a short 2.9/3.4 kHz
+  blip (`components/scale-hero/clicks.ts`), above the detector's ceiling, and
+  the tracker never emits a note without a voiced pitch, so a click alone is
+  never a note (pinned); optional suppression drops detected
   notes whose pitch class matches something the app itself is sounding in that
   frame (backing tiers only).
 
@@ -158,9 +182,10 @@ Settings are also mirrored in localStorage so the game starts offline.
 - iOS Safari routes the mic through voice processing unless the constraints
   are honoured; Safari ignores some of them. If readings are noisy on the
   phone, that is the first suspect.
-- The latency calibration measures mic + detector delay together; output
-  latency of the click itself (`outputLatency`) is added when the browser
-  reports it.
+- The latency calibration measures the whole round trip in one number,
+  including the player's reaction habit. If players rush or drag the clicks
+  consistently, that bias is baked in (which is arguably right: it is scored
+  against the same clicks).
 
 ## Status
 
@@ -169,3 +194,7 @@ Settings are also mirrored in localStorage so the game starts offline.
   readout, level meter, per-string tuning check and noise-floor calibration;
   settings in kv + localStorage; `check:scale-hero` (synthetic strings E2–E6:
   worst error under 3 cents) and the browser check.
+- Phase 2: note-event tracker in the worker (onsets within ±5 ms on synthetic
+  runs up to eighths at 160 bpm with strings ringing), latency calibration
+  page, Note log page (live pitch roll + every event), `scale-hero:report`
+  over real recordings in `scale-hero-fixture/recordings/`.

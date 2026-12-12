@@ -9,6 +9,7 @@
 import { fft, PitchDetector } from "../lib/scale-hero/pitch.ts";
 import { FrameAnalyser, DEFAULT_GATE, type AnalysisFrame } from "../lib/scale-hero/frames.ts";
 import { TunerSmoother } from "../lib/scale-hero/tuner.ts";
+import { NoteTracker, latencyFromPlayAlong, type NoteEvent } from "../lib/scale-hero/noteEvents.ts";
 import { nearestOpenString, noteLabel, freqToMidi } from "../lib/scale-hero/notes.ts";
 import { noiseFloorFrom, normalizeSettings } from "../lib/scale-hero/settings.ts";
 import { ALL_PROGRESSIONS } from "../lib/music/progressions.ts";
@@ -188,7 +189,7 @@ section("6. Tuner smoothing and the tuning check");
   for (let i = 0; i < 12; i++) {
     // Every fourth frame jumps an octave: the median must ignore it.
     const fr = i % 4 === 3 ? f * 2 : f;
-    frames.push({ t: i * 0.005, freq: fr, clarity: 0.95, db: -30, hopDb: -30, voiced: true });
+    frames.push({ t: i * 0.005, freq: fr, clarity: 0.95, db: -30, shortDb: -30, fluxDb: -40, voiced: true });
   }
   sm.push(frames);
   const r = sm.reading();
@@ -228,6 +229,111 @@ section("8. The shared progression library and Roman-numeral parser (from the Tr
   ok(parseRoman("I X") === null, "an invalid token must reject the whole string");
   const ac = resolveProgression("I", "C")![0];
   ok(ac.pcs.join() === "0,4,7", "C major chord tones");
+}
+
+// ---------------------------------------------------------------------------
+section("9. Note events: scale runs with strings left ringing, every note once, onset within 10 ms");
+// Box 1 of A minor pentatonic, two notes a string, played the way a guitarist
+// plays it: each string rings until it is plucked again (or 1.2 s), so every
+// new note sounds over the one before. The tracker has to find each pluck,
+// name it, and stamp it with the pluck's own time.
+const BOX = [45, 48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72];
+const BOX_STR = [6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1];
+function trackRun(idx: number[], gap: number, sr: number, opts: { noise?: number; seed?: number } = {}) {
+  const notes = idx.map((i) => BOX[i]);
+  const strs = idx.map((i) => BOX_STR[i]);
+  const plucks = notes.map((m, i) => {
+    let j = i + 1;
+    while (j < notes.length && strs[j] !== strs[i]) j++;
+    const end = j < notes.length ? j * gap : i * gap + 1.2;
+    return { freq: midiFreq(m), start: 0.3 + i * gap, dur: Math.min(end - i * gap, 1.2), amp: 0.3, body: true };
+  });
+  const buf = renderPlucks(plucks, sr, 0.3 + notes.length * gap + 1.5, opts.seed ?? 5);
+  addNoise(buf, opts.noise ?? 0.002);
+  const a = new FrameAnalyser(sr);
+  const tr = new NoteTracker({ sampleRate: sr, windowSize: 2048, hop: 256 });
+  const got: NoteEvent[] = [];
+  let ends = 0;
+  for (let i = 0; i < buf.length; i += 512) {
+    for (const e of tr.push(a.push(i, buf.subarray(i, i + 512)))) {
+      if (e.type === "note") got.push(e.note);
+      else ends++;
+    }
+  }
+  return { notes, starts: plucks.map((p) => p.start), got, ends };
+}
+{
+  const up = [...BOX.keys()];
+  const ud = [...up, ...[...up].reverse().slice(1)];
+  // Exact: every note, in order, right pitch, onset within 10 ms.
+  const exact: [string, number[], number, number][] = [
+    ["quarters 60 up", up, 1, 48000],
+    ["quarters 160 up", up, 60 / 160, 48000],
+    ["eighths 90 up-down", ud, 30 / 90, 44100],
+    ["eighths 120 up-down", ud, 30 / 120, 48000],
+    ["eighths 160 up-down", ud, 30 / 160, 48000],
+  ];
+  for (const [name, idx, gap, sr] of exact) {
+    const r = trackRun(idx, gap, sr);
+    const same = r.got.length === r.notes.length && r.got.every((n, i) => n.midi === r.notes[i]);
+    ok(same, `${name}: expected ${r.notes.join(" ")}, got ${r.got.map((n) => n.midi).join(" ")}`);
+    if (same) {
+      const worst = Math.max(...r.got.map((n, i) => Math.abs(n.onsetTime - r.starts[i]) * 1000));
+      ok(worst <= 10, `${name}: worst onset error ${worst.toFixed(1)} ms`);
+      const lag = Math.max(...r.got.map((n) => (n.detectedAt - n.onsetTime) * 1000));
+      ok(lag <= 120, `${name}: a note took ${lag.toFixed(0)} ms to be reported`);
+      ok(r.got.every((n) => Math.abs(n.cents) <= 10), `${name}: cents off a perfectly tuned synth`);
+    }
+  }
+  // Sixteenths at 120 (8 notes a second over ringing strings): the stated
+  // limit. At least 90% right and nothing extra; 16ths at 150 and faster are
+  // out of reach for a 43 ms window with every string ringing (docs).
+  const r = trackRun(ud, 15 / 120, 48000);
+  const right = r.got.filter((n, i) => n.midi === r.notes[i]).length;
+  ok(r.got.length === r.notes.length && right >= 0.9 * r.notes.length, `sixteenths 120: ${right}/${r.notes.length} right, ${r.got.length} events`);
+}
+{
+  // Repeated notes on one string: each pluck is its own event.
+  const sr = 48000;
+  const plucks = [0, 1, 2, 3].map((i) => ({ freq: midiFreq(57), start: 0.3 + i * 0.25, dur: 0.25, amp: 0.3, body: true }));
+  const buf = renderPlucks(plucks, sr, 1.8, 9);
+  addNoise(buf, 0.002);
+  const a = new FrameAnalyser(sr);
+  const tr = new NoteTracker({ sampleRate: sr, windowSize: 2048, hop: 256 });
+  const got: NoteEvent[] = [];
+  for (let i = 0; i < buf.length; i += 512)
+    for (const e of tr.push(a.push(i, buf.subarray(i, i + 512)))) if (e.type === "note") got.push(e.note);
+  ok(got.length === 4 && got.every((n) => n.midi === 57), `four plucks of A3 at 240 bpm → ${got.map((n) => n.midi).join(" ")}`);
+  ok(got.every((n) => n.source === "energy"), "a repeated pluck must come from the energy path");
+}
+{
+  // Silence, hiss and a clicking metronome are never a note.
+  const sr = 48000;
+  const buf = new Float32Array(sr * 3);
+  addNoise(buf, 0.01, 4);
+  for (let k = 0; k < 6; k++) {
+    const s0 = Math.round((0.3 + k * 0.5) * sr);
+    for (let n = 0; n < 0.02 * sr; n++) buf[s0 + n] += 0.4 * Math.sin((2 * Math.PI * 2900 * n) / sr) * Math.exp(-n / (0.004 * sr));
+  }
+  const a = new FrameAnalyser(sr);
+  const tr = new NoteTracker({ sampleRate: sr, windowSize: 2048, hop: 256 });
+  let notes = 0;
+  for (let i = 0; i < buf.length; i += 512) notes += tr.push(a.push(i, buf.subarray(i, i + 512))).filter((e) => e.type === "note").length;
+  ok(notes === 0, `hiss + clicks produced ${notes} notes`);
+}
+
+// ---------------------------------------------------------------------------
+section("10. Latency from a play-along: the median, robust to a missed and a doubled pluck");
+{
+  const clicks = Array.from({ length: 8 }, (_, i) => 1 + i * 0.6);
+  const rand = rng(3);
+  const onsets = clicks.map((c) => c + 0.085 + (rand() - 0.5) * 0.02);
+  onsets.splice(3, 1); // one click missed
+  onsets.push(clicks[5] + 0.3); // a stray second pluck
+  const r = latencyFromPlayAlong(clicks, onsets.sort((a, b) => a - b));
+  ok(r !== null && Math.abs(r.latencyMs - 85) <= 6, `latency ${r?.latencyMs} ms, expected ~85`);
+  ok(r !== null && r.matched === 7, `matched ${r?.matched}, expected 7`);
+  ok(latencyFromPlayAlong(clicks, [1.1, 1.7]) === null, "two plucks are not a calibration");
 }
 
 console.log(`\nscale-hero: ${passes} passed, ${failures} failed`);
