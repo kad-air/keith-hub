@@ -158,6 +158,20 @@ const TRIADS_SECTION: Section = {
   match: (p) => p === "/practice/triads" || p.startsWith("/practice/triads/"),
 };
 
+// Ska chords (lib/music/ska.ts): the offbeat chop on the top strings, each
+// shape shown inside the barre or open chord it is the top of. Under
+// /practice/ska, so it too must come BEFORE PRACTICE_SECTION in SECTIONS.
+const SKA_SECTION: Section = {
+  key: "ska",
+  num: "",
+  name: "Ska chords",
+  href: "/practice/ska",
+  group: "Guitar",
+  desc: "Offbeat chops · barre shapes · drum-and-bass backing",
+  hotkey: "k",
+  match: (p) => p === "/practice/ska" || p.startsWith("/practice/ska/"),
+};
+
 const PRACTICE_SECTION: Section = {
   key: "practice",
   num: "",
@@ -250,6 +264,7 @@ export const SECTIONS: Section[] = (() => {
     HOOPS_SIM_SECTION,
     SCALE_HERO_SECTION,
     TRIADS_SECTION,
+    SKA_SECTION,
     PRACTICE_SECTION,
     CHARTS_SECTION,
     CHRISTMAS_SECTION,
