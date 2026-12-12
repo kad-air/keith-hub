@@ -2403,6 +2403,13 @@ name from twelve); **Mix** alternates. Settings: strings, a fret window, natural
 - **Storage**: localStorage `fretboard-notes:v1` first, mirrored to kv `fretboard_notes` via
   `GET/PUT/DELETE /api/practice/notes` (`lib/practice/noteQuizStore.ts`); stats merge per cell
   toward the copy with more answers.
+- **Explore** (`NoteExplorer.tsx`, the Quiz / Explore switch in `NotesClient.tsx`): the whole neck
+  labelled (vertical below `sm` so labels are readable). Tap a fret to hear it (Scale Hero's
+  `schedulePluck`) and see its pitch, unisons and octave shapes; a note button lights every place it
+  lives. Toggles (sharps & flats, octave numbers, octave shapes, sound, 0–12/0–15) are per device in
+  localStorage `fretboard-notes:explore:v1`. Positions come from `noteName` / `positionsOf` /
+  `unisonsOf` / `octaveShapes` in the engine; the B-string fret shift is computed from the tuning,
+  never special-cased.
 - **Gate: `npm run check:note-quiz`** (in `prebuild`): the first twelve frets of every string
   against a hand-written neck, the mic verdicts, the record, a seeded learner who always misses one
   cell (it must come back >4× a fair share and head the weak spots), storage. Falsified 6/6 at
