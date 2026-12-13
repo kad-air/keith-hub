@@ -34,8 +34,20 @@ export class MicEngine {
     this.gate = gate;
   }
 
+  /**
+   * Listening right now: the context is running AND the mic stream and
+   * worker are live. stop() leaves the context running (for reuse), so the
+   * context alone is not enough: that is what made "Play again" start a run
+   * with nothing listening.
+   */
   get running(): boolean {
-    return this.ctx !== null && this.ctx.state === "running";
+    return (
+      this.ctx !== null &&
+      this.ctx.state === "running" &&
+      this.stream !== null &&
+      this.stream.getTracks().some((t) => t.readyState === "live") &&
+      this.worker !== null
+    );
   }
 
   onFrames(fn: FrameListener): () => void {
