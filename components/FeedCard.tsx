@@ -1,7 +1,10 @@
 "use client";
 
 import { forwardRef, memo, useEffect, useMemo, useRef, useState } from "react";
-import type { TouchEvent as ReactTouchEvent } from "react";
+import type { CSSProperties, TouchEvent as ReactTouchEvent } from "react";
+import LooseText from "./LooseText";
+import { useOverdue } from "@/lib/overdueStore";
+import { askewFor } from "@/lib/overdue";
 import type {
   Item,
   BlueskyMetadata,
@@ -130,6 +133,19 @@ const FeedCard = memo(forwardRef<HTMLDivElement, FeedCardProps>(function FeedCar
 ) {
   const category = item.source_category || "reading";
   const cat = CATEGORY_LABEL[category] || CATEGORY_LABEL.reading;
+  // The overdue wobble (lib/overdue.ts): some cards sit crooked, and every card rocks a little
+  // (--wob-sway, written by OverdueWobble) while the page scrolls. `rotate`/`translate` rather than
+  // `transform`, so neither fights the fade-in animation or the swipe on the article inside.
+  const overdue = useOverdue();
+  const wobbleStyle = useMemo((): CSSProperties | undefined => {
+    if (overdue.intensity <= 0) return undefined;
+    const { rotateDeg, shiftPx } = askewFor(item.id, overdue.day, overdue.intensity);
+    if (!overdue.motion && !rotateDeg) return undefined;
+    return {
+      rotate: overdue.motion ? `calc(${rotateDeg.toFixed(3)}deg + var(--wob-sway, 0deg))` : `${rotateDeg.toFixed(3)}deg`,
+      translate: shiftPx ? `${shiftPx.toFixed(2)}px 0` : undefined,
+    };
+  }, [item.id, overdue]);
   const isBluesky = category === "bluesky";
   const isPodcast = category === "podcasts";
   const saved = !!item.saved_at;
@@ -388,7 +404,7 @@ const FeedCard = memo(forwardRef<HTMLDivElement, FeedCardProps>(function FeedCar
       ref={ref}
       data-feed-index={index}
       className="group relative scroll-mt-24 overflow-hidden border-b border-rule/70 animate-fade-in-up"
-      style={animDelay ? { animationDelay: animDelay } : undefined}
+      style={animDelay || wobbleStyle ? { ...(animDelay ? { animationDelay: animDelay } : null), ...wobbleStyle } : undefined}
     >
       {/* Save background — revealed under the article on right swipe */}
       {showSaveBg && (
@@ -562,7 +578,7 @@ const FeedCard = memo(forwardRef<HTMLDivElement, FeedCardProps>(function FeedCar
           )}
           <div className="min-w-0 flex-1">
             <h2 className="font-display text-[1.05rem] font-medium leading-snug text-cream opsz-body">
-              {item.title}
+              <LooseText text={item.title} />
             </h2>
             <p className="mt-1.5 font-mono text-[0.72rem] uppercase tracking-kicker text-cream-dim">
               {podcast?.show_name}
@@ -580,11 +596,11 @@ const FeedCard = memo(forwardRef<HTMLDivElement, FeedCardProps>(function FeedCar
       ) : (
         <>
           <h2 className="font-display text-[1.4rem] font-medium leading-[1.2] tracking-[-0.012em] text-cream opsz-display">
-            {item.title}
+            <LooseText text={item.title} />
           </h2>
           {item.body_excerpt && (
             <p className="mt-2 line-clamp-2 font-display text-[0.95rem] italic leading-[1.5] text-cream-dim opsz-body">
-              {item.body_excerpt}
+              <LooseText text={item.body_excerpt} />
             </p>
           )}
         </>
@@ -783,7 +799,7 @@ function BlueskyBody({ item, bsky }: BlueskyBodyProps) {
       {bsky?.reply_to && <ReplyContext reply={bsky.reply_to} />}
       {text && (
         <p className="whitespace-pre-wrap break-words font-display text-[1rem] leading-[1.55] text-cream opsz-body">
-          {text}
+          <LooseText text={text} />
         </p>
       )}
       {bsky?.images && bsky.images.length > 0 && (

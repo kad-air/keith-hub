@@ -1,5 +1,6 @@
 "use client";
 
+import OverdueWobble from "./OverdueWobble";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Item, CategoryCounts, ItemsResponse } from "@/lib/types";
@@ -845,6 +846,8 @@ export default function FeedClient({
 
   return (
     <div className="mx-auto max-w-[720px] px-2 pb-32 pt-6">
+      {/* Loosens the cards when the blog is overdue (lib/overdue.ts). */}
+      <OverdueWobble />
       {/* ── Pull-to-refresh zone ── */}
       {/* Height/opacity are driven directly by the gesture effect; only the
           label re-renders on phase changes. aria-hidden: the outcome is
