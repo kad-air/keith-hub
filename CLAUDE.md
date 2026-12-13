@@ -84,6 +84,9 @@ npm run check:christmas          # Christmas list gate: the REAL middleware (no 
                                  #   the store's seed + validation in a throwaway DB, the six can't be removed and Family
                                  #   splits six ways (worked longhand, shares add back to the total), the helper's six tools run for real
                                  #   (batch undo restores the list exactly, the strict-schema budget), the rate limiter (same)
+npm run check:overdue            # Overdue wobble gate: the day 5→7 ramp, the ?overdue= preview, askew cards stay
+                                 #   occasional and bounded, the letter springs stay near their max and settle in 2s,
+                                 #   reduced motion stops every moving part (same)
 npm run check:note-quiz          # Fretboard notes gate: the neck by hand, mic verdicts, weak spots come back (same)
 npm run check:chords             # Chart chord gate: every voicing for every root × quality sounds only chord tones (and the
                                  #   ones it needs), known shapes as anchors, key/numeral/link maths, the layout guard (same)
@@ -205,6 +208,26 @@ Standard "the user reports a bug" workflow:
 - `components/KeyboardHelp.tsx` — the `?` overlay, one instance for the whole hub (mounted by `Masthead`), showing the current section's keys, the section jumps and the global keys. Rows come from **`lib/shortcuts.ts`, the source of truth for the user-facing keyboard list.**
 - `components/AppMenu.tsx` — gear icon dropdown with theme toggle (Auto/Light/Dark), push-notifications toggle (`Enable alerts` / `Alerts on` / `Blocked in system settings` — always shown: Jobs pushes through it, see "Jobs"), commit + last-merge version info baked in by `next.config.mjs`, and the Log out button (posts to `/api/auth/logout`).
 - `components/ServiceWorkerRegister.tsx` — registers the Serwist-generated SW on the client.
+
+### The overdue wobble (owner, 2026-12-13)
+When Keith hasn't posted on keithadair.com for a while, the Feed misbehaves: from 5 days after the
+last post it starts, and from day 7 it is at its worst (linear in fractional days between). Some
+cards sit askew (about 15% → 40% of them, up to 1.3°, reshuffled daily, seeded by item id + whole
+days), every card rocks slightly while scrolling, and every character of the titles, excerpts and
+Bluesky text hangs on its own damped spring driven by the smoothed scroll velocity, so the text
+trails the scroll and bobs back when it stops. At rest everything returns exactly to place.
+- `lib/overdue.ts` (**pure**) — the ramp, the `?overdue=` preview (`1`/`0.4` intensity, `6d` = as if
+  six days old, `off`; a typo falls back to the real date), `askewFor`, the spring maths and every
+  tunable. The blog runs the same 5→7 ramp for its own neglect effects; keep them in step.
+- `lib/blogLastPost.ts` + `GET /api/blog/last-post` — the blog's `/last-post.json`, cached an hour;
+  unreachable keeps the last answer, never known = the Feed behaves.
+- `components/OverdueWobble.tsx` (mounted by FeedClient, renders nothing) publishes the state through
+  `lib/overdueStore.ts` and runs the rAF loop — only while something still moves, only over cards an
+  IntersectionObserver says are on screen. `components/LooseText.tsx` splits text into `.wob-ch`
+  spans (grapheme-safe, words unbreakable) with a `sr-only` plain copy. Card tilt uses the CSS
+  `rotate`/`translate` properties so it never fights the fade-in animation or the swipe transform.
+- 🔴 Reduced motion: no text is split and nothing moves; askew cards stay (a static tilt).
+- Intensity 0 costs nothing: no split text, no listeners.
 
 ### Touch UX — swipe gestures
 On touch devices, action buttons are hidden entirely (`@media(hover:none)` override on the action row plus `pointer-events-none`). Save/dismiss are done via horizontal swipe on a card:

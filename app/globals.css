@@ -671,3 +671,9 @@
 .xmas-candy {
   background: repeating-linear-gradient(-45deg, rgb(var(--accent)) 0 6px, rgb(var(--cream) / 0.85) 6px 12px);
 }
+
+/* Overdue wobble (lib/overdue.ts, components/LooseText.tsx, components/OverdueWobble.tsx). A word
+   never breaks inside; each character is moved by a transform OverdueWobble writes while the page
+   scrolls and clears when it settles. */
+.wob-word { display: inline-block; white-space: nowrap; }
+.wob-ch { display: inline-block; white-space: pre; }
