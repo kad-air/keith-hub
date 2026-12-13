@@ -109,6 +109,18 @@ await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero/level/
   const saved = await page.getByText(/^Saved\.|^Saved on this phone/).first().innerText({ timeout: 10000 }).catch(() => "");
   console.log(`${saved ? "✓" : "✗"} the played run was saved: ${saved}`);
   if (!saved) failed++;
+
+  // "Play again" straight after a played run: the mic was stopped when the
+  // run ended, so the second run must start it again and hear the notes.
+  await page.getByRole("button", { name: "Play again", exact: true }).click();
+  await page.getByRole("region", { name: "Results" }).waitFor({ state: "detached", timeout: 5000 });
+  await page.getByRole("region", { name: "Results" }).waitFor({ timeout: 20000 });
+  const again = await page.getByRole("region", { name: "Results" }).innerText();
+  const m2 = /(\d+) perfect · (\d+) good · (\d+) ok · (\d+) missed(?: · (\d+) extra)?/.exec(again);
+  const heard2 = m2 ? Number(m2[1]) + Number(m2[2]) + Number(m2[3]) + Number(m2[5] ?? 0) : 0;
+  const ok3 = m2 !== null && heard2 >= 2;
+  console.log(`${ok3 ? "✓" : "✗"} play again after a played run still hears: ${m2 ? m2[0] : again}`);
+  if (!ok3) failed++;
   await page.goto(`${BASE}/practice/scale-hero`);
   const lvl1 = await page.locator("ol li").first().innerText();
   const plays = /(\d+) plays?/.test(lvl1);
