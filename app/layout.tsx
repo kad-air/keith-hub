@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Newsreader, JetBrains_Mono, Almendra, Almendra_SC } from "next/font/google";
+import "./fonts.css";
 import "./globals.css";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import OfflineWarm from "@/components/OfflineWarm";
@@ -7,43 +7,21 @@ import ThemeProvider from "@/components/ThemeProvider";
 import Masthead from "@/components/Masthead";
 import SideNav from "@/components/SideNav";
 
-const displayFont = Newsreader({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  style: ["normal", "italic"],
-  variable: "--font-display",
-  display: "swap",
-  adjustFontFallback: false,
-});
-
-const monoFont = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-mono",
-  display: "swap",
-});
-
-// The Discworld map's poster type (/books/discworld only). Almendra is the
-// closest free face to the printed guide's hand-lettered fantasy display;
-// Almendra SC supplies the small-caps used for the series labels and the
-// map's own controls. Loaded here rather than in the page so next/font can
-// hash and self-host them like the other two — but they are referenced ONLY
-// by that section, so nothing else on the hub changes weight.
-const fantasyFont = Almendra({
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  variable: "--font-fantasy",
-  display: "swap",
-  adjustFontFallback: false,
-});
-
-const fantasySmallCaps = Almendra_SC({
-  subsets: ["latin"],
-  weight: ["400"],
-  variable: "--font-fantasy-sc",
-  display: "swap",
-  adjustFontFallback: false,
-});
+// The four typefaces are self-hosted (app/fonts.css, files in public/fonts/)
+// rather than loaded through next/font/google, which fetches them from Google
+// at build time: a Google Fonts hiccup failed a Railway deploy (2026-12-13).
+// Newsreader is the hub's display + body face, JetBrains Mono its kickers and
+// timestamps; Almendra and Almendra SC are the Discworld map's poster type,
+// referenced only by that section. The latin files are preloaded, as next/font
+// did; keep these names in step with app/fonts.css.
+const FONT_PRELOADS = [
+  "hub-newsreader-latin-normal-2a69ec1c.woff2",
+  "hub-newsreader-latin-italic-19a83cc7.woff2",
+  "hub-jetbrains-mono-latin-normal-2c32b9b3.woff2",
+  "hub-almendra-latin-normal-2bb44ff2.woff2",
+  "hub-almendra-latin-normal-e4c2b8b5.woff2",
+  "hub-almendra-sc-latin-normal-3c92fbaf.woff2",
+];
 
 export const metadata: Metadata = {
   title: "hub",
@@ -88,10 +66,19 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="auto"
-      className={`${displayFont.variable} ${monoFont.variable} ${fantasyFont.variable} ${fantasySmallCaps.variable}`}
       suppressHydrationWarning
     >
       <head>
+        {FONT_PRELOADS.map((file) => (
+          <link
+            key={file}
+            rel="preload"
+            href={`/fonts/${file}`}
+            as="font"
+            type="font/woff2"
+            crossOrigin=""
+          />
+        ))}
         {/* Manual manifest link — see comment on metadata above for why this
             is hand-rolled instead of using metadata.manifest. */}
         <link rel="manifest" href="/manifest.webmanifest" />

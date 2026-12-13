@@ -139,6 +139,10 @@ export const config = {
     // two endpoints. Same reason again: they do their OWN auth (an HMAC request
     // signature, lib/jobs/sign.ts) and fail CLOSED when JOBS_INGEST_SECRET is
     // unset. Everything else under /api/jobs stays behind the cookie.
-    "/((?!_next/static|_next/image|icons|manifest\\.webmanifest|sw\\.js|swe-worker-.*\\.js|offline\\.html|login|api/auth|api/hoops/import|api/jobs/ingest|api/jobs/collector/|opds|kosync).*)",
+    //
+    // fonts/ holds the self-hosted typefaces (app/fonts.css). They used to be
+    // served from _next/static by next/font, so the login pages need them
+    // open too, or a logged-out visitor gets the login redirect as a font.
+    "/((?!_next/static|_next/image|icons|fonts/|manifest\\.webmanifest|sw\\.js|swe-worker-.*\\.js|offline\\.html|login|api/auth|api/hoops/import|api/jobs/ingest|api/jobs/collector/|opds|kosync).*)",
   ],
 };
