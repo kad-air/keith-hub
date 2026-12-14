@@ -121,6 +121,19 @@ await withMic(`${DIR}/a-minor-pentatonic-box1.wav`, "/practice/scale-hero/level/
   const ok3 = m2 !== null && heard2 >= 2;
   console.log(`${ok3 ? "✓" : "✗"} play again after a played run still hears: ${m2 ? m2[0] : again}`);
   if (!ok3) failed++;
+
+  // Repeat: passes roll on with no stop; each is saved, Stop shows the best.
+  await page.getByRole("checkbox", { name: "Repeat" }).check();
+  await page.getByRole("button", { name: "Play again", exact: true }).click();
+  await page.getByText(/^2 passes · last/).waitFor({ timeout: 40000 });
+  const stillRunning = await page.getByRole("button", { name: "Stop", exact: true }).isVisible();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  const bestLine = await page.getByText(/^Your best pass of \d+/).innerText({ timeout: 5000 }).catch(() => "");
+  const panel2 = await page.getByRole("region", { name: "Results" }).isVisible().catch(() => false);
+  const ok4 = stillRunning && /best pass of [23]/i.test(bestLine) && panel2;
+  console.log(`${ok4 ? "✓" : "✗"} repeat: two passes back to back without stopping, then "${bestLine}"`);
+  if (!ok4) failed++;
+  await page.getByRole("checkbox", { name: "Repeat" }).uncheck();
   await page.goto(`${BASE}/practice/scale-hero`);
   const lvl1 = await page.locator("ol li").first().innerText();
   const plays = /(\d+) plays?/.test(lvl1);

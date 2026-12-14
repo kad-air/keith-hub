@@ -111,6 +111,12 @@ mic ─getUserMedia─▶ AudioContext ─▶ capture worklet ──MessagePort�
   from the first note); `chartBeats` rounds up to whole bars.
 - **Timeline** (`lib/scale-hero/timeline.ts`): a one-bar count-in, then the
   chart; clicks on every beat to the end of the last bar, accented on 1.
+- **Repeat** (levels and free play, a checkbox by Play, per device): one
+  GameRun with the chart laid out pass after pass on one timeline (count-in
+  once, the click never stops, up to 100 passes), a Judge per pass, a heard
+  note routed to the pass whose notes it is nearest. Each finished pass is
+  reported and saved like a run; Stop shows the best pass. Asked for by Keith
+  2026-12-14 ("keep going and just keep my highest score").
 - **Judge** (`lib/scale-hero/judge.ts`): each chart note has an absolute
   time. A heard note (onset minus the calibrated latency) hits the NEAREST
   un-judged chart note of the right pitch inside the OK window (so a repeated
