@@ -8,6 +8,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Fretboard } from "@/components/fretboard/Fretboard";
+import { ClickVolume } from "./ClickVolume";
+import { setAudioSession } from "./clicks";
 import { FRETBOARD_MAX_H, scrollGameIntoView } from "./game/fit";
 import type { FretboardNote } from "@/components/fretboard/types";
 import { KEY_NAMES, keyPc } from "@/lib/music/roman";
@@ -279,6 +281,8 @@ export function EndlessClient() {
         : await mic.start(ctxRef.current ?? undefined);
       ctx = engine?.ctx ?? null;
     } else {
+      // Playing only: full media volume, and audible with the silent switch on.
+      if (!mic.engine.current?.running) setAudioSession("playback");
       const Ctor =
         window.AudioContext ??
         (window as unknown as { webkitAudioContext?: typeof AudioContext })
@@ -563,6 +567,7 @@ export function EndlessClient() {
             Stop
           </button>
         )}
+        <ClickVolume />
       </div>
       {mic.error && <MicHelp kind={mic.error} />}
 

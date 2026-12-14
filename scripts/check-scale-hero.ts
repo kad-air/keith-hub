@@ -28,6 +28,7 @@ import { noiseFloorFrom, normalizeSettings } from "../lib/scale-hero/settings.ts
 import { ALL_PROGRESSIONS } from "../lib/music/progressions.ts";
 import { parseRoman, resolveProgression, keyPc, KEY_NAMES } from "../lib/music/roman.ts";
 import { addNoise, midiFreq, renderPlucks, rng } from "./lib/scale-hero-synth.ts";
+import { renderClick, clickPeak, CLICK_LEN } from "../lib/scale-hero/click.ts";
 import { makeBacking, spanAt, isBleed, attacks, voiceChord, bassRoot } from "../lib/scale-hero/backing.ts";
 import { NoteLog, chordsOf, demoSolo, gridOf, keySet, scoreImprov, type ImprovSpec, type PlayedNote } from "../lib/scale-hero/improv.ts";
 import { levelImprovSpec } from "../lib/scale-hero/levels.ts";
@@ -187,6 +188,36 @@ section("4. Silence and hiss are never a note");
     const cv = analyse(click, sr).filter((f) => f.voiced).length;
     ok(cv === 0, `a ${hz} Hz tone (the click) produced ${cv} voiced frames`);
   }
+  // The real click, four a second at full level: never voiced, peak exactly
+  // 1, and almost none of its energy below 1.5 kHz (a one-pole low-pass).
+  for (const accent of [true, false]) {
+    const c = renderClick(sr, accent);
+    let pk = 0;
+    for (const v of c) pk = Math.max(pk, Math.abs(v));
+    ok(Math.abs(pk - 1) < 1e-9 && c.length === Math.round(CLICK_LEN * sr), `click peak ${pk.toFixed(3)}, ${c.length} samples`);
+    // Plain DFT over the click: energy in the bins under 1.5 kHz vs all bins.
+    let lo = 0;
+    let all = 0;
+    const N = c.length;
+    for (let k = 0; k <= N / 2; k++) {
+      let re = 0;
+      let im = 0;
+      for (let n = 0; n < N; n++) {
+        const ph = (2 * Math.PI * k * n) / N;
+        re += c[n] * Math.cos(ph);
+        im -= c[n] * Math.sin(ph);
+      }
+      const e = re * re + im * im;
+      all += e;
+      if ((k * sr) / N < 1500) lo += e;
+    }
+    ok(lo / all < 0.03, `click energy under 1.5 kHz is ${((100 * lo) / all).toFixed(1)}% (accent ${accent})`);
+    const train = new Float32Array(sr * 2);
+    for (let k = 0; k < 8; k++) train.set(c, Math.round(k * 0.25 * sr));
+    const cv = analyse(train, sr).filter((f) => f.voiced).length;
+    ok(cv === 0, `the click at full level produced ${cv} voiced frames (accent ${accent})`);
+  }
+  ok(clickPeak(0.6, true) > 0.8 && clickPeak(1, true) === 1 && clickPeak(1, false) < 1 && clickPeak(0, true) === 0, "click volume: 0.6 plays loud, the top clips at full, off-beats softer, 0 is silent");
 }
 
 // ---------------------------------------------------------------------------
@@ -333,13 +364,16 @@ function trackRun(idx: number[], gap: number, sr: number, opts: { noise?: number
   ok(got.every((n) => n.source === "energy"), "a repeated pluck must come from the energy path");
 }
 {
-  // Silence, hiss and a clicking metronome are never a note.
+  // Silence, hiss and a clicking metronome are never a note. The click is
+  // the game's own waveform (lib/scale-hero/click.ts), leaking in loud: the
+  // mic right next to the speaker at full volume.
   const sr = 48000;
   const buf = new Float32Array(sr * 3);
   addNoise(buf, 0.01, 4);
   for (let k = 0; k < 6; k++) {
     const s0 = Math.round((0.3 + k * 0.5) * sr);
-    for (let n = 0; n < 0.02 * sr; n++) buf[s0 + n] += 0.4 * Math.sin((2 * Math.PI * 2900 * n) / sr) * Math.exp(-n / (0.004 * sr));
+    const c = renderClick(sr, k % 4 === 0);
+    for (let n = 0; n < c.length; n++) buf[s0 + n] += 0.6 * c[n];
   }
   const a = new FrameAnalyser(sr);
   const tr = new NoteTracker({ sampleRate: sr, windowSize: 2048, hop: 256 });

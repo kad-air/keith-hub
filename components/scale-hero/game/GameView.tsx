@@ -6,6 +6,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Fretboard } from "@/components/fretboard/Fretboard";
+import { ClickVolume } from "../ClickVolume";
+import { setAudioSession } from "../clicks";
 import { FRETBOARD_MAX_H, scrollGameIntoView } from "./fit";
 import type { FretboardNote } from "@/components/fretboard/types";
 import { gateFor } from "@/lib/scale-hero/frames";
@@ -77,6 +79,8 @@ export function GameView({
       ctx = engine?.ctx ?? null;
       if (!ctx) return;
     } else {
+      // Playing only: full media volume, and audible with the silent switch on.
+      if (!mic.engine.current?.running) setAudioSession("playback");
       const Ctor =
         window.AudioContext ??
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -184,6 +188,7 @@ export function GameView({
             Stop
           </button>
         )}
+        <ClickVolume />
       </div>
       {mic.error && <MicHelp kind={mic.error} />}
       {!settings.latencyAt && !running && (
