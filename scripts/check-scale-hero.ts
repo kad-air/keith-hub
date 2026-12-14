@@ -10,7 +10,7 @@ import { fft, PitchDetector } from "../lib/scale-hero/pitch.ts";
 import { FrameAnalyser, DEFAULT_GATE, type AnalysisFrame } from "../lib/scale-hero/frames.ts";
 import { TunerSmoother } from "../lib/scale-hero/tuner.ts";
 import { shape, buildChart, chartBeats, SCALES } from "../lib/scale-hero/patterns.ts";
-import { Judge, windowsFor, starsFor } from "../lib/scale-hero/judge.ts";
+import { Judge, windowsFor, starsFor, EXTRA_COST } from "../lib/scale-hero/judge.ts";
 import { makeTimeline, timeChart } from "../lib/scale-hero/timeline.ts";
 import Database from "better-sqlite3";
 import { SCALE_HERO_SCHEMA } from "../lib/scale-hero/schema.ts";
@@ -439,24 +439,39 @@ section("12. Judging: windows, grades, octaves, extras, misses, results");
   ok(r.counts.perfect === 5 && r.accuracy === 100 && r.stars === 3 && r.maxCombo === 5, `all perfect: ${JSON.stringify(r.counts)}`);
   j = mk();
   const ev = [0.05, -0.1, 0.19].map((d, i) => j.hear(notes[i].midi, notes[i].time + d));
-  ok(ev.map((e) => (e.kind === "hit" ? e.grade : e.kind)).join() === "perfect,good,ok", `grades by distance: ${ev.map((e) => (e.kind === "hit" ? e.grade : e.kind)).join()}`);
-  ok(j.hear(notes[3].midi, notes[3].time + 0.21).kind === "extra", "outside the OK window is an extra");
+  const kinds = (e: ReturnType<Judge["hear"]>) => (e === null ? "ignored" : e.kind === "hit" ? e.grade : e.kind);
+  ok(ev.map(kinds).join() === "perfect,good,ok", `grades by distance: ${ev.map(kinds).join()}`);
+  ok(kinds(j.hear(notes[3].midi + 1, notes[3].time + 0.21)) === "extra", "a wrong note outside every window is an extra");
   ok(j.tick(notes[4].time + 1).length === 2 && j.combo === 0, "unplayed notes miss when their window closes, combo resets");
   r = j.summary();
   ok(r.counts.miss === 2 && r.extras === 1 && r.accuracy === 45 && r.stars === 0, `results: ${JSON.stringify({ c: r.counts, a: r.accuracy })}`);
   ok(r.trouble[0].misses === 1 && r.trouble.length === 3, "trouble spots: misses first");
-  // Octaves.
+  // Octaves and overtones.
   j = mk(false);
-  ok(j.hear(notes[0].midi + 12, notes[0].time).kind === "hit", "pitch-class mode accepts the octave");
+  ok(kinds(j.hear(notes[0].midi + 12, notes[0].time)) === "perfect", "pitch-class mode accepts the octave");
   j = mk(true);
-  ok(j.hear(notes[0].midi + 12, notes[0].time).kind === "extra", "exact mode refuses the octave");
-  ok(j.hear(notes[0].midi + 1, notes[0].time).kind === "extra", "a wrong note is an extra");
-  ok(j.combo === 0 && j.extras === 2 && j.hear(notes[0].midi, notes[0].time).kind === "hit", "extras don't consume the note");
+  ok(kinds(j.hear(notes[0].midi - 12, notes[0].time)) === "extra", "exact mode refuses the octave below (no overtone sounds lower)");
+  ok(kinds(j.hear(notes[0].midi + 1, notes[0].time)) === "extra", "a wrong note is an extra");
+  ok(j.combo === 0 && j.extras === 2 && kinds(j.hear(notes[0].midi, notes[0].time)) === "perfect", "extras don't consume the note");
+  j = mk(true);
+  ok(kinds(j.hear(notes[0].midi + 12, notes[0].time + 0.01)) === "perfect", "exact mode: the octave-up overtone still plays the note");
+  ok(kinds(j.hear(notes[1].midi + 19, notes[1].time + 0.01)) === "perfect", "exact mode: the 3rd harmonic (+19) still plays the note");
+  // Echoes of what was played are not extras.
+  j = mk(true);
+  j.hear(notes[0].midi, notes[0].time);
+  ok(j.hear(notes[0].midi, notes[0].time + 0.35) === null, "the same pitch ringing on is ignored");
+  ok(j.hear(notes[0].midi + 12, notes[0].time + 0.5) === null, "its overtone ringing on is ignored");
+  ok(j.hear(notes[0].midi + 3, notes[0].time + 0.05) === null, "a second onset right on a hit is the same pluck");
+  ok(j.hear(notes[0].midi + 1, notes[0].time + 0.4, 0.6) === null, "a vague pitch that matches nothing is noise");
+  ok(j.extras === 0, "none of those counted");
+  ok(kinds(j.hear(notes[0].midi + 1, notes[0].time + 0.4, 0.95)) === "extra", "a clear wrong note is still an extra");
+  ok(kinds(j.hear(notes[0].midi, notes[0].time + 0.75)) === "extra", "replaying a note after it stopped ringing is an extra");
+  ok(j.score === 100 - 2 * EXTRA_COST, `extras cost ${EXTRA_COST} each: score ${j.score}`);
   // A repeated pitch goes to the nearest of its two notes.
   const rep = timeChart(buildChart({ positions: [box1[0], box1[0], box1[0]], order: "up", perBeat: 4 }), tl);
   j = new Judge(rep, { windows: w, exactOctave: true });
   const e2 = j.hear(45, rep[1].time + 0.02);
-  ok(e2.kind === "hit" && e2.index === 1, "a repeat hits the nearest note, not the first open one");
+  ok(e2?.kind === "hit" && e2.index === 1, "a repeat hits the nearest note, not the first open one");
   // Tendency and multiplier.
   j = mk();
   notes.forEach((n) => j.hear(n.midi, n.time + 0.04));

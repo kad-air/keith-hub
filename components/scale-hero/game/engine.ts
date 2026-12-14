@@ -104,7 +104,7 @@ export class GameRun {
       if (e.type !== "note") continue;
       const t = e.note.onsetTime - lat;
       if (t < this.tl.at(0) - 1) continue; // noise during the count-in
-      this.apply(this.judge.hear(e.note.midi, t));
+      this.apply(this.judge.hear(e.note.midi, t, e.note.confidence));
     }
   }
 
