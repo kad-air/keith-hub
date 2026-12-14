@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Fretboard } from "@/components/fretboard/Fretboard";
+import { FRETBOARD_MAX_H, scrollGameIntoView } from "./game/fit";
 import type { FretboardNote } from "@/components/fretboard/types";
 import { KEY_NAMES, keyPc } from "@/lib/music/roman";
 import {
@@ -111,6 +112,7 @@ export function EndlessClient() {
   const [saved, setSaved] = useState({ ok: 0, queued: 0 });
 
   const runRef = useRef<GameRun | null>(null);
+  const gameRef = useRef<HTMLDivElement | null>(null);
   const stateRef = useRef<EndlessState | null>(null);
   const stopped = useRef(true);
   const timers = useRef<number[]>([]);
@@ -265,6 +267,7 @@ export function EndlessClient() {
 
   const begin = async (m: RunMode) => {
     clearTimers();
+    scrollGameIntoView(gameRef.current);
     runRef.current?.stop();
     setSaved({ ok: 0, queued: 0 });
     setMode(m);
@@ -514,7 +517,7 @@ export function EndlessClient() {
         </section>
       )}
 
-      <div className="mb-2 mt-3 flex items-baseline justify-between font-mono text-xs text-cream-dim">
+      <div ref={gameRef} className="mb-2 mt-3 flex scroll-mt-[calc(4.5rem+env(safe-area-inset-top))] items-baseline justify-between font-mono text-xs text-cream-dim">
         <span>
           {last
             ? `last: ${roundLabel(last)}`
@@ -535,7 +538,7 @@ export function EndlessClient() {
               type="button"
               onClick={() => void begin("play")}
               disabled={mic.state === "starting"}
-              className="rounded-md bg-cat-practice px-6 py-3 font-display text-lg text-ink disabled:opacity-60"
+              className="rounded-md bg-cat-practice px-5 py-2 font-display text-base sm:text-lg text-ink disabled:opacity-60"
             >
               {mic.state === "starting"
                 ? "Starting…"
@@ -546,7 +549,7 @@ export function EndlessClient() {
             <button
               type="button"
               onClick={() => void begin("demo")}
-              className="rounded-md border border-cat-practice/70 px-5 py-3 font-display text-lg text-cream"
+              className="rounded-md border border-cat-practice/70 px-4 py-2 font-display text-base sm:text-lg text-cream"
             >
               Watch {DEMO_ROUNDS} rounds
             </button>
@@ -555,7 +558,7 @@ export function EndlessClient() {
           <button
             type="button"
             onClick={end}
-            className="rounded-md border border-rule/70 px-5 py-3 font-mono text-sm uppercase tracking-kicker text-cream-dim"
+            className="rounded-md border border-rule/70 px-4 py-2 font-mono text-sm uppercase tracking-kicker text-cream-dim"
           >
             Stop
           </button>
@@ -569,6 +572,7 @@ export function EndlessClient() {
             notes={fbNotes}
             frets={Math.min(18, maxFret)}
             ariaLabel="This round's box on the fretboard"
+            maxHeight={FRETBOARD_MAX_H}
           />
         </div>
       )}

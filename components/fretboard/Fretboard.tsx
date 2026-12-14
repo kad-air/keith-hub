@@ -119,6 +119,7 @@ export function Fretboard({
   onTap,
   className,
   ariaLabel,
+  maxHeight,
 }: FretboardProps) {
   const layout = useMemo(() => computeLayout(frets), [frets]);
 
@@ -169,7 +170,7 @@ export function Fretboard({
       className={className}
       role={ariaLabel ? "img" : undefined}
       aria-label={ariaLabel}
-      style={{ maxWidth: svgWidth, maxHeight: svgHeight }}
+      style={{ maxWidth: svgWidth, maxHeight: maxHeight ? `min(${svgHeight}px, ${maxHeight})` : svgHeight }}
     >
       <g transform={innerTransform}>
         {/* Fretboard background */}

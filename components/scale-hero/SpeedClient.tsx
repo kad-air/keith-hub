@@ -162,7 +162,7 @@ export function SpeedClient({ pattern, backHref, backLabel }: { pattern: Pattern
               type="button"
               onClick={() => void begin()}
               disabled={mic.state === "starting"}
-              className="rounded-md bg-cat-practice px-6 py-3 font-display text-lg text-ink disabled:opacity-60"
+              className="rounded-md bg-cat-practice px-5 py-2 font-display text-base sm:text-lg text-ink disabled:opacity-60"
             >
               {mic.state === "starting" ? "Starting…" : ladder ? "Climb again" : "Start climbing"}
             </button>
@@ -183,7 +183,7 @@ export function SpeedClient({ pattern, backHref, backLabel }: { pattern: Pattern
             </div>
           </>
         ) : (
-          <button type="button" onClick={stop} className="rounded-md border border-rule/70 px-5 py-3 font-mono text-sm uppercase tracking-kicker text-cream-dim">
+          <button type="button" onClick={stop} className="rounded-md border border-rule/70 px-4 py-2 font-mono text-sm uppercase tracking-kicker text-cream-dim">
             Stop
           </button>
         )}

@@ -14,7 +14,7 @@ export function ScaleHeroNav() {
     .filter((t) => path === t.href || path.startsWith(t.href + "/"))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
-    <header className="mb-5">
+    <header className="mb-3">
       <SectionTabKeys hrefs={SCALE_HERO_TABS.map((t) => t.href)} />
       <p className="font-mono text-[0.7rem] uppercase tracking-kicker text-cat-practice">
         <Link href="/practice" className="hover:underline">Practice</Link> · Scale Hero
