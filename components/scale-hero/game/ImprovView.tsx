@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Fretboard } from "@/components/fretboard/Fretboard";
+import { FRETBOARD_MAX_H, scrollGameIntoView } from "./fit";
 import type { FretboardNote } from "@/components/fretboard/types";
 import { gateFor } from "@/lib/scale-hero/frames";
 import {
@@ -58,6 +59,7 @@ export function ImprovView({
   const [live, setLive] = useState<ImprovUpdate | null>(null);
   const [done, setDone] = useState<{ r: ImprovResult; notes: PlayedNote[]; mode: "demo" | "play" } | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const lastPaint = useRef(0);
 
   const onEvents = useCallback((events: TrackerEvent[]) => runRef.current?.hear(events), []);
@@ -85,6 +87,7 @@ export function ImprovView({
 
   const begin = async (mode: "demo" | "play") => {
     setDone(null);
+    scrollGameIntoView(rootRef.current);
     runRef.current?.stop();
     let ctx: AudioContext | null = null;
     if (mode === "play") {
@@ -150,7 +153,7 @@ export function ImprovView({
   const grid = useMemo(() => gridOf(spec), [spec]);
 
   return (
-    <div>
+    <div ref={rootRef} className="scroll-mt-[calc(4.5rem+env(safe-area-inset-top))]">
       <p className="font-mono text-xs text-cream-dim">
         {describeTier(spec.tier)} · {spec.key} · {spec.bpm} bpm · {grid.bars} bars
         {bar !== null && <span className="ml-2 text-cream">bar {bar}</span>}
@@ -184,14 +187,14 @@ export function ImprovView({
               type="button"
               onClick={() => void begin("play")}
               disabled={mic.state === "starting"}
-              className="rounded-md bg-cat-practice px-6 py-3 font-display text-lg text-ink disabled:opacity-60"
+              className="rounded-md bg-cat-practice px-5 py-2 font-display text-base sm:text-lg text-ink disabled:opacity-60"
             >
               {mic.state === "starting" ? "Starting…" : done ? "Play again" : "Play"}
             </button>
             <button
               type="button"
               onClick={() => void begin("demo")}
-              className="rounded-md border border-cat-practice/70 px-5 py-3 font-display text-lg text-cream"
+              className="rounded-md border border-cat-practice/70 px-4 py-2 font-display text-base sm:text-lg text-cream"
             >
               Watch demo
             </button>
@@ -200,7 +203,7 @@ export function ImprovView({
           <button
             type="button"
             onClick={stop}
-            className="rounded-md border border-rule/70 px-5 py-3 font-mono text-sm uppercase tracking-kicker text-cream-dim"
+            className="rounded-md border border-rule/70 px-4 py-2 font-mono text-sm uppercase tracking-kicker text-cream-dim"
           >
             Stop
           </button>
@@ -229,6 +232,7 @@ export function ImprovView({
           notes={fbNotes}
           frets={Math.min(15, Math.max(5, box.hi + 2))}
           ariaLabel="The box, with the current chord's notes lit"
+          maxHeight={FRETBOARD_MAX_H}
         />
       </div>
     </div>

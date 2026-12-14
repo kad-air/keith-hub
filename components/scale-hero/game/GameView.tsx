@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Fretboard } from "@/components/fretboard/Fretboard";
+import { FRETBOARD_MAX_H, scrollGameIntoView } from "./fit";
 import type { FretboardNote } from "@/components/fretboard/types";
 import { gateFor } from "@/lib/scale-hero/frames";
 import type { RunResults } from "@/lib/scale-hero/judge";
@@ -50,6 +51,7 @@ export function GameView({
   const [results, setResults] = useState<{ r: RunResults; mode: RunMode } | null>(null);
   const [reduced, setReduced] = useState(false);
   const ctxRef = useRef<AudioContext | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setReduced(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
@@ -67,6 +69,7 @@ export function GameView({
 
   const begin = async (mode: RunMode) => {
     setResults(null);
+    scrollGameIntoView(rootRef.current);
     stopRun();
     let ctx: AudioContext | null = null;
     if (mode === "play") {
@@ -133,7 +136,7 @@ export function GameView({
     last?.kind === "hit" ? last.grade : last?.kind === "miss" ? "miss" : last?.kind === "extra" ? `extra ${noteLabel(last.midi)}` : "";
 
   return (
-    <div>
+    <div ref={rootRef} className="scroll-mt-[calc(4.5rem+env(safe-area-inset-top))]">
       <div className="mb-2 flex items-baseline justify-between font-mono text-xs text-cream-dim" aria-live="off">
         <span>
           {spec.bpm} bpm · {spec.chart.length} notes
@@ -155,7 +158,7 @@ export function GameView({
               type="button"
               onClick={() => void begin("play")}
               disabled={mic.state === "starting"}
-              className="rounded-md bg-cat-practice px-6 py-3 font-display text-lg text-ink disabled:opacity-60"
+              className="rounded-md bg-cat-practice px-5 py-2 font-display text-base sm:text-lg text-ink disabled:opacity-60"
             >
               {mic.state === "starting" ? "Starting…" : results ? "Play again" : "Play"}
             </button>
@@ -163,7 +166,7 @@ export function GameView({
               <button
                 type="button"
                 onClick={() => void begin("demo")}
-                className="rounded-md border border-cat-practice/70 px-5 py-3 font-display text-lg text-cream"
+                className="rounded-md border border-cat-practice/70 px-4 py-2 font-display text-base sm:text-lg text-cream"
               >
                 Watch demo
               </button>
@@ -176,7 +179,7 @@ export function GameView({
               stopRun();
               mic.stop();
             }}
-            className="rounded-md border border-rule/70 px-5 py-3 font-mono text-sm uppercase tracking-kicker text-cream-dim"
+            className="rounded-md border border-rule/70 px-4 py-2 font-mono text-sm uppercase tracking-kicker text-cream-dim"
           >
             Stop
           </button>
@@ -192,7 +195,7 @@ export function GameView({
       {results && <ResultsPanel results={results.r} demo={results.mode === "demo"} />}
 
       <div className="mt-4 overflow-x-auto">
-        <Fretboard notes={fbNotes} frets={Math.min(18, maxFret)} ariaLabel="The shape on the fretboard" />
+        <Fretboard notes={fbNotes} frets={Math.min(18, maxFret)} ariaLabel="The shape on the fretboard" maxHeight={FRETBOARD_MAX_H} />
       </div>
     </div>
   );

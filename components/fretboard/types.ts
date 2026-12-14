@@ -25,4 +25,9 @@ export type FretboardProps = {
   onTap?: (stringNum: 1 | 2 | 3 | 4 | 5 | 6, fret: number) => void;
   className?: string;
   ariaLabel?: string;
+  /**
+   * A CSS length to cap the drawn height at (e.g. "22vh"); the neck keeps
+   * its proportions and is centred in the full width. Unset = natural size.
+   */
+  maxHeight?: string;
 };
