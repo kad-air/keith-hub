@@ -1,25 +1,57 @@
 "use client";
 
-// Metronome clicks, synthesised. A short high blip (2.9 kHz, ~25 ms) on
-// purpose: it sits far above the detector's 1.4 kHz ceiling, so a click that
-// leaks from the speaker into the mic is never read as a note (the build check
-// pins that), and its energy is gone before a pluck's onset window.
+// Metronome clicks: the waveform from lib/scale-hero/click.ts, rendered once
+// per AudioContext and played as a buffer.
+
+import { clickPeak, renderClick } from "@/lib/scale-hero/click";
 
 export type ClickOpts = { accent?: boolean; volume?: number; dest?: AudioNode };
 
+const buffers = new WeakMap<BaseAudioContext, { accent: AudioBuffer; beat: AudioBuffer }>();
+
+function clickBuffers(ctx: AudioContext) {
+  let b = buffers.get(ctx);
+  if (!b) {
+    const make = (accent: boolean) => {
+      const data = renderClick(ctx.sampleRate, accent);
+      const buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
+      buf.getChannelData(0).set(data);
+      return buf;
+    };
+    b = { accent: make(true), beat: make(false) };
+    buffers.set(ctx, b);
+  }
+  return b;
+}
+
 /** Schedule one click at `when` (AudioContext seconds). */
 export function scheduleClick(ctx: AudioContext, when: number, opts: ClickOpts = {}): void {
-  const vol = Math.max(0, Math.min(1, opts.volume ?? 0.6)) * (opts.accent ? 1 : 0.55);
-  if (vol <= 0) return;
-  const osc = ctx.createOscillator();
-  osc.type = "sine";
-  osc.frequency.value = opts.accent ? 3400 : 2900;
+  const peak = clickPeak(opts.volume ?? 0.6, !!opts.accent);
+  if (peak <= 0) return;
+  const src = ctx.createBufferSource();
+  src.buffer = opts.accent ? clickBuffers(ctx).accent : clickBuffers(ctx).beat;
   const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, when);
-  g.gain.exponentialRampToValueAtTime(vol, when + 0.002);
-  g.gain.exponentialRampToValueAtTime(0.0001, when + 0.03);
-  osc.connect(g);
+  g.gain.value = peak;
+  src.connect(g);
   g.connect(opts.dest ?? ctx.destination);
-  osc.start(when);
-  osc.stop(when + 0.04);
+  src.start(when);
+}
+
+type AudioSessionType = "auto" | "playback" | "transient" | "transient-solo" | "ambient" | "play-and-record";
+
+/**
+ * Tell Safari (iOS 17+) how this page uses audio; a no-op elsewhere.
+ * "playback" when only playing (full media volume, and the click still sounds
+ * with the ring/silent switch on); "play-and-record" right before the mic
+ * opens, so iOS keeps output on the loudspeaker instead of treating the page
+ * like a call.
+ */
+export function setAudioSession(type: AudioSessionType): void {
+  const s = (navigator as unknown as { audioSession?: { type: AudioSessionType } }).audioSession;
+  if (!s) return;
+  try {
+    if (s.type !== type) s.type = type;
+  } catch {
+    // An older Safari that knows the object but not the value: leave it.
+  }
 }

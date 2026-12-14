@@ -7,6 +7,7 @@
 import type { AnalysisFrame, GateSettings } from "@/lib/scale-hero/frames";
 import type { FromWorker, ToWorker } from "@/lib/scale-hero/protocol";
 import type { TrackerEvent } from "@/lib/scale-hero/noteEvents";
+import { setAudioSession } from "./clicks";
 
 export type MicErrorKind = "denied" | "no-mic" | "busy" | "insecure" | "unsupported" | "other";
 
@@ -81,6 +82,9 @@ export class MicEngine {
     if (!Ctor || !navigator.mediaDevices?.getUserMedia) {
       throw new MicError("unsupported", "This browser can't record audio.");
     }
+    // Before the context and the mic: tell iOS this page plays AND records,
+    // so it keeps output on the loudspeaker rather than treating it as a call.
+    setAudioSession("play-and-record");
     const ctx = existing ?? this.ctx ?? new Ctor({ latencyHint: "interactive" });
     this.ctx = ctx;
     const resumed = ctx.resume();
@@ -149,12 +153,15 @@ export class MicEngine {
 
   /** Stops the mic and worker. Leaves the AudioContext open for reuse. */
   stop(): void {
+    const hadMic = this.stream !== null;
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
     this.node?.disconnect();
     this.node = null;
     this.worker?.terminate();
     this.worker = null;
+    // Mic off: back to plain playback so later clicks play at full volume.
+    if (hadMic) setAudioSession("playback");
   }
 
   close(): void {
