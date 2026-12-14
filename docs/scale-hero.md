@@ -115,9 +115,13 @@ mic ─getUserMedia─▶ AudioContext ─▶ capture worklet ──MessagePort�
   time. A heard note (onset minus the calibrated latency) hits the NEAREST
   un-judged chart note of the right pitch inside the OK window (so a repeated
   pitch goes to the right one). Windows from the OK width: Perfect 30 %, Good
-  60 % (`windowsFor`). Pitch-class only early, exact octave later. A heard note
-  that hits nothing is an extra: −10 points, combo kept (the miss that follows
-  breaks it). Points 100/70/40 × multiplier (+1 every 8 in a row, up to 4×; the
+  60 % (`windowsFor`). Pitch-class only early, exact octave later; in exact
+  mode an overtone read as the note (+12, +19, +24) still hits it, an octave
+  down doesn't. A heard note that hits nothing is an extra: −5 points, combo
+  kept (the miss that follows breaks it). Not extras (2026-12-14, Keith on a
+  driven amp found them unforgiving): a note hit in the last 0.7 s ringing on
+  or its overtones, any onset within 90 ms of a hit, and an unmatched pitch
+  with clarity under 0.8. Points 100/70/40 × multiplier (+1 every 8 in a row, up to 4×; the
   hit that completes eight is the first at 2×). Results: grade-weighted
   accuracy (1 / .75 / .5 / 0), stars at 70 / 85 / 95 %, mean signed offset
   ("a little late, 40 ms"), and the three worst positions (misses count double
