@@ -116,7 +116,7 @@ export function Highway({
         const n = run.notes[i];
         const x = xAt(n.time);
         if (x < -r * 2 || x > w + r * 2) continue;
-        const res = run.judge.results[i];
+        const res = run.resultOf(i);
         if (res && res.grade !== "miss") continue; // hit gems burst instead
         const y = laneY(n.string);
         g.fillStyle = res?.grade === "miss" ? col.miss : col.gem;

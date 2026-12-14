@@ -33,6 +33,15 @@ export type GameSpec = {
   rootPc: number;
 };
 
+const REPEAT_KEY = "scale-hero:repeat:v1";
+
+/** The best pass: highest accuracy, then score. */
+function bestOf(passes: RunResults[]): RunResults | null {
+  let best: RunResults | null = null;
+  for (const p of passes) if (!best || p.accuracy > best.accuracy || (p.accuracy === best.accuracy && p.score > best.score)) best = p;
+  return best;
+}
+
 export function GameView({
   spec,
   onFinish,
@@ -51,6 +60,16 @@ export function GameView({
   const [run, setRun] = useState<GameRun | null>(null);
   const [hud, setHud] = useState<RunUpdate | null>(null);
   const [results, setResults] = useState<{ r: RunResults; mode: RunMode } | null>(null);
+  // Repeat: passes back to back until Stop; each pass judged and saved.
+  const [repeat, setRepeat] = useState(false);
+  const [passes, setPasses] = useState<RunResults[]>([]);
+  useEffect(() => {
+    setRepeat(window.localStorage.getItem(REPEAT_KEY) === "1");
+  }, []);
+  const toggleRepeat = (on: boolean) => {
+    setRepeat(on);
+    window.localStorage.setItem(REPEAT_KEY, on ? "1" : "0");
+  };
   const [reduced, setReduced] = useState(false);
   const ctxRef = useRef<AudioContext | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -71,6 +90,7 @@ export function GameView({
 
   const begin = async (mode: RunMode) => {
     setResults(null);
+    setPasses([]);
     scrollGameIntoView(rootRef.current);
     stopRun();
     let ctx: AudioContext | null = null;
@@ -97,26 +117,31 @@ export function GameView({
       latencyMs: settings.latencyMs,
       clickVolume: settings.clickVolume,
       guitarVolume: settings.backingVolume,
+      repeat: mode === "play" && repeat,
     });
     r.onUpdate((u) => {
       setHud(u);
       if (mode === "play" && u.last?.kind === "miss") buzzMiss();
+    });
+    r.onPass((res) => {
+      setPasses((ps) => [...ps, res]);
+      onFinish?.(res, mode);
     });
     r.onFinish((res) => {
       setResults({ r: res, mode });
       runRef.current = null;
       setRun(null);
       if (mode === "play") mic.stop();
-      onFinish?.(res, mode);
+      if (r.judges.length === 1) onFinish?.(res, mode); // a repeating run reported each pass already
     });
     runRef.current = r;
     setRun(r);
-    setHud({ combo: 0, multiplier: 1, score: 0, next: 0, last: null });
+    setHud({ combo: 0, multiplier: 1, score: 0, next: 0, last: null, pass: 0 });
     r.start();
   };
 
   // Fretboard: the shape, the next note lit.
-  const next = hud && run ? spec.chart[hud.next] : null;
+  const next = hud && run ? spec.chart[hud.next % spec.chart.length] : null;
   const fbNotes: FretboardNote[] = useMemo(() => {
     const seen = new Map<string, FretboardNote>();
     for (const n of spec.chart) {
@@ -182,14 +207,35 @@ export function GameView({
             onClick={() => {
               stopRun();
               mic.stop();
+              const best = bestOf(passes);
+              if (best) setResults({ r: best, mode: "play" });
             }}
             className="rounded-md border border-rule/70 px-4 py-2 font-mono text-sm uppercase tracking-kicker text-cream-dim"
           >
             Stop
           </button>
         )}
+        {!running && (
+          <label className="flex items-center gap-1.5 self-center font-mono text-[0.7rem] uppercase tracking-kicker text-cream-dim">
+            <input
+              type="checkbox"
+              checked={repeat}
+              onChange={(e) => toggleRepeat(e.target.checked)}
+              className="accent-cat-practice"
+            />
+            Repeat
+          </label>
+        )}
         <ClickVolume />
       </div>
+      {passes.length > 0 && (
+        <p className="mt-2 font-mono text-xs text-cream-dim" aria-live="polite">
+          {passes.length} {passes.length === 1 ? "pass" : "passes"} · last {passes[passes.length - 1].accuracy}% · best{" "}
+          <span className="text-cream">{bestOf(passes)!.accuracy}%</span>
+          {bestOf(passes)!.stars > 0 && <span className="ml-1 text-cat-practice">{"★".repeat(bestOf(passes)!.stars)}</span>}
+          {running && " · keep going, Stop when you're done"}
+        </p>
+      )}
       {mic.error && <MicHelp kind={mic.error} />}
       {!settings.latencyAt && !running && (
         <p className="mt-2 text-xs text-cream-dimmer">
@@ -197,6 +243,9 @@ export function GameView({
         </p>
       )}
 
+      {results && passes.length > 1 && (
+        <p className="mt-3 font-mono text-xs uppercase tracking-kicker text-cream-dimmer">Your best pass of {passes.length}</p>
+      )}
       {results && <ResultsPanel results={results.r} demo={results.mode === "demo"} />}
 
       <div className="mt-4 overflow-x-auto">
