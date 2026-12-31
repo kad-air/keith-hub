@@ -140,13 +140,13 @@ export const config = {
     // signature, lib/jobs/sign.ts) and fail CLOSED when JOBS_INGEST_SECRET is
     // unset. Everything else under /api/jobs stays behind the cookie.
     //
-    // api/money/import is exempted the same way as api/hoops/import: dedicated
-    // fail-closed MONEY_IMPORT_TOKEN bearer auth. All other /api/money/* routes
-    // stay behind the hub-auth cookie.
+    // api/money/import and api/money/monarch/token are exempted the same way as
+    // api/hoops/import: dedicated fail-closed MONEY_IMPORT_TOKEN bearer auth.
+    // All other /api/money/* routes stay behind the hub-auth cookie.
     //
     // fonts/ holds the self-hosted typefaces (app/fonts.css). They used to be
     // served from _next/static by next/font, so the login pages need them
     // open too, or a logged-out visitor gets the login redirect as a font.
-    "/((?!_next/static|_next/image|icons|fonts/|manifest\\.webmanifest|sw\\.js|swe-worker-.*\\.js|offline\\.html|login|api/auth|api/hoops/import|api/money/import|api/jobs/ingest|api/jobs/collector/|opds|kosync).*)",
+    "/((?!_next/static|_next/image|icons|fonts/|manifest\\.webmanifest|sw\\.js|swe-worker-.*\\.js|offline\\.html|login|api/auth|api/hoops/import|api/money/import|api/money/monarch/token|api/jobs/ingest|api/jobs/collector/|opds|kosync).*)",
   ],
 };

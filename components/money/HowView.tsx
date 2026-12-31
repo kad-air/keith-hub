@@ -175,7 +175,7 @@ export default function HowView() {
               )}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {monarchStatus.connected ? (
               <>
                 <button
@@ -186,12 +186,6 @@ export default function HowView() {
                 >
                   {liveLoading ? "Refreshing…" : "Refresh now"}
                 </button>
-                <a
-                  href="/api/money/monarch/connect"
-                  className="border border-rule px-3 py-1.5 text-xs text-cream-dim hover:border-cat-money/60 hover:text-cream"
-                >
-                  Reconnect
-                </a>
                 <button
                   type="button"
                   onClick={() => void disconnectMonarch()}
@@ -201,15 +195,20 @@ export default function HowView() {
                 </button>
               </>
             ) : (
-              <a
-                href="/api/money/monarch/connect"
-                className="border border-cat-money/80 bg-cat-money/10 px-3 py-1.5 font-mono text-xs uppercase tracking-kicker text-cat-money hover:bg-cat-money/20"
-              >
-                Connect Monarch (read-only)
-              </a>
+              <p className="border border-rule bg-ink/40 px-3 py-1.5 font-mono text-[11px] text-cream-dim">
+                Run <code className="text-cream">make monarch-hub-auth</code> in{" "}
+                <code className="text-cream">~/Code/money</code> on your Mac to connect read-only
+                (Monarch only allows localhost OAuth callbacks).
+              </p>
             )}
           </div>
         </div>
+        {monarchStatus.connected && liveOverlay?.needsReconnect && (
+          <p className="mt-2 text-xs text-cream-dim">
+            To reconnect, run <code className="font-mono text-cream">make monarch-hub-auth</code>{" "}
+            in <code className="font-mono text-cream">~/Code/money</code> on your Mac.
+          </p>
+        )}
         {oauthResult === "connected" && (
           <p className="mt-2 text-xs font-medium text-[var(--money-cash)]">
             Monarch connected read-only.

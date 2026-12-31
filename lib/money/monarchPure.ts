@@ -8,6 +8,96 @@ export const PROTECTED_RESOURCE_URL = "https://api.monarch.com/.well-known/oauth
 export const REQUIRED_SCOPE = "mcp:read";
 export const MCP_PROTOCOL_VERSION = "2025-03-26";
 
+export interface NormalizedMonarchTokenInput {
+  clientId: string;
+  clientSecret?: string;
+  authMethod: "none" | "client_secret_post" | "client_secret_basic";
+  tokenEndpoint: string;
+  resource: string;
+  scope: string;
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: string | null;
+  obtainedAt: string;
+}
+
+const ALLOWED_AUTH_METHODS = new Set(["none", "client_secret_post", "client_secret_basic"]);
+
+/** Validate a read-only Monarch OAuth token payload uploaded from the Mac Mini. */
+export function validateMonarchTokenPayload(raw: unknown): NormalizedMonarchTokenInput {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error("Token payload must be an object");
+  }
+  const obj = raw as Record<string, unknown>;
+  const reqStr = (key: string): string => {
+    const val = obj[key];
+    if (typeof val !== "string" || !val.trim()) {
+      throw new Error(`Missing or invalid ${key}`);
+    }
+    return val.trim();
+  };
+
+  const clientId = reqStr("clientId");
+  const authMethodRaw = obj.authMethod == null ? "none" : String(obj.authMethod).trim();
+  if (!ALLOWED_AUTH_METHODS.has(authMethodRaw)) {
+    throw new Error(`Invalid authMethod: ${authMethodRaw}`);
+  }
+  const authMethod = authMethodRaw as NormalizedMonarchTokenInput["authMethod"];
+  const clientSecret =
+    typeof obj.clientSecret === "string" && obj.clientSecret.trim() ? obj.clientSecret.trim() : undefined;
+
+  const tokenEndpoint = reqStr("tokenEndpoint");
+  let parsedEndpoint: URL;
+  try {
+    parsedEndpoint = new URL(tokenEndpoint);
+  } catch {
+    throw new Error("tokenEndpoint must be a valid URL");
+  }
+  if (parsedEndpoint.protocol !== "https:" || parsedEndpoint.hostname !== "api.monarch.com") {
+    throw new Error("tokenEndpoint must be https://api.monarch.com/...");
+  }
+
+  const resource = reqStr("resource");
+  if (resource !== MCP_URL) {
+    throw new Error(`resource must equal ${MCP_URL}`);
+  }
+
+  const scope = reqStr("scope");
+  assertReadOnlyScope(scope);
+
+  const accessToken = reqStr("accessToken");
+  const refreshToken = reqStr("refreshToken");
+
+  let expiresAt: string | null = null;
+  if (obj.expiresAt != null && obj.expiresAt !== "") {
+    if (typeof obj.expiresAt !== "string" || Number.isNaN(Date.parse(obj.expiresAt))) {
+      throw new Error("expiresAt must be a valid ISO timestamp or null");
+    }
+    expiresAt = obj.expiresAt;
+  }
+
+  let obtainedAt = new Date().toISOString();
+  if (obj.obtainedAt != null && obj.obtainedAt !== "") {
+    if (typeof obj.obtainedAt !== "string" || Number.isNaN(Date.parse(obj.obtainedAt))) {
+      throw new Error("obtainedAt must be a valid ISO timestamp");
+    }
+    obtainedAt = obj.obtainedAt;
+  }
+
+  return {
+    clientId,
+    ...(clientSecret ? { clientSecret } : {}),
+    authMethod,
+    tokenEndpoint: parsedEndpoint.toString(),
+    resource,
+    scope,
+    accessToken,
+    refreshToken,
+    expiresAt,
+    obtainedAt,
+  };
+}
+
 /** keith-hub only ever calls these two read tools for live balances + sync times. */
 export const HUB_READ_TOOLS = Object.freeze(new Set(["GetAccounts", "GetConnectionHealth"]));
 

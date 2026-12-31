@@ -26,10 +26,12 @@ import {
   normalizeMonarchTimestamp,
 } from "../lib/money/liveMerge.ts";
 import {
+  MCP_URL,
   assertReadOnlyScope,
   assertReadOnlyTool,
   parseMcpHttpResponse,
   unwrapToolResult,
+  validateMonarchTokenPayload,
 } from "../lib/money/monarchPure.ts";
 import { parseStooq, parseYahoo } from "../lib/money/quote.ts";
 import {
@@ -275,4 +277,32 @@ assert.equal(steps[0].free, "2029-03");
 assert.equal(steps[1].hi, 209);
 assert.equal(steps[1].free, "2029-06");
 
-console.log("check:money OK (fixture, leaks, arithmetic, quotes, liveMerge, monarchPure, sqlite, auth, view)");
+// 10. validateMonarchTokenPayload (Mac-assisted loopback OAuth upload)
+const validTokenPayload = {
+  clientId: "client-abc",
+  authMethod: "none",
+  tokenEndpoint: "https://api.monarch.com/oauth/token/",
+  resource: MCP_URL,
+  scope: "mcp:read",
+  accessToken: "at-example",
+  refreshToken: "rt-example",
+  expiresAt: "2027-01-01T00:00:00.000Z",
+  obtainedAt: "2026-12-31T22:00:00.000Z",
+};
+const normalizedToken = validateMonarchTokenPayload(validTokenPayload);
+assert.equal(normalizedToken.scope, "mcp:read");
+assert.equal(normalizedToken.authMethod, "none");
+assert.equal(normalizedToken.clientSecret, undefined);
+assert.throws(() => validateMonarchTokenPayload({ ...validTokenPayload, scope: "mcp:write" }), /non-read-only/);
+assert.throws(() => validateMonarchTokenPayload({ ...validTokenPayload, scope: "mcp:read mcp:write" }), /non-read-only/);
+assert.throws(
+  () => validateMonarchTokenPayload({ ...validTokenPayload, tokenEndpoint: "https://evil.example/oauth/token/" }),
+  /api\.monarch\.com/,
+);
+assert.throws(
+  () => validateMonarchTokenPayload({ ...validTokenPayload, resource: "https://evil.example/mcp" }),
+  /resource/,
+);
+assert.throws(() => validateMonarchTokenPayload({ ...validTokenPayload, refreshToken: "" }), /refreshToken/);
+
+console.log("check:money OK (fixture, leaks, arithmetic, quotes, liveMerge, monarchPure, sqlite, auth, view, tokenUpload)");

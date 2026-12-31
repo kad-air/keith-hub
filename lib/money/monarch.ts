@@ -18,6 +18,7 @@ import {
   assertReadOnlyTool,
   parseMcpHttpResponse,
   unwrapToolResult,
+  validateMonarchTokenPayload,
 } from "./monarchPure.ts";
 import type { LiveMonarchOverlay, MonarchConnectionStatus, MoneyReadModel } from "./types.ts";
 
@@ -247,6 +248,26 @@ export async function finishMonarchOAuth(code: string, state: string): Promise<v
   };
   setKv(KV_TOKENS, record);
   liveCache = null;
+}
+
+export function importMonarchToken(raw: unknown): MonarchConnectionStatus {
+  const validated = validateMonarchTokenPayload(raw);
+  const record: OAuthTokenRecord = {
+    clientId: validated.clientId,
+    ...(validated.clientSecret ? { clientSecret: validated.clientSecret } : {}),
+    authMethod: validated.authMethod,
+    tokenEndpoint: validated.tokenEndpoint,
+    resource: validated.resource,
+    scope: validated.scope,
+    accessToken: validated.accessToken,
+    refreshToken: validated.refreshToken,
+    expiresAt: validated.expiresAt,
+    obtainedAt: validated.obtainedAt,
+  };
+  setKv(KV_TOKENS, record);
+  delKv(KV_PENDING);
+  liveCache = null;
+  return getMonarchConnectionStatus();
 }
 
 export function disconnectMonarch(): void {
