@@ -23,6 +23,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { BUNDLE_FILES } from "@/lib/hoops/data";
 import {
   ContractRejection,
+  RECEIVER_SCHEMA_VERSION,
   checkFeatureCoherence,
   checkFeatureConstants,
   checkFeatureFiles,
@@ -290,38 +291,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const db = getDb();
   const existing = db
-    .prepare(`SELECT content_hash, generated_at FROM hoops_params WHERE id = 1`)
-    .get() as { content_hash: string; generated_at: string } | undefined;
+    .prepare(`SELECT content_hash, generated_at, receiver_schema_version FROM hoops_params WHERE id = 1`)
+    .get() as
+    | { content_hash: string; generated_at: string; receiver_schema_version: number | null }
+    | undefined;
 
-  // Rule 6's no-op has ONE exception, mirroring lib/hoops/import.ts's seed-path
-  // `splitSettled` guard (added with /hoops/sim/players): if the stored read model
-  // predates the off/def split columns (every value NULL) but this bundle
-  // carries them, an unchanged content hash must NOT freeze the columns NULL
-  // forever -- fall through to the real write exactly once. Found live
-  // 2026-08-21: the guard existed only on the seed path, and the push route's
-  // rule-6 short-circuit ran first, so a same-hash re-POST could never
-  // populate the split.
-  const storedSplit = (
-    db.prepare(`SELECT COUNT(*) AS n FROM hoops_players WHERE value_off_per36 IS NOT NULL`).get() as { n: number }
-  ).n;
-  const bundleCarriesSplit = (
-    (files["hoops_players.json"] as RawPlayersFile | undefined)?.players ?? []
-  ).some((p) => p.value_off_per36 != null);
-  const splitSettled = !bundleCarriesSplit || storedSplit > 0;
-
-  // The same exception again for the nightly team read (hub-v2): the migration
-  // adds the columns but leaves them NULL, and a same-hash re-POST would
-  // otherwise freeze them that way, so the site would show three rating lenses
-  // when the bundle carries four. Falls through to one real write, once.
-  const storedNightly = (
-    db.prepare(`SELECT COUNT(*) AS n FROM hoops_teams WHERE nightly_off IS NOT NULL`).get() as {
-      n: number;
-    }
-  ).n;
-  const bundleCarriesNightly = Object.values(
-    (files["hoops_teams.json"] as RawTeamsFile | undefined)?.teams ?? {},
-  ).some((t) => t.nightly != null);
-  const nightlySettled = !bundleCarriesNightly || storedNightly > 0;
+  // Single schema-migration guard replacing the ad-hoc splitSettled /
+  // nightlySettled / scheduleSettled probes: bumping RECEIVER_SCHEMA_VERSION
+  // forces a same-hash re-import once so newly added columns backfill cleanly.
+  const schemaSettled = existing?.receiver_schema_version === RECEIVER_SCHEMA_VERSION;
 
   // PARTIAL SCHEDULE (`partial_schedule`): whether this bundle may be short
   // of 1,230 games. Decided by the TOKEN, never by the file's own fields —
@@ -329,27 +307,16 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   // it, and to the per-team arithmetic with it (lib/hoops/schedule.ts).
   const partialSchedule = contract.features.includes("partial_schedule");
 
-  // And once more for the projection: if THIS push carries one that the
-  // stored copy does not match, a same-hash short-circuit must not drop it
-  // (a sender whose content_hash scope forgot to include projections.json
-  // would otherwise publish a fresh projection every night that never lands).
+  // Data-freshness checks (kept separate from schema migrations): if THIS
+  // push carries a newer projection or history file, a same-hash short-circuit
+  // must not drop it.
   const projectionSettled =
     !bundle.projections || storedProjectionGeneratedAt(db) === bundle.projections.generated_at;
-  // And the history file, the same way.
   const historySettled =
     !bundle.projectionHistory ||
     storedProjectionHistoryGeneratedAt(db) === bundle.projectionHistory.generated_at;
 
-  // And for the schedule status: a row written before the hub stored how
-  // whole its schedule was has NULL there, and a same-hash re-POST must fall
-  // through once so the columns stop reading NULL (the importer's seed-path
-  // marker, mirrored here for the push path exactly as splitSettled is).
-  const storedSchedule = db
-    .prepare(`SELECT schedule_complete FROM hoops_params WHERE id = 1`)
-    .get() as { schedule_complete: number | null } | undefined;
-  const scheduleSettled = storedSchedule?.schedule_complete != null;
-
-  if (existing && existing.content_hash === contentHash && splitSettled && nightlySettled && scheduleSettled && historySettled && projectionSettled) {
+  if (existing && existing.content_hash === contentHash && schemaSettled && historySettled && projectionSettled) {
     return NextResponse.json({
       imported: false,
       reason: "unchanged",

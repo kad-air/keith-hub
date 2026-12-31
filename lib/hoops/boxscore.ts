@@ -66,7 +66,7 @@
 // What is NOT divergent, and is asserted: the multinomial allocation itself
 // (lib/hoops/binomial.ts, checked against numpy by
 // scripts/check-hoops-multinomial.ts), the minutes allocation
-// (lib/hoops/pricing.ts's allocateMinutes, hoops-sim's own allocate_minutes),
+// (allocateMinutes below, hoops-sim's own allocate_minutes),
 // the possession engine (lib/hoops/engine.ts), the pace pathway into every
 // stat (each replicate's OWN simulated possession count), and the RNG
 // coordinates, which reuse Python's purpose strings verbatim.
@@ -81,9 +81,25 @@ import { randomMultinomial } from "./binomial.ts";
 import { simulateGame } from "./engine.ts";
 import type { GameSimResult } from "./engine.ts";
 import type { DecodedParams } from "./params.ts";
-import { allocateMinutes } from "./pricing.ts";
 import { stream } from "./rng.ts";
 import type { RawPlayerGameRates, RawPlayerPer36 } from "./types.ts";
+
+/** hoops.minutesmodel.allocate_minutes — proportional renormalization to the
+ *  team minutes budget. Equal split on a degenerate (all-zero/empty) input,
+ *  matching the Python fallback exactly. (Inlined here when the unused
+ *  lib/hoops/pricing.ts Studio module was retired.) */
+export function allocateMinutes(raw: Map<number, number>, budget: number): Map<number, number> {
+  let total = 0;
+  for (const v of raw.values()) total += v;
+  const out = new Map<number, number>();
+  if (total <= 0) {
+    const n = raw.size;
+    for (const a of raw.keys()) out.set(a, n > 0 ? budget / n : 0);
+    return out;
+  }
+  for (const [a, v] of raw) out.set(a, (budget * v) / total);
+  return out;
+}
 
 export const STAT_ORDER = ["pts", "reb", "ast", "stl", "blk", "tov"] as const;
 export type Stat = (typeof STAT_ORDER)[number];

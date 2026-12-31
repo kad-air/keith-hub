@@ -9,7 +9,7 @@ import {
 } from "@/components/hoops/BoxScoreTable";
 import HoopsNav from "@/components/hoops/HoopsNav";
 import { encodeRunId, parseRunId } from "@/lib/hoops/matchup";
-import { DEFAULT_RATING_MODE, getResultsWindow, isRatingMode } from "@/lib/hoops/queries";
+import { getResultsWindow, isRatingMode, resolveRatingMode } from "@/lib/hoops/queries";
 import { teamName } from "@/lib/hoops/rating";
 import { runSampledGame, UnknownTeamError } from "@/lib/hoops/run";
 
@@ -45,7 +45,7 @@ export default function HoopsGamePage({
         home,
         away,
         neutralSite: searchParams.neutral === "1",
-        ratingMode: isRatingMode(searchParams.mode) ? searchParams.mode : DEFAULT_RATING_MODE,
+        ratingMode: isRatingMode(searchParams.mode) ? searchParams.mode : resolveRatingMode(),
       },
       // A wall-clock nonce is the whole point here: each visit to /new mints a
       // DIFFERENT game. The id it lands on is then permanent.

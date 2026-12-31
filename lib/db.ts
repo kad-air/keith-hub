@@ -437,7 +437,10 @@ export function getDb(): Database.Database {
       -- per-player spread precisely so it is charged to nobody's name.
       nightly_league_typical_shift REAL,
       -- EARLY SEASON: how many teams' movers were read against last season.
-      nightly_movers_last_season_teams INTEGER
+      nightly_movers_last_season_teams INTEGER,
+      -- Single integer replacing the ad-hoc has*/*Settled migration probe
+      -- booleans (lib/hoops/contract.ts::RECEIVER_SCHEMA_VERSION).
+      receiver_schema_version INTEGER
     );
 
     -- Wide, not long: one row per team with every rating mode as columns, so
@@ -813,6 +816,7 @@ export function getDb(): Database.Database {
   addHoopsParamsCol("pricing_version", `pricing_version INTEGER`);
   addHoopsParamsCol("features_json", `features_json TEXT`);
   addHoopsParamsCol("constants_json", `constants_json TEXT`);
+  addHoopsParamsCol("receiver_schema_version", `receiver_schema_version INTEGER`);
 
   // hoops_players: the offence/defence value split, added for /hoops/sim/players.
   // The exporter has shipped these two fields all along — the importer used to

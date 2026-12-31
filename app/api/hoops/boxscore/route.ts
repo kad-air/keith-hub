@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { N_SIMS_MAX, N_SIMS_EXPECTED_DEFAULT } from "@/lib/hoops/boxscore";
 import { encodeRunId, parseRunId } from "@/lib/hoops/matchup";
-import { DEFAULT_RATING_MODE, isRatingMode } from "@/lib/hoops/queries";
+import { isRatingMode, resolveRatingMode } from "@/lib/hoops/queries";
 import { runMatchup, runSampledGame, UnknownTeamError } from "@/lib/hoops/run";
 
 export const dynamic = "force-dynamic";
@@ -59,7 +59,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           home,
           away,
           neutralSite: body.neutral === true,
-          ratingMode: isRatingMode(rawMode) ? rawMode : DEFAULT_RATING_MODE,
+          ratingMode: isRatingMode(rawMode) ? rawMode : resolveRatingMode(),
         };
         effectiveRunId = encodeRunId(
           coords,
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       home,
       away,
       neutralSite: body.neutral === true,
-      ratingMode: isRatingMode(rawMode) ? rawMode : DEFAULT_RATING_MODE,
+      ratingMode: isRatingMode(rawMode) ? rawMode : resolveRatingMode(),
       nSims,
       runId: runId ?? undefined,
       nonce: typeof body.nonce === "string" ? body.nonce : undefined,

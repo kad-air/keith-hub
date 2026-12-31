@@ -483,15 +483,15 @@ const full = (): RawScheduleFile => JSON.parse(JSON.stringify(fullRaw));
 // ── 8. the read model: schema, the real importer, the stored status ───────
 {
   const importer = fs.readFileSync(path.join(ROOT, "lib/hoops/import.ts"), "utf-8");
-  check(/scheduleSettled/.test(importer) && /hasScheduleStatus/.test(importer), "the importer has no schedule-status no-op marker");
+  check(/schemaSettled/.test(importer) && /RECEIVER_SCHEMA_VERSION/.test(importer), "the importer has no RECEIVER_SCHEMA_VERSION guard");
   const noop = importer.slice(importer.indexOf("if (\n    !force &&"), importer.indexOf("writeBundle(db, bundle, {"));
-  check(/scheduleSettled/.test(noop), "scheduleSettled is declared but not in the seed path's no-op condition");
+  check(/schemaSettled/.test(noop), "schemaSettled is declared but not in the seed path's no-op condition");
   const route = fs.readFileSync(path.join(ROOT, "app/api/hoops/import/route.ts"), "utf-8");
   check(/validatePushedBundle\(bundle, \{ partialSchedule \}\)/.test(route), "the route does not pass the token state to the validator");
   check(/contract\.features\.includes\("partial_schedule"\)/.test(route), "the route does not read the token");
   const routeNoop = route.slice(route.indexOf("if (existing && existing.content_hash === contentHash"), route.indexOf("return NextResponse.json({\n      imported: false"));
   check(route.includes("if (existing && existing.content_hash === contentHash"), "the route's rule-6 no-op moved — re-anchor this check");
-  check(/scheduleSettled/.test(routeNoop), "the route's rule-6 no-op does not consider an unset schedule status");
+  check(/schemaSettled/.test(routeNoop), "the route's rule-6 no-op does not check schemaSettled");
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hoops-partial-schedule-check-"));
   const cwd = process.cwd();

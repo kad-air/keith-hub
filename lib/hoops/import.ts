@@ -32,6 +32,7 @@
 
 import type Database from "better-sqlite3";
 import { getDb } from "@/lib/db";
+import { RECEIVER_SCHEMA_VERSION } from "./contract.ts";
 import { bundleHash, loadBundle, readParamsBlobText } from "./data";
 import { decodeParams } from "./params";
 import { playerRowsFromBundle } from "./playervalue.ts";
@@ -62,59 +63,16 @@ interface StoredState {
   generatedAt: string;
   count: number;
   importSource: ImportSource;
-  /** false for a row written before kad-air/keith-hub#73's migration added
-   *  hca_pts/replacement_per36/value_as_of — see the no-op check below. */
-  hasScalars: boolean;
-  /** false when no player row carries value_off_per36 — i.e. this read model
-   *  was written by the importer as it stood before /hoops/sim/players, which
-   *  dropped the split. Same purpose as hasScalars: force one rewrite so an
-   *  existing volume backfills instead of serving null forever. */
-  hasPlayerSplit: boolean;
-  /** Same trick again, for the stack rating / value-per-game fields: false
-   *  when no player row carries value_pg, i.e. this read model predates that
-   *  milestone. Marker column is value_pg (not stack_net_per36) so a bundle
-   *  that ships the stack rate without a minutes read still forces a rewrite. */
-  hasStackFields: boolean;
-  /** And a fourth time, for the nightly team read (hub-v2). Same reason: the
-   *  migration in lib/db.ts adds the columns but leaves every value NULL, and
-   *  an unchanged content hash would otherwise keep them that way forever, so
-   *  an existing volume would show three rating lenses when the bundle carries
-   *  four. */
-  hasNightly: boolean;
-  /** A fifth time, for the explain sidecar (the player page's "how we got
-   *  here" block). Marker column is explain_json on hoops_players. */
-  hasExplain: boolean;
-  /** And a sixth, for the nightly movers (the team page's "what moved").
-   *  Marker column is nightly_movers_json on hoops_teams — the blob itself
-   *  rather than one of the scalars beside it, because the blob is the thing
-   *  the block cannot be rendered without. */
-  hasMovers: boolean;
-  /** And a seventh, for the two REPLACEMENT-LEVEL display fields (issue #70
-   *  F5): false when no player row carries value_per_game_above_replacement,
-   *  i.e. this read model predates the owner's "0 = replacement player"
-   *  decision. Same trick, same reason: the migration adds the columns but
-   *  leaves every value NULL, and an unchanged content hash would otherwise
-   *  keep it that way forever. */
-  hasAboveReplacement: boolean;
-  /** And an eighth, for `replacement_tilt_per36` (issue #70 F5 round 2,
-   *  2026-09-04, "one scale on every player surface"): a pre-existing DB
-   *  already past the hasScalars/hasAboveReplacement migrations would
-   *  otherwise never learn this bundle-level scalar exists, since it rides
-   *  on `hoops_params` alongside `hca_pts` but arrived in a LATER migration.
-   *  Read directly off `hoops_params`, not derived from `hasScalars`. */
-  hasReplacementTilt: boolean;
-  /** And a ninth, for the schedule status (`partial_schedule`, 2026-10-28):
-   *  false when `schedule_complete` is NULL, i.e. the row was written before
-   *  the hub could say whether its schedule was whole. Read off
-   *  `hoops_params` like hasReplacementTilt, for the same reason. */
-  hasScheduleStatus: boolean;
+  /** Matches `RECEIVER_SCHEMA_VERSION` in `lib/hoops/contract.ts`; NULL or
+   *  older forces a single rewrite on an unchanged content hash so migrated
+   *  columns backfill cleanly (replaces the 9 ad-hoc `has*` probes). */
+  receiverSchemaVersion: number | null;
 }
 
 function currentState(db: Database.Database): StoredState | null {
   const row = db
     .prepare(
-      `SELECT content_hash, generated_at, import_source, hca_pts, replacement_tilt_per36,
-              schedule_complete
+      `SELECT content_hash, generated_at, import_source, receiver_schema_version
          FROM hoops_params WHERE id = 1`,
     )
     .get() as
@@ -122,59 +80,19 @@ function currentState(db: Database.Database): StoredState | null {
         content_hash: string;
         generated_at: string;
         import_source: ImportSource;
-        hca_pts: number | null;
-        replacement_tilt_per36: number | null;
-        schedule_complete: number | null;
+        receiver_schema_version: number | null;
       }
     | undefined;
   if (!row) return null;
   const count = (
     db.prepare(`SELECT COUNT(*) AS n FROM hoops_teams`).get() as { n: number }
   ).n;
-  const split = (
-    db
-      .prepare(`SELECT COUNT(*) AS n FROM hoops_players WHERE value_off_per36 IS NOT NULL`)
-      .get() as { n: number }
-  ).n;
-  const stack = (
-    db
-      .prepare(`SELECT COUNT(*) AS n FROM hoops_players WHERE value_pg IS NOT NULL`)
-      .get() as { n: number }
-  ).n;
-  const nightly = (
-    db
-      .prepare(`SELECT COUNT(*) AS n FROM hoops_teams WHERE nightly_off IS NOT NULL`)
-      .get() as { n: number }
-  ).n;
-  const explain = (
-    db
-      .prepare(`SELECT COUNT(*) AS n FROM hoops_players WHERE explain_json IS NOT NULL`)
-      .get() as { n: number }
-  ).n;
-  const movers = (
-    db
-      .prepare(`SELECT COUNT(*) AS n FROM hoops_teams WHERE nightly_movers_json IS NOT NULL`)
-      .get() as { n: number }
-  ).n;
-  const aboveReplacement = (
-    db
-      .prepare(`SELECT COUNT(*) AS n FROM hoops_players WHERE value_per_game_above_replacement IS NOT NULL`)
-      .get() as { n: number }
-  ).n;
   return {
     hash: row.content_hash,
     generatedAt: row.generated_at,
     count,
     importSource: row.import_source,
-    hasScalars: row.hca_pts !== null,
-    hasPlayerSplit: split > 0,
-    hasStackFields: stack > 0,
-    hasNightly: nightly > 0,
-    hasExplain: explain > 0,
-    hasMovers: movers > 0,
-    hasAboveReplacement: aboveReplacement > 0,
-    hasReplacementTilt: row.replacement_tilt_per36 !== null,
-    hasScheduleStatus: row.schedule_complete !== null,
+    receiverSchemaVersion: row.receiver_schema_version ?? null,
   };
 }
 
@@ -231,8 +149,9 @@ function writeBundle(db: Database.Database, bundle: HoopsBundle, meta: WriteMeta
           nightly_as_of, nightly_value_source, nightly_last_n_games, nightly_priced,
           explain_model_json, nightly_league_typical_shift, replacement_tilt_per36,
           schedule_complete, schedule_n_pending, schedule_pending_from, schedule_pending_to,
-          schedule_pending_why, schedule_season_start_year, nightly_movers_last_season_teams)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          schedule_pending_why, schedule_season_start_year, nightly_movers_last_season_teams,
+          receiver_schema_version)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       bundle.params.parameter_set.param_version,
       meta.paramsBlobText,
@@ -280,6 +199,7 @@ function writeBundle(db: Database.Database, bundle: HoopsBundle, meta: WriteMeta
       // EARLY-SEASON MOVERS: how many teams were read against last season.
       // NULL on a bundle that predates it.
       bundle.teams.nightly_movers_last_season_teams ?? null,
+      RECEIVER_SCHEMA_VERSION,
     );
 
     const insTeam = db.prepare(
@@ -505,73 +425,14 @@ export function importHoopsData(force = false): ImportSummary {
     };
   }
 
-  // `state.hasScalars` false means the stored row predates this migration
-  // (hca_pts/replacement_per36/value_as_of were added to hoops_params here) —
-  // fall through to a real rewrite even though the hash is unchanged, so an
-  // existing prod DB backfills those columns on its next boot instead of
-  // reading meta.replacementPer36 as null forever (getHoopsMeta no longer
-  // has a disk fallback for it — see queries.ts).
-  //
-  // The same trick, for the same reason, on the offence/defence value split:
-  // a read model written before /hoops/sim/players has the columns (the migration
-  // in lib/db.ts adds them) but every value is NULL, and an unchanged content
-  // hash would otherwise keep it that way forever. Only demanded when THIS
-  // bundle actually carries a split, so an older bundle that genuinely has
-  // none doesn't trigger a pointless rewrite on every boot.
-  const bundleHasSplit = bundle.players.players.some((p) => p.value_off_per36 != null);
-  const splitSettled = !bundleHasSplit || state?.hasPlayerSplit === true;
-
-  // Same trick a third time, for the stack rating / value-per-game fields
-  // this milestone adds.
-  const bundleHasStack = bundle.players.players.some((p) => p.value_pg != null);
-  const stackSettled = !bundleHasStack || state?.hasStackFields === true;
-
-  // A fourth time, for the nightly team read (hub-v2).
-  const bundleHasNightly = Object.values(bundle.teams.teams).some((t) => t.nightly != null);
-  const nightlySettled = !bundleHasNightly || state?.hasNightly === true;
-
-  // A fifth time, for the explain sidecar (the player page).
-  const bundleHasExplain = bundle.players.players.some((p) => p.explain != null);
-  const explainSettled = !bundleHasExplain || state?.hasExplain === true;
-
-  // A sixth time, for the nightly movers (the team page's "what moved").
-  const bundleHasMovers = Object.values(bundle.teams.teams).some((t) => t.nightly?.movers != null);
-  const moversSettled = !bundleHasMovers || state?.hasMovers === true;
-
-  // A seventh time, for the two replacement-level display fields (issue #70
-  // F5, "I would like 0 to be replacement player").
-  const bundleHasAboveReplacement = bundle.players.players.some(
-    (p) => p.value_per_game_above_replacement != null,
-  );
-  const aboveReplacementSettled = !bundleHasAboveReplacement || state?.hasAboveReplacement === true;
-
-  // An eighth time, for replacement_tilt_per36 (issue #70 F5 round 2,
-  // 2026-09-04, "one scale on every player surface"). A bundle-level scalar,
-  // not per-player, so the presence check reads the file directly rather than
-  // scanning `players`.
-  const bundleHasReplacementTilt = bundle.players.replacement_tilt_per36 != null;
-  const replacementTiltSettled = !bundleHasReplacementTilt || state?.hasReplacementTilt === true;
-
-  // A ninth time, for the schedule status (`partial_schedule`, 2026-10-28).
-  // Every bundle has a schedule, so this is demanded unconditionally: a
-  // settled volume whose row predates the columns rewrites once and then
-  // reads "complete" instead of NULL.
-  const scheduleSettled = state?.hasScheduleStatus === true;
+  const schemaSettled = state?.receiverSchemaVersion === RECEIVER_SCHEMA_VERSION;
 
   if (
     !force &&
     state &&
     state.hash === hash &&
     state.count > 0 &&
-    state.hasScalars &&
-    splitSettled &&
-    stackSettled &&
-    nightlySettled &&
-    explainSettled &&
-    moversSettled &&
-    aboveReplacementSettled &&
-    replacementTiltSettled &&
-    scheduleSettled
+    schemaSettled
   ) {
     return {
       imported: false,

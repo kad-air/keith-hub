@@ -30,9 +30,11 @@
 //       reading a stale "End of period" play-by-play row instead of dim_game).
 
 import fs from "fs";
+import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
 import { BLOB_CONTRACT as CONTRACT } from "../lib/hoops/blob-contract.ts";
+import { RECEIVER_SCHEMA_VERSION } from "../lib/hoops/contract.ts";
 import { FRANCHISES } from "../lib/hoops/nba-franchises.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -498,6 +500,54 @@ const schedule = checkSchedule(scheduleFile);
 checkResults(results);
 checkLines(lines, schedule);
 checkFixture(fixture);
+
+// ── wave 1: rating-mode default wiring + RECEIVER_SCHEMA_VERSION behavior ─
+for (const rel of [
+  "app/api/hoops/boxscore/route.ts",
+  "app/api/hoops/teams/route.ts",
+  "app/hoops/sim/game/[runId]/page.tsx",
+]) {
+  const src = fs.readFileSync(path.join(ROOT, rel), "utf-8");
+  check(/resolveRatingMode\(/.test(src), `${rel} does not fall back to resolveRatingMode()`);
+  check(!/DEFAULT_RATING_MODE/.test(src), `${rel} still references DEFAULT_RATING_MODE`);
+}
+
+{
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hoops-schema-ver-check-"));
+  const cwd = process.cwd();
+  let db: import("better-sqlite3").Database | null = null;
+  try {
+    process.chdir(tmp);
+    // Copy hoops-data into the temp dir so importHoopsData() reads the real bundle.
+    fs.cpSync(DATA, path.join(tmp, "hoops-data"), { recursive: true });
+    const { getDb } = await import(path.join(ROOT, "lib/db.ts"));
+    const { importHoopsData } = await import(path.join(ROOT, "lib/hoops/import.ts"));
+    db = getDb() as import("better-sqlite3").Database;
+
+    const first = importHoopsData();
+    check(first.imported, "first importHoopsData() did not import");
+    const ver = (db.prepare(`SELECT receiver_schema_version AS v FROM hoops_params WHERE id = 1`).get() as { v: number | null }).v;
+    check(ver === RECEIVER_SCHEMA_VERSION, `stored receiver_schema_version=${ver}, expected ${RECEIVER_SCHEMA_VERSION}`);
+
+    const second = importHoopsData();
+    check(!second.imported && second.reason === "unchanged", `same-hash re-import with matching schema version ran unexpectedly (${second.reason})`);
+
+    db.prepare(`UPDATE hoops_params SET receiver_schema_version = ? WHERE id = 1`).run(RECEIVER_SCHEMA_VERSION - 1);
+    const third = importHoopsData();
+    check(third.imported, "same-hash re-import with older receiver_schema_version did not re-import");
+    const verAfter = (db.prepare(`SELECT receiver_schema_version AS v FROM hoops_params WHERE id = 1`).get() as { v: number | null }).v;
+    check(verAfter === RECEIVER_SCHEMA_VERSION, `re-import did not stamp RECEIVER_SCHEMA_VERSION (${verAfter})`);
+
+    db.prepare(`UPDATE hoops_params SET receiver_schema_version = NULL WHERE id = 1`).run();
+    const fourth = importHoopsData();
+    check(fourth.imported, "same-hash re-import with NULL receiver_schema_version did not re-import");
+    notes.push(`wave1: rating routes resolveRatingMode(), RECEIVER_SCHEMA_VERSION=${RECEIVER_SCHEMA_VERSION} skips match / re-imports older or NULL`);
+  } finally {
+    db?.close();
+    process.chdir(cwd);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
 
 for (const n of notes) console.log(`  · ${n}`);
 
