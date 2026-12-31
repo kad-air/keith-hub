@@ -187,32 +187,17 @@ const tris = Object.keys(teamsFile.teams).sort();
     }
   }
 
-  // The sixth no-op marker. Without it an existing Railway volume keeps NULL
-  // blobs forever: the content hash is unchanged, so nothing rewrites.
-  //
-  // 🔴 Read the CONDITION, not the file. The first draft of this grepped the
-  // whole source for "moversSettled" and stayed green when the term was
-  // deleted from the no-op `if` and left declared above it — the exact shape of
-  // the bug it exists to catch. Falsified at merge; repaired here, not in the
-  // probe.
-  check(/hasMovers/.test(src), "lib/hoops/import.ts: StoredState has no hasMovers marker");
+  // Single schema-migration guard (replaced the 9 ad-hoc has*/*Settled booleans).
+  check(/receiverSchemaVersion/.test(src) && /RECEIVER_SCHEMA_VERSION/.test(src), "lib/hoops/import.ts: no RECEIVER_SCHEMA_VERSION check");
   const noop = src.match(/if \(\s*!force &&[\s\S]*?\)\s*\{/);
   check(!!noop, "lib/hoops/import.ts: could not find the no-op condition — has it been rewritten?");
   check(
-    !!noop && /moversSettled/.test(noop[0]),
-    "lib/hoops/import.ts: moversSettled is not IN the no-op condition (declaring it is not using " +
-      "it) — an existing volume would never backfill the movers, because the content hash is " +
-      "unchanged and nothing would force the one rewrite",
+    !!noop && /schemaSettled/.test(noop[0]),
+    "lib/hoops/import.ts: schemaSettled is not IN the no-op condition",
   );
   check(
-    !!noop && /explainSettled/.test(noop[0]) && /nightlySettled/.test(noop[0]),
-    "lib/hoops/import.ts: an earlier backfill marker has fallen out of the no-op condition",
-  );
-  check(
-    /nightly_movers_json IS NOT NULL/.test(src),
-    "lib/hoops/import.ts: hasMovers is not read off nightly_movers_json — the marker must be the " +
-      "BLOB, not one of the scalars beside it, because the blob is what the block cannot render " +
-      "without",
+    /receiver_schema_version/.test(src),
+    "lib/hoops/import.ts: currentState does not read receiver_schema_version",
   );
   notes.push("importer: both INSERTs name and bind every movers column, blob bound by position");
 }

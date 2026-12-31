@@ -463,8 +463,8 @@ if (levels) {
     "hoops_params INSERT does not write explain_model_json",
   );
   check(
-    /hasExplain/.test(src) && /explainSettled/.test(src),
-    "lib/hoops/import.ts: the no-op check has not learned hasExplain/explainSettled — an existing volume would keep NULL blobs forever",
+    /receiver_schema_version/.test(src) && /RECEIVER_SCHEMA_VERSION/.test(src) && /schemaSettled/.test(src),
+    "lib/hoops/import.ts: the no-op check lacks RECEIVER_SCHEMA_VERSION / schemaSettled",
   );
   // 🔴 The BINDING, by position. Naming the column proves nothing about what
   // lands in it — the first draft of this check bound the values itself and

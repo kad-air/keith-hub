@@ -32,6 +32,14 @@ export const SUPPORTED_WIRE_VERSION = 1;
 export const SUPPORTED_PRICING_VERSION = 3;
 
 /**
+ * Single integer replacing the ad-hoc `has*` / `*Settled` migration probe
+ * booleans in `lib/hoops/import.ts` and `app/api/hoops/import/route.ts`.
+ * Bump whenever a new column is added to the hoops read-model tables so a
+ * same-hash re-import/re-push runs once to backfill the new column.
+ */
+export const RECEIVER_SCHEMA_VERSION = 10;
+
+/**
  * Every feature token this receiver implements. 🔴 The spelling is a
  * CROSS-REPO CONTRACT — hoops-sim's `src/hoops/exporthub.py` declares from the
  * same six literals, and rule 1 makes an unknown token reject the whole

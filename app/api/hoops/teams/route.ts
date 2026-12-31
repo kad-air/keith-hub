@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  DEFAULT_RATING_MODE,
   getHoopsMeta,
   getModeDisagreement,
   getRankedTeams,
   getRosterSizes,
   isRatingMode,
+  resolveRatingMode,
 } from "@/lib/hoops/queries";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const raw = request.nextUrl.searchParams.get("mode");
-    const mode = isRatingMode(raw) ? raw : DEFAULT_RATING_MODE;
+    const mode = isRatingMode(raw) ? raw : resolveRatingMode();
 
     const teams = getRankedTeams(mode);
     const sizes = getRosterSizes();
