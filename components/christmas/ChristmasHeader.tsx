@@ -45,7 +45,7 @@ export default function ChristmasHeader({ active }: { active: "list" | "helper" 
           </span>
         ))}
       </div>
-      <p className="relative font-mono text-[0.62rem] uppercase tracking-kicker text-cat-xmas">The Adairs · 2026</p>
+      <p className="relative font-mono text-kicker uppercase tracking-kicker text-cat-xmas">The Adairs · 2026</p>
       <div className="relative mt-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h1 className="font-display text-[2.1rem] italic leading-none tracking-tight text-cream sm:text-[2.6rem]">
           Christmas<span className="text-accent">.</span>

@@ -458,11 +458,11 @@ function Tile({
 }) {
   return (
     <div className="min-w-0 bg-ink px-4 py-3">
-      <div className="font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">{label}</div>
+      <div className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">{label}</div>
       <div className={`mt-1 font-display text-[1.65rem] leading-tight tabular-nums ${neg ? "text-accent" : "text-cream"}`}>
         {children ?? value}
       </div>
-      <div className={`mt-0.5 font-mono text-[0.62rem] leading-snug ${subNeg ? "text-accent" : "text-cream-dim"}`}>{sub}</div>
+      <div className={`mt-0.5 font-mono text-kicker leading-snug ${subNeg ? "text-accent" : "text-cream-dim"}`}>{sub}</div>
     </div>
   );
 }
@@ -478,7 +478,7 @@ const STATUS_STYLE: Record<string, string> = {
 const INPUT =
   "w-full min-w-0 border-b border-transparent bg-transparent px-1 py-1 text-cream placeholder:text-cream-dimmer/70 hover:border-rule focus:border-accent focus:outline-none";
 const MONEY = `${INPUT} font-mono text-[0.85rem] tabular-nums sm:text-right`;
-const LABEL = "block px-1 font-mono text-[0.55rem] uppercase tracking-kicker text-cream-dimmer sm:hidden";
+const LABEL = "block px-1 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer sm:hidden";
 
 function RecipientSection({
   G,
@@ -524,9 +524,9 @@ function RecipientSection({
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 pb-2.5 pt-3">
         <h2 className="font-display text-[1.35rem] leading-tight text-cream">{G.name}</h2>
         {family ? (
-          <span className="font-mono text-[0.6rem] uppercase tracking-kicker text-cat-xmas">Shared by all six</span>
+          <span className="font-mono text-kicker uppercase tracking-kicker text-cat-xmas">Shared by all six</span>
         ) : p && p.role ? (
-          <span className="font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">{p.role}</span>
+          <span className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">{p.role}</span>
         ) : null}
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-[0.68rem] tabular-nums text-cream-dim max-sm:w-full sm:ml-auto">
           {family ? (
@@ -570,12 +570,12 @@ function RecipientSection({
           </span>
         </div>
         {family ? (
-          <p className="w-full font-mono text-[0.62rem] leading-snug text-cat-xmas">
+          <p className="w-full font-mono text-kicker leading-snug text-cat-xmas">
             Split six ways: {money(fam.eachSpent)} spent and {money(fam.eachEst)} planned against each of{" "}
             {CORE_PEOPLE.map((c) => c.name).join(", ").replace(/, ([^,]*)$/, " and $1")}.
           </p>
         ) : share ? (
-          <p className="w-full font-mono text-[0.62rem] leading-snug text-cream-dimmer">
+          <p className="w-full font-mono text-kicker leading-snug text-cream-dimmer">
             includes <span className="text-cat-xmas">{money(share.familySpent)}</span> spent
             {share.familyEst ? <> ({money(share.familyEst)} planned)</> : null} as a sixth of the Family gifts
           </p>
@@ -593,7 +593,7 @@ function RecipientSection({
         <div className="h-px bg-rule/50" />
       )}
       {G.gifts.length > 0 && (
-        <div className="hidden grid-cols-[1.25rem_minmax(0,2.2fr)_minmax(0,1fr)_5.5rem_5.5rem_6.5rem_1.75rem] gap-2 px-4 pt-2.5 font-mono text-[0.55rem] uppercase tracking-kicker text-cream-dimmer sm:grid">
+        <div className="hidden grid-cols-[1.25rem_minmax(0,2.2fr)_minmax(0,1fr)_5.5rem_5.5rem_6.5rem_1.75rem] gap-2 px-4 pt-2.5 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer sm:grid">
           <span />
           <span className="px-1">Gift</span>
           <span className="px-1">From</span>
@@ -702,7 +702,7 @@ function GiftRow({
       <label className="min-w-0 max-sm:col-[3/5] max-sm:row-[2]">
         <span className={LABEL}>Status</span>
         <select
-          className={`w-full cursor-pointer appearance-none rounded-full border bg-transparent px-2 py-0.5 text-center font-mono text-[0.6rem] uppercase tracking-kicker [text-align-last:center] max-sm:w-auto max-sm:px-3 ${STATUS_STYLE[st]}`}
+          className={`w-full cursor-pointer appearance-none rounded-full border bg-transparent px-2 py-0.5 text-center font-mono text-kicker uppercase tracking-kicker [text-align-last:center] max-sm:w-auto max-sm:px-3 ${STATUS_STYLE[st]}`}
           aria-label="Status"
           value={st}
           onChange={(e) => onPatch({ status: e.target.value })}
@@ -719,7 +719,7 @@ function GiftRow({
         aria-label="Delete gift"
         onClick={onDelete}
         className={`justify-self-end font-mono max-sm:col-[4] max-sm:row-[1] ${
-          confirming ? "whitespace-nowrap bg-accent px-1.5 py-0.5 text-[0.6rem] uppercase tracking-kicker text-ink" : "px-1 text-[1rem] text-cream-dimmer hover:text-accent"
+          confirming ? "whitespace-nowrap bg-accent px-1.5 py-0.5 text-kicker uppercase tracking-kicker text-ink" : "px-1 text-[1rem] text-cream-dimmer hover:text-accent"
         }`}
       >
         {confirming ? "Delete?" : "×"}

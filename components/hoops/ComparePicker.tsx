@@ -44,7 +44,7 @@ function TeamGroups({ options }: { options: PickOption[] }) {
 }
 
 const SELECT_CLASS =
-  "w-full min-w-0 border border-rule/60 bg-ink px-2 py-2 font-mono text-[0.7rem] text-cream-dim transition-colors hover:border-cat-hoops/40";
+  "w-full min-w-0 border border-rule/60 bg-ink px-2 py-2 font-mono text-meta text-cream-dim transition-colors hover:border-cat-hoops/40";
 
 /** The comparison page's own pickers: change either side, get a new answer. */
 export default function ComparePickers({
@@ -71,7 +71,7 @@ export default function ComparePickers({
   return (
     <div className="grid grid-cols-2 gap-2">
       <label className="min-w-0">
-        <span className="block font-mono text-[0.58rem] uppercase tracking-kicker text-cream-dimmer">
+        <span className="block font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
           First player
         </span>
         <select
@@ -85,7 +85,7 @@ export default function ComparePickers({
         </select>
       </label>
       <label className="min-w-0">
-        <span className="block font-mono text-[0.58rem] uppercase tracking-kicker text-cream-dimmer">
+        <span className="block font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
           Second player
         </span>
         <select

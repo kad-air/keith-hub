@@ -41,10 +41,10 @@ export default function HoopsProjectionsPage() {
 
       {!projection ? (
         <div className="mt-3 border border-rule/60 p-4">
-          <p className="font-display text-sm text-cream-dim">
+          <p className="font-display text-body text-cream-dim">
             No projection has been received yet.
           </p>
-          <p className="mt-2 font-mono text-[0.62rem] leading-relaxed text-cream-dimmer">
+          <p className="mt-2 font-mono text-kicker leading-relaxed text-cream-dimmer">
             The Mac Mini publishes one nightly once hoops-sim declares{" "}
             <span className="text-cream-dim">season_projection</span> on its bundle. Until then the
             real table is on{" "}
@@ -56,7 +56,7 @@ export default function HoopsProjectionsPage() {
         </div>
       ) : (
         <>
-          <p className="mb-5 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+          <p className="mb-5 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
             as of {fmtAsOf(projection.meta.asOfDate)} ·{" "}
             {projection.meta.seasonStartYear}–{String(projection.meta.seasonStartYear + 1).slice(2)}
           </p>
@@ -69,7 +69,7 @@ export default function HoopsProjectionsPage() {
             <ProjectionTable conference="West" rows={projection.teams} />
           </div>
 
-          <div className="mt-5 grid max-w-[100ch] gap-2 font-mono text-[0.6rem] leading-relaxed text-cream-dimmer">
+          <div className="mt-5 grid max-w-[100ch] gap-2 font-mono text-kicker leading-relaxed text-cream-dimmer">
             <p>
               <span className="text-cream-dim">What this is.</span> Simulated{" "}
               {projection.meta.replicates.toLocaleString("en-US")} times from the standings after the games

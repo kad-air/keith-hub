@@ -205,13 +205,13 @@ export function LickLibraryClient({
                     {l.teaches.slice(0, 4).map((t) => (
                       <span
                         key={t}
-                        className="rounded-sm border border-rule/40 px-1.5 py-0.5 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dim"
+                        className="rounded-sm border border-rule/40 px-1.5 py-0.5 font-mono text-kicker uppercase tracking-kicker text-cream-dim"
                       >
                         {tagLabel(t)}
                       </span>
                     ))}
                     {l.teaches.length > 4 && (
-                      <span className="font-mono text-[0.6rem] text-cream-dimmer">
+                      <span className="font-mono text-kicker text-cream-dimmer">
                         +{l.teaches.length - 4}
                       </span>
                     )}

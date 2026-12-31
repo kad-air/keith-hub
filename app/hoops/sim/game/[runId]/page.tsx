@@ -81,22 +81,20 @@ export default function HoopsGamePage({
       <div className="flex items-baseline justify-between gap-3">
         <Link
           href={`/hoops/sim/matchup?home=${coords.home}&away=${coords.away}&mode=${coords.ratingMode}${coords.neutralSite ? "&neutral=1" : ""}`}
-          className="font-mono text-[0.68rem] uppercase tracking-kicker text-cream-dimmer transition-colors hover:text-cream-dim"
+          className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer transition-colors hover:text-cream-dim"
         >
           ← Matchup
         </Link>
-        {/* The re-roll is the fun of this page; it used to sit only at the
-            bottom of two box scores. */}
         <Link
           href={rerollHref}
-          className="border border-cat-hoops/60 px-3 py-1 font-mono text-[0.65rem] uppercase tracking-kicker text-cat-hoops transition-colors hover:bg-cat-hoops/10"
+          className="border border-cat-hoops/60 px-3 py-1.5 font-mono text-kicker uppercase tracking-kicker text-cat-hoops transition-colors hover:bg-cat-hoops/10"
         >
           Sim another night →
         </Link>
       </div>
 
       <header className="mt-3">
-        <p className="font-mono text-[0.62rem] uppercase tracking-kicker text-cat-hoops">
+        <p className="font-mono text-kicker uppercase tracking-kicker text-cat-hoops">
           {otLabel} · one simulated game
         </p>
 
@@ -115,8 +113,7 @@ export default function HoopsGamePage({
           />
         </div>
 
-        {/* Expected vs sampled has to read as TWO QUESTIONS, not a toggle. */}
-        <p className="mt-4 border-l-2 border-cat-hoops/50 pl-3 text-sm text-cream-dim">
+        <p className="mt-4 border-l-2 border-cat-hoops/50 pl-3 text-body text-cream-dim">
           This is <em>one specific night</em> — a single simulated game, not an average. The lines
           below are whole numbers and they add up to the score above exactly. Reload and you get
           this same game again, forever — the link <em>is</em> the game. For what a{" "}
@@ -154,16 +151,14 @@ export default function HoopsGamePage({
         }
       />
 
-      {/* The provenance footnote. Same fact as before — a Mini push replaces
-          the model under an old link — said the way you'd say it out loud. */}
-      <p className="mt-3 text-xs leading-relaxed text-cream-dimmer">
+      <p className="mt-3 text-meta leading-relaxed text-cream-dimmer">
         This link replays this exact game until the model is refreshed from the Mac Mini, which is
         why the fit and the date it was built sit right next to the id.
       </p>
 
       <Link
         href={rerollHref}
-        className="mt-6 block border border-cat-hoops/60 px-4 py-3 text-center font-mono text-[0.68rem] uppercase tracking-kicker text-cat-hoops transition-colors hover:bg-cat-hoops/10"
+        className="mt-6 block border border-cat-hoops/60 px-4 py-3 text-center font-mono text-meta uppercase tracking-kicker text-cat-hoops transition-colors hover:bg-cat-hoops/10"
       >
         Sim another night →
       </Link>
@@ -184,13 +179,13 @@ function ScoreRow({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-2.5 [&:first-child]:border-b [&:first-child]:border-rule/40">
-      <span className="min-w-0 flex-1 truncate">
-        <span className="font-mono text-[0.72rem] text-cat-hoops">{tri}</span>{" "}
+      <span className="min-w-0 flex-1 leading-snug">
+        <span className="font-mono text-meta text-cat-hoops">{tri}</span>{" "}
         <span className={`font-display text-xl ${won ? "text-cream" : "text-cream-dim"}`}>
           {teamName(tri)}
         </span>
         {note && (
-          <span className="ml-2 font-mono text-[0.58rem] uppercase tracking-kicker text-cream-dimmer">
+          <span className="ml-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
             {note}
           </span>
         )}

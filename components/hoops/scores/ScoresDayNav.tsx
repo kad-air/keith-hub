@@ -30,7 +30,7 @@ export default function ScoresDayNav({
   });
 
   const btn =
-    "border border-rule/60 px-2.5 py-1 font-mono text-[0.7rem] uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-hoops/40 hover:text-cream";
+    "border border-rule/60 px-3 py-1.5 font-mono text-meta uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-hoops/40 hover:text-cream";
 
   return (
     <div className="mb-5">
@@ -38,15 +38,15 @@ export default function ScoresDayNav({
         <Link href={href(prev)} className={btn} aria-label="Previous day" rel="prev">
           ‹ <span className="max-sm:hidden">Prev</span>
         </Link>
-        <h2 className="min-w-0 flex-1 text-center font-display text-base text-cream sm:text-lg">
+        <h2 className="min-w-0 flex-1 text-center font-display text-lg text-cream sm:text-xl">
           {label}
         </h2>
         <Link href={href(next)} className={btn} aria-label="Next day" rel="next">
           <span className="max-sm:hidden">Next</span> ›
         </Link>
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-        <label className="flex items-center gap-2 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+      <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+        <label className="flex items-center gap-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
           Go to
           <input
             type="date"
@@ -55,13 +55,13 @@ export default function ScoresDayNav({
               const v = e.target.value;
               if (/^\d{4}-\d{2}-\d{2}$/.test(v)) router.push(href(v));
             }}
-            className="border border-rule/60 bg-ink-raised px-2 py-1 font-mono text-[0.72rem] text-cream focus:border-cat-hoops focus:outline-none"
+            className="border border-rule/60 bg-ink-raised px-2.5 py-1.5 font-mono text-meta text-cream focus:border-cat-hoops focus:outline-none"
           />
         </label>
         {date !== today && (
           <Link
             href="/hoops/scores"
-            className="font-mono text-[0.62rem] uppercase tracking-kicker text-cat-hoops hover:text-cream"
+            className="font-mono text-kicker uppercase tracking-kicker text-cat-hoops hover:text-cream"
           >
             Today
           </Link>

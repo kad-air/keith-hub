@@ -46,7 +46,7 @@ export default function SideNav() {
       <div className="flex-1 px-3 pb-6 pt-2">
         {groups.map(({ group, items }) => (
           <div key={group} className="mt-5">
-            <p className="mb-1 px-3 font-mono text-[0.58rem] uppercase tracking-[0.28em] text-cream-dimmer">
+            <p className="mb-1 px-3 font-mono text-kicker uppercase tracking-[0.28em] text-cream-dimmer">
               {group}
             </p>
             <ul>
@@ -69,7 +69,7 @@ export default function SideNav() {
                       {s.hotkey && (
                         <span
                           aria-hidden
-                          className="font-mono text-[0.56rem] uppercase tracking-[0.12em] text-cream-dimmer opacity-0 transition-opacity group-hover:opacity-100"
+                          className="font-mono text-kicker uppercase tracking-[0.12em] text-cream-dimmer opacity-0 transition-opacity group-hover:opacity-100"
                         >
                           g {s.hotkey}
                         </span>
@@ -83,7 +83,7 @@ export default function SideNav() {
         ))}
       </div>
 
-      <p className="shrink-0 border-t border-rule/60 px-6 py-3 font-mono text-[0.56rem] uppercase tracking-[0.18em] text-cream-dimmer">
+      <p className="shrink-0 border-t border-rule/60 px-6 py-3 font-mono text-kicker uppercase tracking-[0.18em] text-cream-dimmer">
         ⌘K jump · ? keys
       </p>
     </nav>

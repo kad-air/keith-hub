@@ -69,7 +69,7 @@ export default function PlayerLogView({ playerId, shown: initial }: { playerId: 
     <>
       {avg && headKind && <AveragesLine kind={headKind} avg={avg} />}
       {hidden > 0 && (
-        <p className="mt-1 font-mono text-[0.62rem] text-cream-dimmer">
+        <p className="mt-1.5 font-mono text-kicker text-cream-dimmer">
           {hidden === 1 ? "One game you haven't unlocked is" : `${hidden} games you haven't unlocked are`} hidden
           and left out of the averages.
         </p>
@@ -96,14 +96,14 @@ function AveragesLine({ kind, avg }: { kind: SeasonKind; avg: Averages }) {
   ];
   return (
     <section className="mt-6">
-      <h3 className="mb-1 font-mono text-[0.68rem] uppercase tracking-kicker text-cat-hoops">
+      <h3 className="mb-2 font-mono text-meta uppercase tracking-kicker text-cat-hoops">
         Per game · {KIND_LABEL[kind]} · {avg.gp} {avg.gp === 1 ? "game" : "games"}
       </h3>
       <div className="grid grid-cols-3 gap-2 xs:grid-cols-4 sm:grid-cols-7">
         {cells.map(([k, v]) => (
-          <div key={k} className="border border-rule/40 px-2 py-1.5 font-mono tabular-nums">
-            <p className="text-[0.56rem] uppercase tracking-kicker text-cream-dimmer">{k}</p>
-            <p className="text-sm text-cream">{v}</p>
+          <div key={k} className="border border-rule/40 px-2.5 py-2 font-mono tabular-nums">
+            <p className="text-kicker uppercase tracking-kicker text-cream-dimmer">{k}</p>
+            <p className="text-base text-cream">{v}</p>
           </div>
         ))}
       </div>
@@ -114,18 +114,18 @@ function AveragesLine({ kind, avg }: { kind: SeasonKind; avg: Averages }) {
 function LogTable({ kind, lines }: { kind: SeasonKind; lines: ShownLine[] }) {
   return (
     <section className="mt-8">
-      <h3 className="mb-1 font-mono text-[0.68rem] uppercase tracking-kicker text-cat-hoops">
+      <h3 className="mb-2 font-mono text-meta uppercase tracking-kicker text-cat-hoops">
         Game log · {KIND_LABEL[kind]}
       </h3>
       <div className="overflow-x-auto">
-        <table className="w-full whitespace-nowrap font-mono text-[0.72rem] tabular-nums">
+        <table className="w-full whitespace-nowrap font-mono text-data tabular-nums">
           <thead>
-            <tr className="border-b border-rule/60 text-[0.58rem] uppercase tracking-kicker text-cream-dimmer">
-              <th className="sticky left-0 bg-ink pb-1 pr-2 text-left font-normal">Date</th>
-              <th className="px-1.5 pb-1 text-left font-normal">Opp</th>
-              <th className="px-1.5 pb-1 text-left font-normal">Result</th>
+            <tr className="border-b border-rule/60 text-kicker uppercase tracking-kicker text-cream-dimmer">
+              <th className="sticky left-0 bg-ink pb-2 pr-3 text-left font-normal">Date</th>
+              <th className="px-2 pb-2 text-left font-normal">Opp</th>
+              <th className="px-2 pb-2 text-left font-normal">Result</th>
               {HEAD.map((h) => (
-                <th key={h} className="px-1.5 pb-1 text-right font-normal">
+                <th key={h} className="px-2 pb-2 text-right font-normal">
                   {h}
                 </th>
               ))}
@@ -138,22 +138,22 @@ function LogTable({ kind, lines }: { kind: SeasonKind; lines: ShownLine[] }) {
               const href = `/hoops/scores/${l.date}/${slug}`;
               return (
                 <tr key={l.gameId} className="border-b border-rule/30">
-                  <td className="sticky left-0 bg-ink py-1.5 pr-2 text-left text-cream-dimmer">{shortDate(l.date)}</td>
-                  <td className="px-1.5 text-left">
+                  <td className="sticky left-0 bg-ink py-2 pr-3 text-left text-cream-dimmer">{shortDate(l.date)}</td>
+                  <td className="px-2 py-2 text-left">
                     <span className="text-cream-dimmer">{l.home ? "vs " : "@ "}</span>
                     <Link href={`/hoops/scores/teams/${l.opp.toLowerCase()}`} className="text-cream hover:text-cat-hoops">
                       {l.opp}
                     </Link>
                   </td>
                   {s.hidden ? (
-                    <td colSpan={HEAD.length + 1} className="px-1.5 text-left">
+                    <td colSpan={HEAD.length + 1} className="px-2 py-2 text-left">
                       <Link href={href} className="text-cream-dimmer hover:text-cat-hoops" data-kb-item>
                         Hidden · open the game →
                       </Link>
                     </td>
                   ) : (
                     <>
-                      <td className="px-1.5 text-left">
+                      <td className="px-2 py-2 text-left">
                         <Link href={href} className="hover:text-cat-hoops" data-kb-item>
                           {s.line.result && (
                             <span className={s.line.result === "W" ? "text-cat-hoops" : "text-cream-dim"}>
@@ -177,7 +177,7 @@ function LogTable({ kind, lines }: { kind: SeasonKind; lines: ShownLine[] }) {
                         `${s.line.tpm}-${s.line.tpa}`,
                         `${s.line.ftm}-${s.line.fta}`,
                       ].map((c, j) => (
-                        <td key={j} className={`px-1.5 text-right ${j === 1 ? "text-cream" : "text-cream-dim"}`}>
+                        <td key={j} className={`px-2 py-2 text-right ${j === 1 ? "font-medium text-cream" : "text-cream-dim"}`}>
                           {c}
                         </td>
                       ))}

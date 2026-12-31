@@ -534,7 +534,7 @@ const FeedCard = memo(forwardRef<HTMLDivElement, FeedCardProps>(function FeedCar
               void handleBskyFollow();
             }}
             title={`Follow @${bsky?.handle}`}
-            className="ml-0.5 flex-shrink-0 rounded-full border border-accent/50 px-2 py-0.5 font-mono text-[0.62rem] uppercase tracking-kicker text-accent transition-colors hover:border-accent hover:bg-accent-soft"
+            className="ml-0.5 flex-shrink-0 rounded-full border border-accent/50 px-2 py-0.5 font-mono text-kicker uppercase tracking-kicker text-accent transition-colors hover:border-accent hover:bg-accent-soft"
           >
             + Follow
           </button>

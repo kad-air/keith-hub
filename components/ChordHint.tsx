@@ -37,8 +37,8 @@ export default function ChordHint() {
       className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-[65] flex justify-center px-4 animate-fade-in"
     >
       <div className="flex max-w-[980px] flex-wrap items-center justify-center gap-x-4 gap-y-2 border border-rule-strong bg-ink-raised/95 px-4 py-2.5 shadow-2xl shadow-black/50 backdrop-blur-xl">
-        <span className="inline-flex items-center gap-1.5 font-mono text-[0.62rem] uppercase tracking-[0.18em] text-cream-dim">
-          <kbd className="border border-accent/70 bg-ink px-1.5 py-0.5 text-[0.62rem] text-accent">
+        <span className="inline-flex items-center gap-1.5 font-mono text-kicker uppercase tracking-[0.18em] text-cream-dim">
+          <kbd className="border border-accent/70 bg-ink px-1.5 py-0.5 text-kicker text-accent">
             {state.prefix}
           </kbd>
           then
@@ -46,9 +46,9 @@ export default function ChordHint() {
         {state.rows.map((row) => (
           <span
             key={row.keys.join("")}
-            className="inline-flex items-center gap-1.5 font-mono text-[0.62rem] uppercase tracking-[0.18em] text-cream-dimmer"
+            className="inline-flex items-center gap-1.5 font-mono text-kicker uppercase tracking-[0.18em] text-cream-dimmer"
           >
-            <kbd className="border border-rule-strong bg-ink px-1.5 py-0.5 text-[0.62rem] text-cream">
+            <kbd className="border border-rule-strong bg-ink px-1.5 py-0.5 text-kicker text-cream">
               {row.keys[0]}
             </kbd>
             <span className="text-cream-dim">{row.label}</span>

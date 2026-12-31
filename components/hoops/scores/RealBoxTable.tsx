@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
+import { teamChartColor } from "@/lib/hoops/teamColors";
 import type { PlayerBoxLine, TeamBoxScore, TeamTotals } from "@/lib/hoops/scores/types";
 
 /**
@@ -60,7 +62,7 @@ export default function RealBoxTable({ team, held = false }: { team: TeamBoxScor
       key={p.id || p.name}
       className={`border-b border-rule/40 ${i === firstBench && i > 0 ? "border-t border-t-rule" : ""}`}
     >
-      <td className="sticky left-0 whitespace-nowrap bg-ink py-1.5 pr-3 text-left font-display text-sm text-cream">
+      <td className="sticky left-0 whitespace-nowrap bg-ink py-2 pr-3 text-left font-display text-body text-cream">
         {/* The real player page (bio, game log) — same upstream, same guard. */}
         {p.id ? (
           <Link href={`/hoops/scores/players/${p.id}`} className="hover:text-cat-hoops">
@@ -73,13 +75,13 @@ export default function RealBoxTable({ team, held = false }: { team: TeamBoxScor
             <span className="max-sm:hidden">{p.name}</span>
           </>
         )}
-        {p.starter && <span className="ml-1 font-mono text-[0.55rem] text-cream-dimmer">S</span>}
-        {p.ejected && <span className="ml-1 font-mono text-[0.55rem] text-cat-hoops">EJ</span>}
+        {p.starter && <span className="ml-1.5 font-mono text-kicker text-cream-dimmer">S</span>}
+        {p.ejected && <span className="ml-1.5 font-mono text-kicker text-cat-hoops">EJ</span>}
       </td>
       {cells(p, held).map((c, j) => (
         <td
           key={j}
-          className={`px-1.5 text-right text-[0.72rem] ${j === ptsCol ? "text-cream" : "text-cream-dim"}`}
+          className={`px-2 py-2 text-right font-mono text-data ${j === ptsCol ? "font-medium text-cream" : "text-cream-dim"}`}
         >
           {c}
         </td>
@@ -88,19 +90,24 @@ export default function RealBoxTable({ team, held = false }: { team: TeamBoxScor
   );
 
   return (
-    <section className="mt-6">
-      <h3 className="font-display text-lg text-cream">
+    <section className="mt-7">
+      <h3 className="flex items-center gap-2 font-display text-xl text-cream">
+        <span
+          aria-hidden
+          className="hoops-team h-4 w-[3px] shrink-0 rounded-full"
+          style={{ "--team": teamChartColor(team.tri), backgroundColor: "var(--team-c)" } as CSSProperties}
+        />
         <Link href={`/hoops/scores/teams/${team.tri.toLowerCase()}`} className="hover:text-cat-hoops">
-          <span className="font-mono text-[0.72rem] text-cat-hoops">{team.tri}</span> {team.name}
+          <span className="font-mono text-meta text-cat-hoops">{team.tri}</span> {team.name}
         </Link>
       </h3>
-      <div className="mt-2 overflow-x-auto">
+      <div className="mt-2.5 overflow-x-auto">
         <table className="w-full whitespace-nowrap font-mono tabular-nums">
           <thead>
-            <tr className="border-b border-rule/60 text-[0.58rem] uppercase tracking-kicker text-cream-dimmer">
-              <th className="sticky left-0 bg-ink pb-1 text-left font-normal">Player</th>
+            <tr className="border-b border-rule/60 text-kicker uppercase tracking-kicker text-cream-dimmer">
+              <th className="sticky left-0 bg-ink pb-2 pr-3 text-left font-normal">Player</th>
               {head.map((h) => (
-                <th key={h} className="px-1.5 pb-1 text-right font-normal">
+                <th key={h} className="px-2 pb-2 text-right font-normal">
                   {h}
                 </th>
               ))}
@@ -109,11 +116,11 @@ export default function RealBoxTable({ team, held = false }: { team: TeamBoxScor
           <tbody>
             {played.map(row)}
             <tr className="border-b-2 border-rule">
-              <td className="sticky left-0 bg-ink py-1.5 text-left text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+              <td className="sticky left-0 bg-ink py-2 pr-3 text-left text-kicker uppercase tracking-kicker text-cream-dim">
                 Team
               </td>
               {cells({ ...team.totals, min: undefined, plusMinus: undefined }, held).map((c, j) => (
-                <td key={j} className="px-1.5 text-right text-[0.72rem] text-cream">
+                <td key={j} className="px-2 py-2 text-right text-data font-medium text-cream">
                   {c}
                 </td>
               ))}
@@ -121,12 +128,12 @@ export default function RealBoxTable({ team, held = false }: { team: TeamBoxScor
           </tbody>
         </table>
       </div>
-      <p className="mt-1 font-mono text-[0.6rem] text-cream-dimmer">
+      <p className="mt-2 font-mono text-meta text-cream-dim">
         FG {pct(team.totals.fgm, team.totals.fga)} · 3P {pct(team.totals.tpm, team.totals.tpa)} · FT{" "}
         {pct(team.totals.ftm, team.totals.fta)} · {team.totals.oreb} off reb · {team.totals.pf} fouls
       </p>
       {dnp.length > 0 && (
-        <p className="mt-1 font-mono text-[0.6rem] text-cream-dimmer">
+        <p className="mt-1 font-mono text-kicker text-cream-dim">
           {held ? "Not in yet" : "DNP"}: {dnp.map((p) => (p.dnpReason ? `${p.name} (${p.dnpReason.toLowerCase()})` : p.name)).join(", ")}
         </p>
       )}

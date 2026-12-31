@@ -11,13 +11,13 @@ export default function GameTabs({ base, active }: { base: string; active: "box"
     <Link
       href={href}
       aria-current={active === key ? "page" : undefined}
-      className={`border-b-2 pb-1 ${active === key ? "border-cat-hoops text-cream" : "border-transparent text-cream-dimmer hover:text-cream"}`}
+      className={`border-b-2 pb-2 ${active === key ? "border-cat-hoops text-cream" : "border-transparent text-cream-dim hover:text-cream"}`}
     >
       {label}
     </Link>
   );
   return (
-    <nav className="mt-4 flex gap-4 border-b border-rule/60 font-mono text-[0.66rem] uppercase tracking-kicker">
+    <nav className="mt-5 flex gap-5 border-b border-rule/60 font-mono text-meta uppercase tracking-kicker">
       {tab("box", "Box score", base)}
       {tab("plays", "Play-by-play", `${base}/plays`)}
     </nav>

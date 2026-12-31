@@ -126,14 +126,14 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
 
   return (
     <>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {sorts.map((s) => (
           <button
             key={s}
             type="button"
             onClick={() => pickSort(s)}
             aria-pressed={s === activeSort}
-            className={`flex-1 whitespace-nowrap border px-1.5 py-2 font-mono text-[0.7rem] uppercase tracking-kicker transition-colors sm:px-3 ${
+            className={`flex-1 whitespace-nowrap border px-2 py-2 font-mono text-kicker uppercase tracking-kicker transition-colors sm:px-3 sm:text-meta ${
               s === activeSort
                 ? "border-cat-hoops/70 bg-cat-hoops/10 text-cat-hoops"
                 : "border-rule/60 text-cream-dim hover:border-cat-hoops/40 hover:text-cream"
@@ -148,11 +148,11 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
       </div>
 
       {/* The honesty carry. What the number means, in one line, on screen. */}
-      <p className="mt-3 border-l-2 border-cat-hoops/50 pl-3 text-sm text-cream-dim">
+      <p className="mt-3 border-l-2 border-cat-hoops/50 pl-3 text-body text-cream-dim">
         {sortBlurb(activeSort, hasReplacementScale)}
       </p>
       {!hasSplit && (
-        <p className="mt-2 border-l-2 border-cat-hoops pl-3 text-sm text-cream-dim">
+        <p className="mt-2 border-l-2 border-cat-hoops pl-3 text-body text-cream-dim">
           This bundle carries no offence/defence split, so only the net ranking is available. The
           values are there in the export — push a fresh bundle from the Mini and the two halves
           appear.
@@ -165,7 +165,7 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
           row below it: when the model last looked, and how many men it could
           not price at all. */}
       <details className="mt-2 border-l-2 border-rule/60 pl-3">
-        <summary className="cursor-pointer font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer hover:text-cream-dim">
+        <summary className="cursor-pointer font-mono text-kicker uppercase tracking-kicker text-cream-dimmer hover:text-cream-dim">
           Where this number comes from · model as of{" "}
           <span className="text-cream-dim">{meta.valueAsOf.slice(0, 10)}</span>
           {coverage.valued < coverage.total && (
@@ -176,7 +176,7 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
             </>
           )}
         </summary>
-        <p className="mt-2 text-sm text-cream-dimmer">
+        <p className="mt-2 text-meta text-cream-dimmer">
           {hasReplacementScale ? (
             <>
               Points per 36 minutes from the Mini&rsquo;s value model as of{" "}
@@ -217,7 +217,7 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
           style={{ maxWidth: "100%" }}
           value={team ?? ""}
           onChange={(e) => pickTeam(e.target.value)}
-          className="border border-rule/60 bg-ink px-3 py-2 font-mono text-[0.7rem] uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-hoops/40"
+          className="border border-rule/60 bg-ink px-3 py-2 font-mono text-meta uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-hoops/40"
         >
           <option value="">All 30 teams</option>
           {tris.map((t) => (
@@ -232,7 +232,7 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
             type="button"
             onClick={() => setRotationOnly((v) => !v)}
             aria-pressed={rotationOnly}
-            className={`border px-3 py-2 font-mono text-[0.7rem] uppercase tracking-kicker transition-colors ${
+            className={`border px-3 py-2 font-mono text-meta uppercase tracking-kicker transition-colors ${
               rotationOnly
                 ? "border-cat-hoops/70 bg-cat-hoops/10 text-cat-hoops"
                 : "border-rule/60 text-cream-dim hover:border-cat-hoops/40 hover:text-cream"
@@ -250,16 +250,16 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Find a player"
           aria-label="Find a player by name"
-          className="min-w-0 flex-1 border border-rule/60 bg-ink px-3 py-2 font-display text-sm text-cream placeholder:text-cream-dimmer focus:border-cat-hoops focus:outline-none"
+          className="min-w-0 flex-1 border border-rule/60 bg-ink px-3 py-2 font-display text-body text-cream placeholder:text-cream-dimmer focus:border-cat-hoops focus:outline-none"
         />
-        <span className="font-mono text-[0.65rem] uppercase tracking-kicker text-cream-dimmer">
+        <span className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
           {shown.length} shown
         </span>
       </div>
 
       {/* Mirrors the matchup screen's hint line: a keyboard fact, so it is
           only drawn where there is a keyboard. */}
-      <p className="mt-1.5 hidden font-mono text-[0.58rem] uppercase tracking-kicker text-cream-dimmer sm:block">
+      <p className="mt-1.5 hidden font-mono text-kicker uppercase tracking-kicker text-cream-dimmer sm:block">
         / to search
       </p>
 
@@ -268,7 +268,7 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
           floor is hoops-sim's own rotation constant, not a number invented
           here. Same shape as the TeamsClient disagreement flag. */}
       {floor != null && coverage.thin > 0 && (
-        <p className="mt-3 text-xs text-cream-dimmer">
+        <p className="mt-3 text-meta text-cream-dimmer">
           <span className="text-cat-hoops">!</span> marks the {coverage.thin} players expected under{" "}
           <span className="font-mono">{floor.toFixed(0)}</span> minutes a night —{" "}
           <em>Rotation only</em> hides them. Read the minutes and games on each row before the rank.
@@ -276,13 +276,10 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
       )}
 
       <ol className="mt-5">
-        {/* gap-1.5 and a 2.5rem minutes column below `sm`: the six pixels that
-            buys are the difference between "Shai Gilgeous-Alexander" and
-            "Shai Gilgeous-Alexande…". */}
-        <li className="flex items-baseline gap-1.5 border-b border-rule/60 pb-1 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer sm:gap-2">
+        <li className="flex items-baseline gap-1.5 border-b border-rule/60 pb-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer sm:gap-2">
           <span className="w-7 shrink-0 text-right">#</span>
           <span className="flex-1">Player</span>
-          <span className="w-10 text-right sm:w-11">Min</span>
+          <span className="w-11 text-right sm:w-12">Min</span>
           <span className="w-14 text-right">
             <span className="sm:hidden">{SORT_COPY[activeSort].short}</span>
             <span className="max-sm:hidden">{SORT_COPY[activeSort].label}</span>
@@ -294,7 +291,7 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
       </ol>
 
       {shown.length === 0 && (
-        <p className="mt-6 text-sm text-cream-dim">
+        <p className="mt-6 text-body text-cream-dim">
           Nobody matches that. Clear the search or the rotation filter, or pick another team.
         </p>
       )}
@@ -302,7 +299,7 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
       {/* The full caution lives here rather than above the list: it is what you
           want when a name surprises you, and three explanatory paragraphs
           before rank 1 is most of a phone screen. */}
-      <p className="mt-5 border-l-2 border-cat-hoops/50 pl-3 text-sm text-cream-dimmer">
+      <p className="mt-5 border-l-2 border-cat-hoops/50 pl-3 text-meta text-cream-dimmer">
         This is a ranking by a <em>rate</em> — per 36 minutes — so a deep-bench name can out-rank a
         star it would never out-play over a season.{" "}
         {floor != null && (
@@ -319,7 +316,7 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
         nothing pulling the other way.
       </p>
 
-      <p className="mt-4 text-xs text-cream-dimmer">
+      <p className="mt-4 text-meta text-cream-dimmer">
         Tap any row for that player&rsquo;s team. A player&rsquo;s offence and defence <em>add</em>{" "}
         to his net, and a positive defence is{" "}
         <em>good</em> defence — points he stops. That is the opposite of the team ratings on{" "}
@@ -339,7 +336,7 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
         )}
       </p>
 
-      <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-rule/60 pt-3 font-mono text-[0.65rem] text-cream-dimmer">
+      <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-rule/60 pt-3 font-mono text-kicker text-cream-dimmer">
         <dt>Fit</dt>
         <dd className="text-right text-cream-dim">{meta.paramVersion}</dd>
         <dt>Value as of</dt>
@@ -387,40 +384,37 @@ function PlayerLine({ p, sort }: { p: RankedPlayer; sort: PlayerSort }) {
       <Link
         href={`/hoops/sim/players/${p.athlete_id}`}
         data-kb-item
-        className="block border-b border-rule/40 py-2 transition-colors hover:bg-ink-raised/60"
+        className="block border-b border-rule/40 py-2.5 transition-colors hover:bg-ink-raised/60"
       >
         <span className="flex items-baseline gap-1.5 sm:gap-2">
-          <span className="w-7 shrink-0 text-right font-mono text-[0.7rem] text-cream-dimmer">
+          <span className="w-7 shrink-0 text-right font-mono text-kicker text-cream-dimmer">
             {p.rank === 0 ? "—" : p.rank}
           </span>
 
-          {/* The tri sits OUTSIDE the truncation: on a phone a long name used
-              to eat its own team ("Shai Gilgeous-Alexander…"), which is the one
-              part of the line you cannot guess. The name gives way instead —
-              and at 14px below `sm` even the league's longest ("Yanic Konan
-              Niederhauser") fits without giving way at all. */}
-          <span className="flex min-w-0 flex-1 items-baseline gap-2">
-            <span className="truncate font-display text-sm text-cream sm:text-base">
+          {/* The tri sits beside the name; the name wraps instead of clipping
+              with truncate so long names remain legible at narrow phone widths. */}
+          <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+            <span className="font-display text-sm leading-snug text-cream sm:text-body">
               {p.name}
               {p.thinMinutes && (
                 <span
                   title="expected to play under hoops-sim's rotation floor — a per-36 rate on thin minutes"
-                  className="ml-1 font-mono text-[0.7rem] text-cat-hoops"
+                  className="ml-1 font-mono text-kicker text-cat-hoops"
                 >
                   !
                 </span>
               )}
             </span>
-            <span className="shrink-0 font-mono text-[0.62rem] uppercase tracking-kicker text-cat-hoops">
+            <span className="shrink-0 font-mono text-kicker uppercase tracking-kicker text-cat-hoops">
               {p.tri}
             </span>
           </span>
 
-          <span className="w-10 shrink-0 text-right font-mono text-[0.72rem] text-cream-dim sm:w-11">
+          <span className="w-11 shrink-0 text-right font-mono text-meta text-cream-dim sm:w-12">
             {p.minutes.toFixed(1)}
           </span>
           <span
-            className={`w-14 shrink-0 text-right font-mono text-sm ${
+            className={`w-14 shrink-0 text-right font-mono text-data ${
               primary == null ? "text-cream-dimmer" : primary >= 0 ? "text-cream" : "text-cream-dim"
             }`}
           >
@@ -429,7 +423,7 @@ function PlayerLine({ p, sort }: { p: RankedPlayer; sort: PlayerSort }) {
         </span>
 
         {/* Phone: two short lines under the name, neither of them cut. */}
-        <span className="mt-0.5 block pl-9 font-mono text-[0.62rem] text-cream-dimmer sm:hidden">
+        <span className="mt-0.5 block pl-9 font-mono text-kicker text-cream-dimmer sm:hidden">
           <span className="block">
             {p.off == null || p.def == null ? (
               "no off/def split"
@@ -450,7 +444,7 @@ function PlayerLine({ p, sort }: { p: RankedPlayer; sort: PlayerSort }) {
 
         {/* sm+: the original shape, one line each, now with the whole row to
             spread across. */}
-        <span className="mt-0.5 hidden pl-9 font-mono text-[0.62rem] text-cream-dimmer sm:block">
+        <span className="mt-0.5 hidden pl-9 font-mono text-kicker text-cream-dimmer sm:block">
           {p.off == null || p.def == null ? (
             <span>no off/def split</span>
           ) : (
@@ -470,7 +464,7 @@ function PlayerLine({ p, sort }: { p: RankedPlayer; sort: PlayerSort }) {
             ` · ${p.ppg.toFixed(1)}/${p.rpg.toFixed(1)}/${p.apg.toFixed(1)} in ${p.gp ?? 0} gp`}
         </span>
         {(p.valuePg != null || p.evidence != null) && (
-          <span className="mt-0.5 hidden pl-9 font-mono text-[0.62rem] text-cream-dimmer sm:block">
+          <span className="mt-0.5 hidden pl-9 font-mono text-kicker text-cream-dimmer sm:block">
             {p.valuePg != null && (
               <span className={sort === "value" ? "text-cream-dim" : undefined}>
                 val/g {fmtSigned(p.valuePg, 2)}

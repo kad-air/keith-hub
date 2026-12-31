@@ -20,7 +20,7 @@ type Status = { turns: HelperTurn[]; pending: boolean; configured: boolean; me: 
 function Asked({ by }: { by: Asker | null }) {
   if (!by) return null;
   return (
-    <li className={`-mb-6 font-mono text-[0.6rem] uppercase tracking-kicker ${by === "Kim" ? "text-cat-xmas" : "text-cat-xmas-gold"}`}>
+    <li className={`-mb-6 font-mono text-kicker uppercase tracking-kicker ${by === "Kim" ? "text-cat-xmas" : "text-cat-xmas-gold"}`}>
       {by} asked
     </li>
   );
@@ -59,7 +59,7 @@ function Changes({
         ))}
       </ul>
       {state !== "live" && (
-        <div className="mt-2 font-mono text-[0.62rem] uppercase tracking-kicker">
+        <div className="mt-2 font-mono text-kicker uppercase tracking-kicker">
           {undone ? (
             <span className="text-cream-dimmer">Undone</span>
           ) : onUndo ? (
@@ -248,7 +248,7 @@ export default function HelperClient({ initial }: { initial: Status }) {
       <div className="flex-1">
         {turns.length > 0 && !busy && (
           <div className="flex justify-end">
-            <button onClick={clear} className="font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer hover:text-accent">
+            <button onClick={clear} className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer hover:text-accent">
               Clear
             </button>
           </div>

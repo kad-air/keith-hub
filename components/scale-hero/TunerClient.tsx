@@ -198,8 +198,8 @@ function CentsMeter({ cents }: { cents: number | null }) {
           style={{ left: `${pos}%`, transition: "left 60ms linear" }}
         />
       )}
-      <span className="absolute bottom-0.5 left-1 font-mono text-[0.6rem] text-cream-dimmer">♭ −50</span>
-      <span className="absolute bottom-0.5 right-1 font-mono text-[0.6rem] text-cream-dimmer">+50 ♯</span>
+      <span className="absolute bottom-0.5 left-1 font-mono text-kicker text-cream-dimmer">♭ −50</span>
+      <span className="absolute bottom-0.5 right-1 font-mono text-kicker text-cream-dimmer">+50 ♯</span>
     </div>
   );
 }

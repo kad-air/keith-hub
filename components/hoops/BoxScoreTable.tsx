@@ -63,11 +63,11 @@ export function TeamBoxTable({
 
   return (
     <section className="mt-6">
-      <h3 className="font-display text-lg text-cream">
-        <span className="font-mono text-[0.72rem] text-cat-hoops">{box.tri}</span>{" "}
+      <h3 className="font-display text-xl text-cream">
+        <span className="font-mono text-meta text-cat-hoops">{box.tri}</span>{" "}
         {teamName(box.tri)}
       </h3>
-      <p className="mt-0.5 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+      <p className="mt-0.5 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
         {box.basis} · {poss.toFixed(0)} poss
         {box.omitted > 0 && ` · ${box.omitted} not projected`}
       </p>
@@ -77,13 +77,13 @@ export function TeamBoxTable({
           sideways rather than losing letters. */}
       <div className="mt-3 overflow-x-auto">
       <ol>
-        <li className="flex items-baseline gap-1.5 border-b border-rule/60 pb-1 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+        <li className="flex items-baseline gap-1.5 border-b border-rule/60 pb-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
           <span className="flex-1 whitespace-nowrap">Player</span>
-          <span className="w-10 text-right">Min</span>
+          <span className="w-12 text-right">Min</span>
           {STAT_ORDER.map((s) => (
             <span
               key={s}
-              className={`w-10 text-right ${
+              className={`w-12 text-right ${
                 s === "stl" || s === "blk" || s === "tov" ? "max-sm:hidden" : ""
               }`}
             >
@@ -91,63 +91,63 @@ export function TeamBoxTable({
             </span>
           ))}
           {mode === "expected" && (
-            <span className="w-[4.5rem] text-right max-sm:hidden">Pts p10–p90</span>
+            <span className="w-[5.25rem] text-right max-sm:hidden">Pts p10–p90</span>
           )}
         </li>
 
         {players.map((p) => (
           <li
             key={p.athlete_id}
-            className="flex items-baseline gap-1.5 border-b border-rule/40 py-1.5"
+            className="flex items-baseline gap-1.5 border-b border-rule/40 py-2"
           >
-            <span className="flex-1 whitespace-nowrap font-display text-sm text-cream">
+            <span className="flex-1 whitespace-nowrap font-display text-body text-cream">
               <span className="sm:hidden">{shortName(p.name)}</span>
               <span className="max-sm:hidden">{p.name}</span>
               {p.ratesImputed && <span className="ml-1 text-cat-hoops">*</span>}
             </span>
-            <span className="w-10 text-right font-mono text-[0.7rem] text-cream-dim">
+            <span className="w-12 text-right font-mono text-data tabular-nums text-cream-dim">
               {p.minutes.toFixed(1)}
             </span>
             {STAT_ORDER.map((s) => (
               <span
                 key={s}
-                className={`w-10 text-right font-mono text-[0.72rem] ${
-                  s === "pts" ? "text-cream" : "text-cream-dim"
+                className={`w-12 text-right font-mono text-data tabular-nums ${
+                  s === "pts" ? "font-medium text-cream" : "text-cream-dim"
                 } ${s === "stl" || s === "blk" || s === "tov" ? "max-sm:hidden" : ""}`}
               >
                 {fmt(p.stats[s], mode)}
               </span>
             ))}
             {mode === "expected" && (
-              <span className="w-[4.5rem] text-right font-mono text-[0.66rem] text-cream-dimmer max-sm:hidden">
+              <span className="w-[5.25rem] text-right font-mono text-kicker tabular-nums text-cream-dimmer max-sm:hidden">
                 {p.ptsP10?.toFixed(0)}–{p.ptsP90?.toFixed(0)}
               </span>
             )}
           </li>
         ))}
 
-        <li className="flex items-baseline gap-1.5 border-b-2 border-rule pt-1.5 pb-1.5 font-mono text-[0.72rem]">
-          <span className="flex-1 whitespace-nowrap text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+        <li className="flex items-baseline gap-1.5 border-b-2 border-rule py-2 font-mono text-data tabular-nums">
+          <span className="flex-1 whitespace-nowrap text-kicker uppercase tracking-kicker text-cream-dim">
             Totals
           </span>
-          <span className="w-10 text-right text-cream-dim">{box.totals.min.toFixed(0)}</span>
+          <span className="w-12 text-right text-cream-dim">{box.totals.min.toFixed(0)}</span>
           {STAT_ORDER.map((s) => (
             <span
               key={s}
-              className={`w-10 text-right ${s === "pts" ? "text-cat-hoops" : "text-cream-dim"} ${
+              className={`w-12 text-right ${s === "pts" ? "font-medium text-cat-hoops" : "text-cream-dim"} ${
                 s === "stl" || s === "blk" || s === "tov" ? "max-sm:hidden" : ""
               }`}
             >
               {fmt(box.totals[s], mode)}
             </span>
           ))}
-          {mode === "expected" && <span className="w-[4.5rem] max-sm:hidden" />}
+          {mode === "expected" && <span className="w-[5.25rem] max-sm:hidden" />}
         </li>
       </ol>
       </div>
 
       {anyImputed && (
-        <p className="mt-2 font-mono text-[0.62rem] text-cream-dimmer">
+        <p className="mt-2 font-mono text-kicker text-cream-dimmer">
           <span className="text-cat-hoops">*</span> no per-36 rates in the export — this line was
           rebuilt from per-game rates.
         </p>
@@ -163,8 +163,8 @@ export function TeamBoxTable({
  */
 export function VarianceNote() {
   return (
-    <p className="mt-5 border-l-2 border-cat-hoops pl-3 text-sm text-cream-dim">
-      <span className="font-mono text-[0.62rem] uppercase tracking-kicker text-cat-hoops">
+    <p className="mt-5 border-l-2 border-cat-hoops pl-3 text-body text-cream-dim">
+      <span className="font-mono text-kicker uppercase tracking-kicker text-cat-hoops">
         Variance honesty
       </span>
       <br />
@@ -179,7 +179,7 @@ export function VarianceNote() {
 /** How the stat lines were built, in the terms the model actually works in. */
 export function BoxScoreCaveats() {
   return (
-    <p className="mt-3 text-xs leading-relaxed text-cream-dimmer">
+    <p className="mt-3 text-meta leading-relaxed text-cream-dimmer">
       Minutes are a mechanical renormalisation of season-typical minutes onto a 240-minute team
       game, not a rotation or coach-decision model. Points come from the possession engine;
       rebounds, assists, steals, blocks and turnovers are per-possession rates times{" "}
@@ -198,9 +198,9 @@ export function RunProvenance({
   extra?: React.ReactNode;
 }) {
   return (
-    <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-rule/60 pt-3 font-mono text-[0.62rem] text-cream-dimmer">
+    <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-rule/60 pt-3 font-mono text-kicker text-cream-dimmer">
       <dt>run_id</dt>
-      <dd className="truncate text-right text-cream-dim">{box.runId}</dd>
+      <dd className="break-all text-right text-cream-dim">{box.runId}</dd>
       <dt>Fit</dt>
       <dd className="text-right text-cream-dim">{box.paramVersion}</dd>
       <dt>Data as of</dt>

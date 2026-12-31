@@ -58,15 +58,15 @@ export default function MarginHistogram({
       </div>
 
       {/* Zero and mean markers, under the bars where they can't obscure them. */}
-      <div className="relative h-4">
+      <div className="relative h-5">
         <span
-          className="absolute top-0 -translate-x-1/2 font-mono text-[0.58rem] text-cream-dimmer"
+          className="absolute top-0 -translate-x-1/2 font-mono text-kicker text-cream-dimmer"
           style={{ left: `${frac(0) * 100}%` }}
         >
           |
         </span>
         <span
-          className="absolute top-0 -translate-x-1/2 font-mono text-[0.58rem] text-cat-hoops"
+          className="absolute top-0 -translate-x-1/2 font-mono text-kicker text-cat-hoops"
           style={{ left: `${frac(meanMargin) * 100}%` }}
           title={`mean: ${marginLabel(meanMargin, fav, dog, 1)}`}
         >
@@ -74,7 +74,7 @@ export default function MarginHistogram({
         </span>
       </div>
 
-      <figcaption className="flex justify-between font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+      <figcaption className="flex flex-wrap justify-between gap-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
         {/* Labelled from the margin's own sign rather than assuming the range
             straddles zero — a lopsided enough matchup can put every simulated
             game on one side, and "OKC by -12" would be nonsense. */}

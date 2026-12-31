@@ -346,7 +346,7 @@ export default function ChartsClient({
           </Link>
           {offlineStatus && (
             <p
-              className={`mt-1.5 font-mono text-[0.6rem] uppercase tracking-kicker ${
+              className={`mt-1.5 font-mono text-kicker uppercase tracking-kicker ${
                 online ? "text-cream-dimmer" : "text-cat-practice"
               }`}
             >
@@ -427,7 +427,7 @@ export default function ChartsClient({
         <>
           {!form && charts.length > 1 && (
             <div className="mb-3 flex items-center justify-end gap-2">
-              <label className="font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+              <label className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
                 Sort
               </label>
               <select

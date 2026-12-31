@@ -18,7 +18,7 @@ export default function ChristmasLogin({ searchParams }: { searchParams: { error
     <div className="xmas-page flex min-h-[80vh] items-center justify-center px-6">
       <GuestChrome />
       <form action="/api/christmas/auth" method="POST" className="w-full max-w-[300px] space-y-4">
-        <p className="text-center font-mono text-[0.62rem] uppercase tracking-kicker text-cat-xmas">✶ The Adairs ✶</p>
+        <p className="text-center font-mono text-kicker uppercase tracking-kicker text-cat-xmas">✶ The Adairs ✶</p>
         <h1 className="text-center font-display text-[2.2rem] italic leading-none tracking-tight text-cream">
           Christmas<span className="text-accent">.</span>
         </h1>

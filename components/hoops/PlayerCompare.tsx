@@ -37,7 +37,7 @@ const B_TONE = "text-cream";
 const A_BAR = "bg-cat-hoops/70";
 const B_BAR = "bg-cream/50";
 
-const GRID = "grid grid-cols-[minmax(0,1fr)_2.45rem_2.45rem_2.45rem_2.45rem] items-baseline gap-x-1";
+const GRID = "grid grid-cols-[minmax(0,1fr)_3rem_3rem_3rem_3rem] items-baseline gap-x-1.5";
 
 function lastName(n: string): string {
   return n.split(" ").slice(-1)[0] || n;
@@ -64,7 +64,7 @@ function PlayerColumn({
   const { net, off, def, valuePg } = stackDisplay(r, levels);
   return (
     <div className="min-w-0">
-      <p className="truncate font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+      <p className="font-mono text-kicker uppercase leading-snug tracking-kicker text-cream-dimmer">
         <Link href={`/hoops/sim/teams/${r.tri}`} className="hover:underline">
           {r.tri} · {teamName(r.tri)}
         </Link>
@@ -74,7 +74,7 @@ function PlayerColumn({
           {r.name}
         </Link>
       </h3>
-      <p className="mt-0.5 font-mono text-[0.58rem] uppercase leading-tight tracking-kicker text-cream-dimmer">
+      <p className="mt-0.5 font-mono text-kicker uppercase leading-tight tracking-kicker text-cream-dimmer">
         {p.rank.rank > 0 ? (
           <>
             #{p.rank.rank} of {p.rank.of}
@@ -84,7 +84,7 @@ function PlayerColumn({
           "unranked"
         )}
       </p>
-      <dl className="mt-2 space-y-1">
+      <dl className="mt-2 space-y-1.5">
         <Cell label="Value / game" value={valuePg != null ? fmtSigned(valuePg, 2) : "—"} />
         <Cell
           label="Rate / 36"
@@ -99,14 +99,14 @@ function PlayerColumn({
 
 function Cell({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-1 border-b border-rule/30 pb-1">
-      <dt className="truncate font-mono text-[0.55rem] uppercase tracking-kicker text-cream-dimmer">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-1 border-b border-rule/30 pb-1">
+      <dt className="min-w-0 font-mono text-kicker uppercase leading-snug tracking-kicker text-cream-dimmer">
         {label}
       </dt>
       <dd className="shrink-0 text-right">
-        <span className="font-mono text-[0.72rem] text-cream">{value}</span>
+        <span className="font-mono text-data text-cream">{value}</span>
         {sub && (
-          <span className="block font-mono text-[0.52rem] text-cream-dimmer">{sub}</span>
+          <span className="block font-mono text-kicker text-cream-dimmer">{sub}</span>
         )}
       </dd>
     </div>
@@ -139,10 +139,6 @@ function finePrint(p: ComparePlayer, model: ExplainModel | null): string {
   if (e.box?.minutes != null) {
     bits.push(`${Math.round(e.box.minutes).toLocaleString()} minutes of box line`);
   }
-  // 🔴 The block carries `weights` even for a man with no plus-minus history
-  // to mix in — printing "mixed 20% history" for him would invent a half of
-  // the rating he does not have. Gate on the history, exactly as the ledger's
-  // own "Mixed" row does.
   if (e.history) {
     bits.push(`history through ${seasonLabel(e.history.ref_season)}`);
     if (e.weights) {
@@ -195,26 +191,21 @@ function ItemPair({
   maxAbs: number;
 }) {
   const copy = STAT_COPY[stat] ?? { label: stat, unit: "" };
-  // 🔴 THE ITEM'S OWN coef, not the pooled model's (wing-defence.md §9e) — on
-  // a group-interacted wage sheet the two men can genuinely be priced at
-  // different rates for the same stat (a different position group each).
-  // Shown only when it's informative (both present and actually different)
-  // so the tight two-column layout doesn't grow a line for every stat.
   const showCoefs = a?.coef != null && b?.coef != null && Math.abs(a.coef - b.coef) > 0.005;
   return (
-    <li className="border-b border-rule/30 py-1.5">
-      <div className="flex items-baseline gap-1">
-        <span className="min-w-0 flex-1 truncate text-[0.78rem] text-cream-dim">{copy.label}</span>
-        <span className={`w-11 shrink-0 text-right font-mono text-[0.62rem] ${A_TONE}`}>
+    <li className="border-b border-rule/30 py-2">
+      <div className="flex items-baseline gap-1.5">
+        <span className="min-w-0 flex-1 text-body leading-snug text-cream-dim">{copy.label}</span>
+        <span className={`w-12 shrink-0 text-right font-mono text-kicker ${A_TONE}`}>
           {num(a?.contrib ?? null)}
         </span>
-        <span className={`w-11 shrink-0 text-right font-mono text-[0.62rem] ${B_TONE}`}>
+        <span className={`w-12 shrink-0 text-right font-mono text-kicker ${B_TONE}`}>
           {num(b?.contrib ?? null)}
         </span>
       </div>
       {showCoefs && (
-        <div className="flex items-baseline gap-1 text-[0.55rem] text-cream-dimmer">
-          <span className="min-w-0 flex-1 truncate">priced at ×{(a?.coef as number).toFixed(2)} / ×{(b?.coef as number).toFixed(2)}</span>
+        <div className="flex items-baseline gap-1 text-kicker text-cream-dimmer">
+          <span className="min-w-0 flex-1 leading-snug">priced at ×{(a?.coef as number).toFixed(2)} / ×{(b?.coef as number).toFixed(2)}</span>
         </div>
       )}
       <div className="mt-1 space-y-[2px]">
@@ -236,10 +227,6 @@ export default function PlayerCompare({
   a: ComparePlayer;
   b: ComparePlayer;
   model: ExplainModel | null;
-  /** See app/hoops/players/[athleteId]/page.tsx — issue #70 F5 round 2, "one
-   *  scale on every player surface." Null on a bundle that predates
-   *  `replacement_tilt_per36`: this page then reads exactly as it did
-   *  before, average-zero throughout. */
   levels: ReplacementLevels | null;
 }) {
   const rawAe = a.row.explain;
@@ -258,8 +245,6 @@ export default function PlayerCompare({
     </section>
   );
 
-  // A player with no explain block: say so rather than printing an empty
-  // ledger. The rating itself, and both headers, still stand.
   if (!rawAe || !rawBe) {
     const missing = [!rawAe ? a.row.name : null, !rawBe ? b.row.name : null]
       .filter(Boolean)
@@ -267,7 +252,7 @@ export default function PlayerCompare({
     return (
       <>
         {header}
-        <p className="mt-6 border-l-2 border-cat-hoops pl-3 text-sm text-cream-dim">
+        <p className="mt-6 border-l-2 border-cat-hoops pl-3 text-body text-cream-dim">
           We can put their ratings next to each other, but not the working: this bundle carries no
           breakdown for {missing}. Push a fresh bundle from the Mini (after{" "}
           <span className="font-mono">hoops tape-refresh</span>) and the ledger appears.
@@ -276,10 +261,6 @@ export default function PlayerCompare({
     );
   }
 
-  // 🔴 ONE shift, here — everything below (the paired ledger table AND the
-  // verdict sentence) reads off `ae`/`be` (the shifted copies), so the table
-  // and the prose underneath it can never quote two different scales on the
-  // same page. See lib/hoops/compare.ts's shiftExplainToReplacement.
   const ae = shiftExplainToReplacement(rawAe, levels);
   const be = shiftExplainToReplacement(rawBe, levels);
 
@@ -314,84 +295,86 @@ export default function PlayerCompare({
       {/* ── The ledger ───────────────────────────────────────────────── */}
       <section className="mt-7">
         <h3 className="font-display text-lg text-cream">How each rating was built</h3>
-        <p className="mt-1 text-sm text-cream-dim">
+        <p className="mt-1 text-body text-cream-dim">
           The same ledger the player pages print, one row per line — a scouting report written
           before the tape is watched, then every possession since {first}
           {last && ` through ${last}`} pulling each man away from it.
         </p>
 
-        <ol className="mt-3">
-          <li className={`${GRID} border-b border-rule/60 pb-1`}>
-            <span />
-            <span
-              className={`col-span-2 min-w-0 truncate text-center font-mono text-[0.55rem] uppercase tracking-kicker ${A_TONE}`}
-            >
-              {aShort}
-            </span>
-            <span
-              className={`col-span-2 min-w-0 truncate text-center font-mono text-[0.55rem] uppercase tracking-kicker ${B_TONE}`}
-            >
-              {bShort}
-            </span>
-          </li>
-          <li className={`${GRID} border-b border-rule/30 pb-1 font-mono text-[0.55rem] uppercase tracking-kicker text-cream-dimmer`}>
-            <span>per 36</span>
-            <span className="text-right">Off</span>
-            <span className="text-right">Def</span>
-            <span className="text-right">Off</span>
-            <span className="text-right">Def</span>
-          </li>
-          {rows.map((r) => {
-            const result = r.key === "rating" || r.key === "scouting";
-            const muted = r.key === "no-prior" || r.key === "floored";
-            const tone = result
-              ? "text-cream"
-              : muted
-                ? "text-cream-dimmer"
-                : "text-cream-dim";
-            return (
-              <li
-                key={r.key}
-                className={`${GRID} py-1.5 ${
-                  r.key === "rating"
-                    ? "border-t border-rule/60 pt-2"
-                    : "border-b border-rule/30"
-                }`}
+        <div className="mt-3 overflow-x-auto">
+          <ol className="min-w-[300px]">
+            <li className={`${GRID} border-b border-rule/60 pb-1.5`}>
+              <span />
+              <span
+                className={`col-span-2 min-w-0 text-center font-mono text-kicker uppercase leading-snug tracking-kicker ${A_TONE}`}
               >
-                <span
-                  className={`min-w-0 truncate text-[0.74rem] ${
-                    r.key === "rating" ? "font-display text-cream" : tone
+                {aShort}
+              </span>
+              <span
+                className={`col-span-2 min-w-0 text-center font-mono text-kicker uppercase leading-snug tracking-kicker ${B_TONE}`}
+              >
+                {bShort}
+              </span>
+            </li>
+            <li className={`${GRID} border-b border-rule/30 pb-1.5 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer`}>
+              <span>per 36</span>
+              <span className="text-right">Off</span>
+              <span className="text-right">Def</span>
+              <span className="text-right">Off</span>
+              <span className="text-right">Def</span>
+            </li>
+            {rows.map((r) => {
+              const result = r.key === "rating" || r.key === "scouting";
+              const muted = r.key === "no-prior" || r.key === "floored";
+              const tone = result
+                ? "text-cream"
+                : muted
+                  ? "text-cream-dimmer"
+                  : "text-cream-dim";
+              return (
+                <li
+                  key={r.key}
+                  className={`${GRID} py-2 ${
+                    r.key === "rating"
+                      ? "border-t border-rule/60 pt-2.5"
+                      : "border-b border-rule/30"
                   }`}
                 >
-                  <span className="font-mono text-[0.62rem] text-cream-dimmer">{r.op ?? ""}</span>{" "}
-                  {LEDGER_SHORT[r.key]}
-                </span>
-                <span className={`text-right font-mono text-[0.62rem] ${tone}`}>
-                  {num(r.a?.off ?? null)}
-                </span>
-                <span className={`text-right font-mono text-[0.62rem] ${tone}`}>
-                  {num(r.a?.def ?? null)}
-                </span>
-                <span className={`text-right font-mono text-[0.62rem] ${tone}`}>
-                  {num(r.b?.off ?? null)}
-                </span>
-                <span className={`text-right font-mono text-[0.62rem] ${tone}`}>
-                  {num(r.b?.def ?? null)}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+                  <span
+                    className={`min-w-0 text-meta leading-snug ${
+                      r.key === "rating" ? "font-display text-cream" : tone
+                    }`}
+                  >
+                    <span className="font-mono text-kicker text-cream-dimmer">{r.op ?? ""}</span>{" "}
+                    {LEDGER_SHORT[r.key]}
+                  </span>
+                  <span className={`text-right font-mono text-kicker ${tone}`}>
+                    {num(r.a?.off ?? null)}
+                  </span>
+                  <span className={`text-right font-mono text-kicker ${tone}`}>
+                    {num(r.a?.def ?? null)}
+                  </span>
+                  <span className={`text-right font-mono text-kicker ${tone}`}>
+                    {num(r.b?.off ?? null)}
+                  </span>
+                  <span className={`text-right font-mono text-kicker ${tone}`}>
+                    {num(r.b?.def ?? null)}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
 
-        <dl className="mt-3 space-y-1 text-[0.68rem] leading-snug text-cream-dimmer">
+        <dl className="mt-3 space-y-1.5 text-meta leading-snug text-cream-dimmer">
           <div>
-            <dt className={`truncate font-mono text-[0.58rem] uppercase tracking-kicker ${A_TONE}`}>
+            <dt className={`font-mono text-kicker uppercase tracking-kicker ${A_TONE}`}>
               {aShort}
             </dt>
             <dd>{finePrint(a, model)}</dd>
           </div>
           <div>
-            <dt className={`truncate font-mono text-[0.58rem] uppercase tracking-kicker ${B_TONE}`}>
+            <dt className={`font-mono text-kicker uppercase tracking-kicker ${B_TONE}`}>
               {bShort}
             </dt>
             <dd>{finePrint(b, model)}</dd>
@@ -403,25 +386,22 @@ export default function PlayerCompare({
       {maxAbs > 0 && (
         <section className="mt-8">
           <h3 className="font-display text-lg text-cream">What their lines are paid for</h3>
-          <p className="mt-1 text-sm text-cream-dim">
+          <p className="mt-1 text-body text-cream-dim">
             Each man&rsquo;s box score against the league, rate by rate, and what it earns on the
             wage sheet. Both sets of bars are drawn to one scale, so a longer bar really is a
             bigger number.
           </p>
-          {/* A legend, not column headers: a name does not fit in a
-              four-digit column, and truncating it to "Wemb…" helps nobody.
-              The upper bar and the left figure are always the first man. */}
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule/60 pb-1.5 font-mono text-[0.58rem] uppercase tracking-kicker">
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule/60 pb-2 font-mono text-kicker uppercase tracking-kicker">
             <span className={`flex min-w-0 items-center gap-1.5 ${A_TONE}`}>
               <span className={`h-1.5 w-4 shrink-0 ${A_BAR}`} aria-hidden />
-              <span className="truncate">{aShort}</span>
+              <span>{aShort}</span>
             </span>
             <span className={`flex min-w-0 items-center gap-1.5 ${B_TONE}`}>
               <span className={`h-1.5 w-4 shrink-0 ${B_BAR}`} aria-hidden />
-              <span className="truncate">{bShort}</span>
+              <span>{bShort}</span>
             </span>
           </div>
-          <p className="mt-2 font-mono text-[0.58rem] uppercase tracking-kicker text-cream-dimmer">
+          <p className="mt-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
             Offence · {fmtSigned(ae.box?.off ?? 0, 2)} vs {fmtSigned(be.box?.off ?? 0, 2)}
           </p>
           <ol className="mt-1">
@@ -429,7 +409,7 @@ export default function PlayerCompare({
               <ItemPair key={s} stat={s} a={aItems.get(s)} b={bItems.get(s)} maxAbs={maxAbs} />
             ))}
           </ol>
-          <p className="mt-3 font-mono text-[0.58rem] uppercase tracking-kicker text-cream-dimmer">
+          <p className="mt-3 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
             Defence · {fmtSigned(ae.box?.def ?? 0, 2)} vs {fmtSigned(be.box?.def ?? 0, 2)}
           </p>
           <ol className="mt-1">
@@ -437,7 +417,7 @@ export default function PlayerCompare({
               <ItemPair key={s} stat={s} a={aItems.get(s)} b={bItems.get(s)} maxAbs={maxAbs} />
             ))}
           </ol>
-          <p className="mt-3 text-xs leading-relaxed text-cream-dimmer">
+          <p className="mt-3 text-meta leading-relaxed text-cream-dimmer">
             The sheet cannot see most of defence — help rotations, deterrence, switching — so a
             defensive box line earns little either way for either man, and it is the tape that
             decides defence for anyone it has watched.

@@ -195,7 +195,7 @@ export function NoteExplorer() {
       </div>
 
       <section className="rounded-md border border-rule/60 bg-ink-raised/30 p-3 sm:p-4">
-        <p className="mb-1 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">Light up a note</p>
+        <p className="mb-1 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">Light up a note</p>
         <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-12">
           {Array.from({ length: 12 }, (_, n) => n).map((n) => (
             <button

@@ -196,7 +196,7 @@ export function AlphaTabViewer({ tex, className }: AlphaTabViewerProps) {
         >
           Loop
         </button>
-        <span className="ml-auto font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+        <span className="ml-auto font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
           AlphaTab
         </span>
       </div>

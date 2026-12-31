@@ -88,14 +88,14 @@ export default function TeamGameRow({
   }
 
   return (
-    <li className="flex items-baseline justify-between gap-3 border-b border-rule/40 py-1.5 font-mono text-[0.72rem] tabular-nums">
+    <li className="flex items-baseline justify-between gap-3 border-b border-rule/40 py-2 font-mono text-data tabular-nums">
       <span className="flex min-w-0 items-baseline gap-2">
-        {dateFirst && <span className="w-[3.4rem] shrink-0 text-cream-dimmer">{shortDate(date)}</span>}
-        <span className="w-4 shrink-0 text-cream-dimmer">{home ? "vs" : "@"}</span>
+        {dateFirst && <span className="w-[3.8rem] shrink-0 text-cream-dimmer">{shortDate(date)}</span>}
+        <span className="w-5 shrink-0 text-cream-dimmer">{home ? "vs" : "@"}</span>
         <Link href={`/hoops/scores/teams/${them.tri.toLowerCase()}`} className="text-cream hover:text-cat-hoops">
           {them.tri}
         </Link>
-        <span className="truncate font-display text-[0.8rem] text-cream-dimmer max-sm:hidden">{them.nickname}</span>
+        <span className="font-display text-body text-cream-dim max-sm:hidden">{them.nickname}</span>
       </span>
       <Link href={href} className="shrink-0 text-right hover:text-cat-hoops" data-kb-item>
         {result}

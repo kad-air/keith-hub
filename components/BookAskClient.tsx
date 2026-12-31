@@ -161,7 +161,7 @@ function Progress({ before, words, at }: { before: number | null; words: number 
   const note = words == null ? null : progressNote(before, words);
   if (!note) return null;
   return (
-    <li className="flex items-center gap-3 pt-4 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer first:pt-0">
+    <li className="flex items-center gap-3 pt-4 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer first:pt-0">
       <span className="h-px flex-1 bg-rule/60" />
       {note} · {new Date(at).toLocaleDateString([], { month: "short", day: "numeric" })}
       <span className="h-px flex-1 bg-rule/60" />

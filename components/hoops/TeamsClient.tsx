@@ -79,7 +79,7 @@ export default function TeamsClient({
             type="button"
             onClick={() => pick(m)}
             aria-pressed={m === mode}
-            className={`flex-1 whitespace-nowrap border px-1.5 py-2 font-mono text-[0.7rem] uppercase tracking-kicker transition-colors sm:px-3 ${
+            className={`flex-1 whitespace-nowrap border px-2 py-2 font-mono text-kicker uppercase tracking-kicker transition-colors sm:px-3 sm:text-meta ${
               m === mode
                 ? "border-cat-hoops/70 bg-cat-hoops/10 text-cat-hoops"
                 : "border-rule/60 text-cream-dim hover:border-cat-hoops/40 hover:text-cream"
@@ -91,14 +91,14 @@ export default function TeamsClient({
       </div>
 
       {/* The honesty carry. Always on screen, never a tooltip. */}
-      <p className="mt-3 border-l-2 border-cat-hoops/50 pl-3 text-sm text-cream-dim">
+      <p className="mt-3 border-l-2 border-cat-hoops/50 pl-3 text-body text-cream-dim">
         {MODE_COPY[mode].blurb}
       </p>
 
       {/* The one nightly fact that is correctness, not polish, stays outside
           the fold: who the read abstained on. */}
       {mode === "nightly" && nightly.present && nightly.abstained.length > 0 && (
-        <p className="mt-2 border-l-2 border-cat-hoops pl-3 text-sm text-cream-dim">
+        <p className="mt-2 border-l-2 border-cat-hoops pl-3 text-body text-cream-dim">
           No nightly read yet for{" "}
           <span className="font-mono">{nightly.abstained.join(" ")}</span> — too few games so far,
           so they keep their Results rating unchanged rather than showing a number we did not work
@@ -111,13 +111,13 @@ export default function TeamsClient({
           1, most of a phone screen before the first team. The summary line
           still carries the number that matters. */}
       <details className="mt-2 border-l-2 border-rule/60 pl-3">
-        <summary className="cursor-pointer font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer hover:text-cream-dim">
+        <summary className="cursor-pointer font-mono text-kicker uppercase tracking-kicker text-cream-dimmer hover:text-cream-dim">
           How this rating is built · results and roster disagree by{" "}
           <span className="text-cream-dim">{spread.median.toFixed(1)}</span> pts (median), up to{" "}
           <span className="text-cream-dim">{spread.max.toFixed(1)}</span> for {spread.maxTeam}
         </summary>
       {mode === "nightly" && nightly.present && (
-        <p className="mt-2 text-sm text-cream-dimmer">
+        <p className="mt-2 text-meta text-cream-dimmer">
           Built from each team&rsquo;s last{" "}
           <span className="font-mono text-cream-dim">{nightly.lastNGames ?? 10}</span> games, with
           player ratings as of{" "}
@@ -136,7 +136,7 @@ export default function TeamsClient({
           )}
         </p>
       )}
-      <p className="mt-2 text-sm text-cream-dimmer">
+      <p className="mt-2 text-meta text-cream-dimmer">
         Results and roster ratings currently disagree by{" "}
         <span className="font-mono text-cream-dim">{spread.median.toFixed(1)}</span> points for the
         median team, and by as much as{" "}
@@ -154,64 +154,53 @@ export default function TeamsClient({
       </details>
 
       <ol className="mt-5">
-        <li className="flex items-baseline gap-2 border-b border-rule/60 pb-1 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
-          <span className="w-6 shrink-0 text-right">#</span>
+        <li className="flex items-baseline gap-2 border-b border-rule/60 pb-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
+          <span className="w-7 shrink-0 text-right">#</span>
           <span className="flex-1">Team</span>
           <span className="w-14 text-right">Net</span>
-          <span className="w-12 text-right max-sm:hidden">Off</span>
-          <span className="w-12 text-right max-sm:hidden">Def</span>
+          <span className="w-14 text-right max-sm:hidden">Off</span>
+          <span className="w-14 text-right max-sm:hidden">Def</span>
         </li>
         {teams.map((t) => {
           const f = form[t.tri];
           return (
             <li key={t.tri}>
-              {/* Two lines everywhere: the name + net stay on the scan line,
-                  and the meta drops underneath instead of squeezing beside the
-                  name. Off/def render as columns at sm+ and fold into the meta
-                  line below that — same information at every width, different
-                  placement. */}
               <Link
                 href={`/hoops/sim/teams/${t.tri}?mode=${mode}`}
                 data-kb-item
-                className="block border-b border-rule/40 py-2 transition-colors hover:bg-ink-raised/60"
+                className="block border-b border-rule/40 py-2.5 transition-colors hover:bg-ink-raised/60"
               >
                 <span className="flex items-baseline gap-2">
-                  <span className="w-6 shrink-0 text-right font-mono text-[0.7rem] text-cream-dimmer">
+                  <span className="w-7 shrink-0 text-right font-mono text-kicker text-cream-dimmer">
                     {t.rank}
                   </span>
-                  <span className="min-w-0 flex-1 truncate">
-                    <span className="font-mono text-[0.72rem] text-cat-hoops">{t.tri}</span>{" "}
-                    <span className="font-display text-cream">{teamName(t.tri)}</span>
+                  <span className="min-w-0 flex-1 leading-snug">
+                    <span className="font-mono text-kicker text-cat-hoops">{t.tri}</span>{" "}
+                    <span className="font-display text-body text-cream">{teamName(t.tri)}</span>
                     {t.modeDisagreement >= DISAGREEMENT_FLAG_PTS && (
                       <span
                         title={`results and roster ratings differ by ${t.modeDisagreement.toFixed(1)} pts`}
-                        className="ml-1 font-mono text-[0.7rem] text-cat-hoops"
+                        className="ml-1 font-mono text-kicker text-cat-hoops"
                       >
                         !
                       </span>
                     )}
                   </span>
                   <span
-                    className={`w-14 shrink-0 text-right font-mono text-sm ${
+                    className={`w-14 shrink-0 text-right font-mono text-data ${
                       t.net >= 0 ? "text-cream" : "text-cream-dim"
                     }`}
                   >
                     {fmtSigned(t.net)}
                   </span>
-                  <span className="w-12 shrink-0 text-right font-mono text-[0.72rem] text-cream-dim max-sm:hidden">
+                  <span className="w-14 shrink-0 text-right font-mono text-data text-cream-dim max-sm:hidden">
                     {fmtSigned(t.off)}
                   </span>
-                  <span className="w-12 shrink-0 text-right font-mono text-[0.72rem] text-cream-dim max-sm:hidden">
+                  <span className="w-14 shrink-0 text-right font-mono text-data text-cream-dim max-sm:hidden">
                     {fmtSigned(t.def)}
                   </span>
                 </span>
-                {/* Recent form leads, because it is the line's most interesting
-                    fact and it used to be the part the ellipsis ate ("7…").
-                    Off/def follow it on a phone, where they have no columns of
-                    their own. Conference and roster size are what gets cut —
-                    dropped outright below `sm` rather than half-shown behind an
-                    ellipsis, and both are on the team's own page a tap away. */}
-                <span className="mt-0.5 block truncate pl-8 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+                <span className="mt-0.5 block pl-9 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
                   {f && f.n > 0 && (
                     <>
                       <span className={f.wins >= f.losses ? "text-cream-dim" : undefined}>
@@ -235,7 +224,7 @@ export default function TeamsClient({
         })}
       </ol>
 
-      <p className="mt-4 text-xs text-cream-dimmer">
+      <p className="mt-4 text-meta text-cream-dimmer">
         Net is points per 100 possessions (off − def). A positive <em>Def</em> means points allowed
         above league average, so a good defence reads negative — that is hoops-sim&rsquo;s own
         convention, carried through unchanged.
@@ -250,7 +239,7 @@ export default function TeamsClient({
         )}
       </p>
 
-      <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-rule/60 pt-3 font-mono text-[0.65rem] text-cream-dimmer">
+      <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-rule/60 pt-3 font-mono text-kicker text-cream-dimmer">
         <dt>Fit</dt>
         <dd className="text-right text-cream-dim">{meta.paramVersion}</dd>
         <dt>Data as of</dt>
@@ -268,7 +257,7 @@ export default function TeamsClient({
           stored count and dates (lib/hoops/schedule.ts's pendingNote), never
           hardcoded — the sender's own `why` follows it verbatim. */}
       {pendingNote(meta.schedule) && (
-        <p className="mt-2 font-mono text-[0.65rem] text-cream-dimmer">
+        <p className="mt-2 font-mono text-kicker text-cream-dimmer">
           Schedule: {pendingNote(meta.schedule)}
           {meta.schedule.pendingWindow?.why ? ` — ${meta.schedule.pendingWindow.why}` : ""}.
         </p>
