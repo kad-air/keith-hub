@@ -22,7 +22,7 @@
 //
 // Imports nothing with side effects — the build gate drives it under plain node.
 
-import { ProjectionRejection, isCalendarDate, validateProjections } from "./projections.ts";
+import { ProjectionRejection, isCalendarDate, paceProjection, validateProjections } from "./projections.ts";
 import type {
   ProjectionSource,
   RawProjectionHistoryFile,
@@ -226,6 +226,8 @@ export const CHART_BOX: ChartBox = { width: 100, height: 100, left: 0, right: 0,
 export interface TrendChart {
   /** Projected wins, night by night. */
   line: string;
+  /** Raw record pace (wins / played × 82) on the same scale, or null with < 2 played nights. */
+  paceLine: string | null;
   /** The 80% band on wins, a closed polygon. */
   band: string;
   /** Where the line began, as a horizontal reference (y). */
@@ -266,6 +268,11 @@ export function trendChart(points: readonly TrendPoint[], box: ChartBox = CHART_
   const y = (wins: number) => r1(box.top + (1 - (wins - yMin) / Math.max(1, yMax - yMin)) * plotH);
 
   const line = points.map((p, i) => `${i === 0 ? "M" : "L"}${x(p.date)},${y(p.projWins)}`).join(" ");
+  const pacePts = points.flatMap((p) => {
+    const pace = paceProjection(p);
+    return pace ? [{ x: x(p.date), y: y(pace.wins) }] : [];
+  });
+  const paceLine = pacePts.length >= 2 ? pacePts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ") : null;
   const upper = points.map((p, i) => `${i === 0 ? "M" : "L"}${x(p.date)},${y(p.p90)}`).join(" ");
   const lower = [...points].reverse().map((p) => `L${x(p.date)},${y(p.p10)}`).join(" ");
   const band = `${upper} ${lower} Z`;
@@ -291,6 +298,7 @@ export function trendChart(points: readonly TrendPoint[], box: ChartBox = CHART_
 
   return {
     line,
+    paceLine,
     band,
     startY: y(points[0].projWins),
     dots: points.map((p) => ({ x: x(p.date), y: y(p.projWins), date: p.date, source: p.source })),

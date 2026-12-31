@@ -55,11 +55,13 @@ import {
 } from "../lib/hoops/projectionHistory.ts";
 import type { TrendPoint } from "../lib/hoops/projectionHistory.ts";
 import {
+  comparisonLinePath,
   fmtMetric,
   leagueTrendChart,
   metricDomain,
   nearestNight,
   nearestTeam,
+  paceWinsOf,
   pointAt,
   spreadLabels,
   focusDomain,
@@ -404,6 +406,44 @@ const clone = (): RawProjectionHistoryFile => JSON.parse(JSON.stringify(goodRaw)
   check(distinctColors(["LAL", "DEN"]).DEN !== TEAM_CHART_COLORS.DEN && distinctColors(["DEN", "LAL"]).DEN === TEAM_CHART_COLORS.DEN, "the first-pinned team doesn't keep its colour");
   notes.push("league chart: one calendar x and one y for every team, missed nights not drawn, the pointer picks the nearest line, labels spread");
   notes.push("pinned view: y fits the pinned lines, off-plot lines can't be picked, labels stay by their lines, pinned colours stay apart");
+
+  // Record pace mode on leagueTrendChart + comparisonLinePath + trendChart.paceLine
+  check(paceWinsOf({ wins: 0, losses: 0 }) === null, "paceWinsOf should be null at 0-0");
+  check(Math.abs(paceWinsOf({ wins: 25, losses: 8 })! - (25 / 33) * 82) < 1e-9, "paceWinsOf 25-8 wrong");
+  const paceChart = leagueTrendChart(series, "wins", { model: "pace" })!;
+  check(paceChart !== null, "leagueTrendChart pace mode returned null");
+  check(paceChart.dates.join() === "2026-10-30,2026-11-10", `pace chart should skip 0-0 nights, got ${paceChart.dates.join()}`);
+  check(Object.keys(paceChart.bands).length === 0, "pace chart should not emit 80% bands");
+  check(paceChart.evenY !== null, "pace chart should include .500 line when 41 is in range");
+  const pA = paceChart.lines.find((l) => l.tri === "AAA")!;
+  const pB = paceChart.lines.find((l) => l.tri === "BBB")!;
+  check(pA.pts[0].value === 82 && Math.abs(pB.pts[0].value - 16.4) < 1e-9, `pace values wrong: AAA=${pA.pts[0].value}, BBB=${pB.pts[0].value}`);
+  check(pA.pts[0].y < pB.pts[0].y, "higher pace wins not drawn higher");
+
+  const compOnSim = comparisonLinePath(c, series, "AAA", "sim");
+  check(compOnSim !== null && compOnSim.startsWith("M") && compOnSim.includes("L"), `comparisonLinePath(sim) invalid: ${compOnSim}`);
+  const compOnPace = comparisonLinePath(paceChart, series, "AAA", "pace");
+  check(compOnPace !== null && compOnPace.startsWith("M") && compOnPace.includes("L"), `comparisonLinePath(pace) invalid: ${compOnPace}`);
+  check(comparisonLinePath(c, series, "CCC", "sim") === null, "comparisonLinePath should return null with < 2 played points");
+  // Verify y coordinate on sim chart matches pace value for AAA on 2026-11-10 (9-1 => 73.8)
+  const expectedPaceY = Math.round((1 - (73.8 - c.yMin) / (c.yMax - c.yMin)) * 1000) / 10;
+  check(compOnSim!.endsWith(`,${expectedPaceY}`), `comparisonLinePath(sim) last y mismatch: ${compOnSim} (expected ,${expectedPaceY})`);
+
+  const allZeroPts: TrendPoint[] = [
+    { date: "2026-10-19", source: "rebuilt", wins: 0, losses: 0, projWins: 44, p10: 33, p90: 55, playoffPct: 0.6, titlePct: 0.02 },
+    { date: "2026-10-20", source: "rebuilt", wins: 0, losses: 0, projWins: 44, p10: 33, p90: 55, playoffPct: 0.6, titlePct: 0.02 },
+  ];
+  check(trendChart(allZeroPts).paceLine === null, "trendChart.paceLine should be null when all nights are 0-0");
+  const mixedPts: TrendPoint[] = [
+    { date: "2026-10-20", source: "rebuilt", wins: 0, losses: 0, projWins: 44, p10: 33, p90: 55, playoffPct: 0.6, titlePct: 0.02 },
+    { date: "2026-10-30", source: "rebuilt", wins: 3, losses: 2, projWins: 46, p10: 36, p90: 56, playoffPct: 0.65, titlePct: 0.02 },
+    { date: "2026-11-09", source: "nightly", wins: 6, losses: 4, projWins: 47, p10: 37, p90: 57, playoffPct: 0.68, titlePct: 0.03 },
+  ];
+  const mc = trendChart(mixedPts);
+  check(mc.paceLine !== null && mc.paceLine.startsWith("M50,"), `trendChart.paceLine should start at first played night (x=50), got ${mc.paceLine}`);
+  const expPaceY2 = Math.round((1 - (49.2 - mc.yMin) / (mc.yMax - mc.yMin)) * 1000) / 10;
+  check(mc.paceLine!.endsWith(`L100,${expPaceY2}`), `trendChart.paceLine end mismatch: ${mc.paceLine} (expected L100,${expPaceY2})`);
+  notes.push("record pace chart: skips 0-0, no bands, comparisonLinePath matches opposite model, trendChart.paceLine pinned");
 }
 
 // ── 5. the store and the REAL importer ────────────────────────────────────
@@ -506,6 +546,7 @@ const clone = (): RawProjectionHistoryFile => JSON.parse(JSON.stringify(goodRaw)
   check(/<TeamProjection\b/.test(page) && /getTeamProjection\(/.test(page), "the sim team page does not render the Projection card");
   const card = fs.readFileSync(path.join(ROOT, "components/hoops/TeamProjection.tsx"), "utf-8");
   check(/trendChart\(/.test(card) && /trendVerdict\(/.test(card), "the card does not draw from the pure module");
+  check(/paceComparisonLine\(/.test(card) && /chart\.paceLine/.test(card), "the team card does not render the record pace summary and dotted line");
   const projPage = fs.readFileSync(path.join(ROOT, "app/hoops/sim/projections/page.tsx"), "utf-8");
   check(/<LeagueProjectionTrend\b/.test(projPage) && /getLeagueTrend\(/.test(projPage), "the projections page does not render the all-teams trend");
   const league = fs.readFileSync(path.join(ROOT, "components/hoops/LeagueProjectionTrend.tsx"), "utf-8");

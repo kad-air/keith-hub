@@ -49,13 +49,22 @@ import {
   NEST_EPS,
   N_TEAMS,
   ProjectionRejection,
+  conferencePaceTable,
   conferenceTable,
   fmtAsOf,
+  fmtPaceDelta,
+  fmtPaceRecord,
   fmtPct,
   fmtProjRecord,
+  fmtWinPct,
   fmtWinRange,
   isCalendarDate,
+  isProjectionModel,
+  orderForPaceTable,
   orderForTable,
+  paceComparisonLine,
+  paceProjection,
+  simVsPace,
   validateProjections,
 } from "../lib/hoops/projections.ts";
 import type { HoopsBundle, RawProjectionsFile, RawProjectionTeam } from "../lib/hoops/types.ts";
@@ -560,6 +569,84 @@ const clone = (): RawProjectionsFile => JSON.parse(JSON.stringify(fixtureRaw));
     process.chdir(cwd);
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+}
+
+// ── 5b. record pace baseline & model switcher ────────────────────────────
+{
+  const lalPace = paceProjection({ wins: 25, losses: 8 });
+  check(lalPace !== null, "paceProjection returned null for 25-8");
+  if (lalPace) {
+    check(Math.abs(lalPace.winPct - 25 / 33) < 1e-12, `LAL winPct=${lalPace.winPct}`);
+    check(Math.abs(lalPace.wins - (25 / 33) * 82) < 1e-9, `LAL pace wins=${lalPace.wins}`);
+    check(Math.abs(lalPace.losses - (82 - lalPace.wins)) < 1e-9, `LAL pace losses=${lalPace.losses}`);
+  }
+  const even = paceProjection({ wins: 41, losses: 41 });
+  check(even !== null && even.wins === 41 && even.losses === 41 && even.winPct === 0.5, "41-41 pace != 41-41");
+  const perfect = paceProjection({ wins: 82, losses: 0 });
+  check(perfect !== null && perfect.wins === 82 && perfect.losses === 0 && perfect.winPct === 1, "82-0 pace != 82-0");
+  const winless = paceProjection({ wins: 0, losses: 82 });
+  check(winless !== null && winless.wins === 0 && winless.losses === 82 && winless.winPct === 0, "0-82 pace != 0-82");
+  check(paceProjection({ wins: 0, losses: 0 }) === null, "0-0 pace should be null");
+
+  const lalGap = simVsPace({ wins: 25, losses: 8, proj_wins: 52.232 });
+  check(lalGap !== null && Math.abs(lalGap - (52.232 - (25 / 33) * 82)) < 1e-9 && lalGap < -9.8, `LAL simVsPace=${lalGap}`);
+  const upGap = simVsPace({ wins: 10, losses: 20, proj_wins: 40 });
+  check(upGap !== null && upGap > 12, `expected positive simVsPace, got ${upGap}`);
+  check(simVsPace({ wins: 50, losses: 32, proj_wins: 50 }) === 0, "82-game simVsPace should be 0");
+  check(simVsPace({ wins: 0, losses: 0, proj_wins: 41 }) === null, "0-0 simVsPace should be null");
+
+  check(isProjectionModel("sim") && isProjectionModel("pace") && !isProjectionModel("elo") && !isProjectionModel(null), "isProjectionModel");
+  check(fmtPaceDelta(null) === "—" && fmtPaceDelta(0.04) === "0.0" && fmtPaceDelta(-9.889) === "−9.9" && fmtPaceDelta(1.34) === "+1.3", "fmtPaceDelta");
+  check(fmtWinPct(null) === "—" && fmtWinPct(1) === "1.000" && fmtWinPct(0.5) === ".500" && fmtWinPct(0) === ".000" && fmtWinPct(25 / 33) === ".758", "fmtWinPct");
+  check(fmtPaceRecord({ wins: 0, losses: 0 }) === "—" && fmtPaceRecord({ wins: 25, losses: 8 }) === "62.1-19.9", "fmtPaceRecord");
+
+  const lineLower = paceComparisonLine({ team: "LAL", wins: 25, losses: 8, proj_wins: 52.232 });
+  check(lineLower !== null && /62\.1-19\.9/.test(lineLower) && /9\.9 wins lower/.test(lineLower), `paceComparisonLine lower: ${lineLower}`);
+  const lineHigher = paceComparisonLine({ team: "MEM", wins: 10, losses: 20, proj_wins: 40 });
+  check(lineHigher !== null && /higher/.test(lineHigher), `paceComparisonLine higher: ${lineHigher}`);
+  const lineEven = paceComparisonLine({ team: "BOS", wins: 20, losses: 20, proj_wins: 41.2 });
+  check(lineEven !== null && /right in line/.test(lineEven), `paceComparisonLine even: ${lineEven}`);
+  check(paceComparisonLine({ team: "OKC", wins: 0, losses: 0, proj_wins: 50 }) === null, "0-0 paceComparisonLine should be null");
+
+  // Ordering: pace table orders by raw win% (NOT proj_wins), 0-0 sorts last, non-mutating.
+  const synth = [
+    { team: "AAA", conference: "West" as const, wins: 2, losses: 10, proj_wins: 55, title_pct: 0.1 },
+    { team: "BBB", conference: "West" as const, wins: 10, losses: 2, proj_wins: 42, title_pct: 0.02 },
+    { team: "CCC", conference: "West" as const, wins: 0, losses: 0, proj_wins: 48, title_pct: 0.05 },
+  ];
+  const before = synth.map((r) => r.team).join(",");
+  const byPace = orderForPaceTable(synth);
+  check(synth.map((r) => r.team).join(",") === before, "orderForPaceTable mutated its input");
+  check(byPace.map((r) => r.team).join(",") === "BBB,AAA,CCC", `orderForPaceTable order: ${byPace.map((r) => r.team).join(",")}`);
+
+  // Opposite ordering on the same conference rows: sim vs pace must disagree here.
+  const rawSynth = synth.map((r) => ({
+    ...r,
+    proj_losses: 82 - r.proj_wins,
+    wins_p10: 20,
+    wins_p90: 60,
+    playoff_pct: 0.5,
+    playin_pct: 0.2,
+    top6_pct: 0.3,
+    conf_finals_pct: 0.1,
+    finals_pct: 0.05,
+  }));
+  const simConf = conferenceTable(rawSynth, "West");
+  const paceConf = conferencePaceTable(rawSynth, "West");
+  check(
+    simConf[0].team === "AAA" && paceConf[0].team === "BBB",
+    `expected opposite leaders (sim=${simConf[0].team}, pace=${paceConf[0].team})`,
+  );
+
+  // Wiring: projections page has model switcher; table uses conferencePaceTable & simVsPace, zero .sort(.
+  const page = fs.readFileSync(path.join(ROOT, "app/hoops/sim/projections/page.tsx"), "utf-8");
+  const table = fs.readFileSync(path.join(ROOT, "components/hoops/ProjectionTable.tsx"), "utf-8");
+  check(/\?model=pace/.test(page), "projections page lacks ?model=pace switcher link");
+  check(/conferencePaceTable\(/.test(table), "ProjectionTable does not order pace via conferencePaceTable()");
+  check(/simVsPace\(/.test(table), "ProjectionTable does not compute gaps via simVsPace()");
+  check(/vs Pace/.test(table), "ProjectionTable has no 'vs Pace' column");
+  check(!/\.sort\(/.test(page) && !/\.sort\(/.test(table), "page or table sorts on its own");
+  notes.push("record pace: math, LAL anchor, simVsPace sign, formatters, non-mutating opposite-order check, and UI wiring pinned");
 }
 
 // ── 6. the tab, the key, the mobile check ─────────────────────────────────

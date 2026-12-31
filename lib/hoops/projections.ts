@@ -312,3 +312,103 @@ export function fmtAsOf(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   return `${MONTHS[(m ?? 1) - 1]} ${d}, ${y}`;
 }
+
+// ---------------------------------------------------------------------------
+// Record pace — the dumbest baseline: current win% stretched to 82 games
+// ---------------------------------------------------------------------------
+
+export type ProjectionModel = "sim" | "pace";
+
+export function isProjectionModel(v: unknown): v is ProjectionModel {
+  return v === "sim" || v === "pace";
+}
+
+export const PROJECTION_MODELS: ReadonlyArray<{
+  key: ProjectionModel;
+  label: string;
+  short: string;
+}> = [
+  { key: "sim", label: "Sim", short: "Sim" },
+  { key: "pace", label: "Record pace", short: "Pace" },
+];
+
+/**
+ * Raw win-percentage extrapolation over an 82-game season.
+ * Returns null at 0-0 — before opening night there is no pace to stretch.
+ */
+export function paceProjection(
+  t: Pick<RawProjectionTeam, "wins" | "losses">,
+): { wins: number; losses: number; winPct: number } | null {
+  const played = t.wins + t.losses;
+  if (played <= 0) return null;
+  const winPct = t.wins / played;
+  const wins = winPct * GAMES_PER_TEAM;
+  return { wins, losses: GAMES_PER_TEAM - wins, winPct };
+}
+
+/**
+ * How far the sim sits from raw win pace (sim − pace).
+ * Negative means the sim projects fewer wins than current record pace.
+ */
+export function simVsPace(
+  t: Pick<RawProjectionTeam, "wins" | "losses" | "proj_wins">,
+): number | null {
+  const pace = paceProjection(t);
+  if (!pace) return null;
+  return t.proj_wins - pace.wins;
+}
+
+/** Pure non-mutating order for the Record pace table: pace wins desc (0-0 last). */
+export function orderForPaceTable<
+  T extends Pick<RawProjectionTeam, "wins" | "losses" | "proj_wins" | "team">,
+>(rows: readonly T[]): T[] {
+  return [...rows].sort((a, b) => {
+    const pa = paceProjection(a)?.wins ?? -1;
+    const pb = paceProjection(b)?.wins ?? -1;
+    return pb - pa || b.wins - a.wins || b.proj_wins - a.proj_wins || a.team.localeCompare(b.team);
+  });
+}
+
+/** Rows for one conference, ordered by raw record pace. */
+export function conferencePaceTable<T extends RawProjectionTeam>(
+  rows: readonly T[],
+  conference: "East" | "West",
+): T[] {
+  return orderForPaceTable(rows.filter((r) => r.conference === conference));
+}
+
+/** "+1.3" / "−9.9" / "0.0" / "—" using a real Unicode minus sign. */
+export function fmtPaceDelta(d: number | null): string {
+  if (d == null) return "—";
+  const r = Math.round(d * 10) / 10;
+  if (r === 0) return "0.0";
+  return `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(1)}`;
+}
+
+/** Basketball win-percentage formatting: ".758", ".500", "1.000", ".000". */
+export function fmtWinPct(p: number | null): string {
+  if (p == null) return "—";
+  if (p >= 1) return "1.000";
+  return p.toFixed(3).replace(/^0/, "");
+}
+
+/** "62.1-19.9", or "—" at 0-0. */
+export function fmtPaceRecord(t: Pick<RawProjectionTeam, "wins" | "losses">): string {
+  const pace = paceProjection(t);
+  if (!pace) return "—";
+  return `${pace.wins.toFixed(1)}-${pace.losses.toFixed(1)}`;
+}
+
+/** Plain-English basketball comparison between a team's raw win pace and the sim. */
+export function paceComparisonLine(
+  t: Pick<RawProjectionTeam, "team" | "wins" | "losses" | "proj_wins">,
+): string | null {
+  const pace = paceProjection(t);
+  if (!pace) return null;
+  const delta = t.proj_wins - pace.wins;
+  const abs = Math.abs(Math.round(delta * 10) / 10);
+  if (abs < 0.5) {
+    return `On raw win pace (${t.wins}-${t.losses} over 82), ${t.team} projects to ${pace.wins.toFixed(1)}-${pace.losses.toFixed(1)} — right in line with the sim.`;
+  }
+  return `On raw win pace (${t.wins}-${t.losses} over 82), ${t.team} projects to ${pace.wins.toFixed(1)}-${pace.losses.toFixed(1)} — the sim is ${abs.toFixed(1)} wins ${delta < 0 ? "lower" : "higher"}.`;
+}

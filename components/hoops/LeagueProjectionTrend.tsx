@@ -4,15 +4,17 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { FRANCHISES } from "@/lib/hoops/nba-franchises";
-import { fmtAsOf } from "@/lib/hoops/projections";
+import { fmtAsOf, fmtPaceDelta, paceProjection, simVsPace } from "@/lib/hoops/projections";
+import type { ProjectionModel } from "@/lib/hoops/projections";
 import {
   METRICS,
+  comparisonLinePath,
   fmtMetric,
   inScope,
   leagueTrendChart,
-  metricValue,
   nearestNight,
   nearestTeam,
+  paceWinsOf,
   pointAt,
   spreadLabels,
 } from "@/lib/hoops/leagueTrend";
@@ -57,9 +59,16 @@ interface Saved {
   pinned: string[];
 }
 
-export default function LeagueProjectionTrend({ series }: { series: TeamSeries[] }) {
+export default function LeagueProjectionTrend({
+  series,
+  model = "sim",
+}: {
+  series: TeamSeries[];
+  model?: ProjectionModel;
+}) {
   const [scope, setScope] = useState<TrendScope>("all");
   const [metric, setMetric] = useState<TrendMetric>("wins");
+  const activeMetric: TrendMetric = model === "pace" ? "wins" : metric;
   const [pinned, setPinned] = useState<string[]>([]);
   const [hover, setHover] = useState<string | null>(null);
   // Whether `hover` is under a live pointer (a mouse over the plot or a key
@@ -68,8 +77,8 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
   const [plotH, setPlotH] = useState(256);
   const [zooming, setZooming] = useState(false);
   const zoomRef = useRef<SVGGElement>(null);
-  const lastDomain = useRef<{ min: number; max: number; metric: TrendMetric } | null>(null);
-  const renderedDomain = useRef<{ min: number; max: number; metric: TrendMetric } | null>(null);
+  const lastDomain = useRef<{ min: number; max: number; key: string } | null>(null);
+  const renderedDomain = useRef<{ min: number; max: number; key: string } | null>(null);
   const glideUntil = useRef(0);
   const clipId = `trend-clip-${useId().replace(/:/g, "")}`;
   const [cursor, setCursor] = useState<number | null>(null);
@@ -110,8 +119,8 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
   const pinnedInView = useMemo(() => pinned.filter((t) => visibleSet.has(t)), [pinned, visibleSet]);
   // Pinned teams in view: the y axis fits them. Nothing pinned: the full view.
   const chart = useMemo(
-    () => leagueTrendChart(visible, metric, { zoomTo: pinnedInView }),
-    [visible, metric, pinnedInView],
+    () => leagueTrendChart(visible, activeMetric, { zoomTo: pinnedInView, model }),
+    [visible, activeMetric, pinnedInView, model],
   );
 
   // The plot's height in pixels, so end labels are spaced by what they need.
@@ -129,13 +138,14 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
   // place on the render where the range changes, in step with the lines. This
   // has to be known on that very render — a transition added a render later
   // would come after the jump — so it's read from a ref here, not from state.
+  const domainKey = `${model}:${activeMetric}`;
   let gliding = false;
   if (chart) {
     const rd = renderedDomain.current;
-    if (rd && rd.metric === metric && (rd.min !== chart.yMin || rd.max !== chart.yMax) && !reducedMotion()) {
+    if (rd && rd.key === domainKey && (rd.min !== chart.yMin || rd.max !== chart.yMax) && !reducedMotion()) {
       glideUntil.current = Date.now() + ZOOM_MS;
     }
-    renderedDomain.current = { min: chart.yMin, max: chart.yMax, metric };
+    renderedDomain.current = { min: chart.yMin, max: chart.yMax, key: domainKey };
     gliding = zooming || Date.now() < glideUntil.current;
   }
 
@@ -148,9 +158,9 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
   useLayoutEffect(() => {
     if (yMin == null || yMax == null) return;
     const prev = lastDomain.current;
-    lastDomain.current = { min: yMin, max: yMax, metric };
+    lastDomain.current = { min: yMin, max: yMax, key: domainKey };
     const g = zoomRef.current;
-    if (!prev || !g || prev.metric !== metric || (prev.min === yMin && prev.max === yMax)) return;
+    if (!prev || !g || prev.key !== domainKey || (prev.min === yMin && prev.max === yMax)) return;
     if (reducedMotion()) return;
     // y on the old range of a point drawn at y on the new one: y' = a·y + b.
     const a = (yMax - yMin) / (prev.max - prev.min);
@@ -170,7 +180,7 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
       g.style.transition = "";
       g.style.transform = "";
     };
-  }, [yMin, yMax, metric]);
+  }, [yMin, yMax, domainKey]);
   const focus = useMemo(() => {
     const f = new Set(pinnedInView);
     if (hover && visibleSet.has(hover)) f.add(hover);
@@ -269,7 +279,9 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
   // Faded lines first, focused on top, the emphasised one topmost (SVG paints in order).
   const rank = (tri: string) => (tri === emph ? 2 : focus.has(tri) ? 1 : 0);
   const order = [...chart.lines].sort((a, b) => rank(a.tri) - rank(b.tri));
-  const bandTri = metric === "wins" && focus.size === 1 ? [...focus][0] : null;
+  const singleFocusTri = activeMetric === "wins" && focus.size === 1 ? [...focus][0] : null;
+  const bandTri = model === "sim" ? singleFocusTri : null;
+  const compPath = singleFocusTri ? comparisonLinePath(chart, visible, singleFocusTri, model) : null;
 
   // End labels sit at their own line's end, spread only as far as they must
   // be to not overlap; a short leader joins each to its line when it moved.
@@ -295,11 +307,22 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
             const p = l ? pointAt(l, cursor) : null;
             const s = series.find((x) => x.tri === tri);
             const tp = s?.points.find((x) => x.date === chart.dates[p?.dateIndex ?? -1]);
-            return p && tp ? [{ tri, value: p.value, record: `${tp.wins}-${tp.losses}`, stale: p.dateIndex !== cursor }] : [];
+            if (!p || !tp) return [];
+            const paceW = paceWinsOf(tp);
+            const other =
+              activeMetric !== "wins"
+                ? null
+                : model === "sim"
+                  ? paceW != null
+                    ? `pace ${paceW.toFixed(1)} (${fmtPaceDelta(tp.projWins - paceW)})`
+                    : null
+                  : `sim ${tp.projWins.toFixed(1)} (${fmtPaceDelta(simVsPace({ wins: tp.wins, losses: tp.losses, proj_wins: tp.projWins }))})`;
+            return [{ tri, value: p.value, record: `${tp.wins}-${tp.losses}`, stale: p.dateIndex !== cursor, other }];
           })
           .sort((a, b) => b.value - a.value);
   const cursorX = cursor == null ? null : chart.xs[cursor];
-  const metricLong = METRICS.find((m) => m.key === metric)!.long;
+  const metricLong =
+    model === "pace" ? "Raw record pace (wins)" : METRICS.find((m) => m.key === activeMetric)!.long;
 
   const conferences: Array<"East" | "West"> = scope === "all" ? ["East", "West"] : [scope];
 
@@ -313,7 +336,7 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
       </div>
 
       {/* controls */}
-      <div className="mb-3 grid gap-2 sm:grid-cols-2">
+      <div className={`mb-3 grid gap-2 ${model === "sim" ? "sm:grid-cols-2" : "sm:max-w-[50%]"}`}>
         <Segmented
           label="Teams"
           value={scope}
@@ -324,12 +347,14 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
           ]}
           onPick={(v) => setScope(v as TrendScope)}
         />
-        <Segmented
-          label="Measure"
-          value={metric}
-          options={METRICS.map((m) => ({ key: m.key, label: m.label }))}
-          onPick={(v) => setMetric(v as TrendMetric)}
-        />
+        {model === "sim" && (
+          <Segmented
+            label="Measure"
+            value={metric}
+            options={METRICS.map((m) => ({ key: m.key, label: m.label }))}
+            onPick={(v) => setMetric(v as TrendMetric)}
+          />
+        )}
       </div>
 
       {/* chart */}
@@ -399,6 +424,25 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
                   d={chart.bands[bandTri]}
                   className="hoops-team"
                   style={{ "--team": colorOf(bandTri), fill: "var(--team-c)", fillOpacity: 0.14 } as CSSProperties}
+                />
+              )}
+              {compPath && singleFocusTri && (
+                <path
+                  d={compPath}
+                  fill="none"
+                  className="hoops-team"
+                  style={
+                    {
+                      "--team": colorOf(singleFocusTri),
+                      stroke: "var(--team-c)",
+                      strokeOpacity: 0.75,
+                    } as CSSProperties
+                  }
+                  strokeWidth={1.5}
+                  strokeDasharray="3 3"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
                 />
               )}
               {order.map((l) => {
@@ -538,7 +582,7 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
                       style={{ "--team": colorOf(r.tri), background: "var(--team-c)" } as CSSProperties}
                     />
                     <span className={r.tri === hover ? "text-cream" : "text-cream-dim"}>{r.tri}</span>
-                    <span className="ml-auto text-cream">{fmtMetric(r.value, metric)}</span>
+                    <span className="ml-auto text-cream">{fmtMetric(r.value, activeMetric)}</span>
                     <span className="w-10 text-right text-cream-dimmer">{r.record}</span>
                   </p>
                 ))}
@@ -548,6 +592,11 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
                 {readout.length === 1 && (
                   <p className="mt-0.5 font-display text-meta text-cream-dimmer">
                     {FRANCHISES[readout[0].tri]?.name ?? readout[0].tri}
+                  </p>
+                )}
+                {readout.length === 1 && readout[0].other && (
+                  <p className="mt-0.5 font-mono text-kicker tabular-nums text-cream-dim">
+                    {readout[0].other}
                   </p>
                 )}
               </div>
@@ -650,7 +699,7 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
                         >
                           <span className="inline-block h-2 w-2 rounded-full" style={{ background: "var(--team-c)" }} />
                           {t.tri}
-                          {t.now != null && <span className="text-cream-dimmer">{fmtMetric(t.now, metric)}</span>}
+                          {t.now != null && <span className="text-cream-dimmer">{fmtMetric(t.now, activeMetric)}</span>}
                         </button>
                       );
                     })}
@@ -663,10 +712,21 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
       </div>
 
       <p className="mt-3 max-w-[80ch] text-meta text-cream-dimmer">
-        {metricLong} after each night&rsquo;s games, one line per team
-        {metric === "wins" ? "; the dashed line is a .500 season (41 wins)" : ""}. The step each line takes in late
-        October lands on that team&rsquo;s third game, when the model first lets this season&rsquo;s results count. Each
-        team&rsquo;s own line, with its 80% range, is on its{" "}
+        {model === "pace" ? (
+          <>
+            Raw record pace (winning percentage stretched to 82 games) after each night&rsquo;s games, one line per
+            team; the dashed line is a .500 season (41 wins).{compPath ? " Focus shows the sim's projected wins as a dashed line." : " Tap one team to compare it against the sim's line."}
+          </>
+        ) : (
+          <>
+            {metricLong} after each night&rsquo;s games, one line per team
+            {activeMetric === "wins" ? "; the dashed line is a .500 season (41 wins)" : ""}.
+            {compPath ? " The dashed line beside the focused team is its raw record pace." : ""} The step each line
+            takes in late October lands on that team&rsquo;s third game, when the model first lets this season&rsquo;s
+            results count.
+          </>
+        )}{" "}
+        Each team&rsquo;s own line, with its 80% range, is on its{" "}
         <Link href="/hoops/sim/teams" className="text-cat-hoops hover:text-cream">
           team page
         </Link>

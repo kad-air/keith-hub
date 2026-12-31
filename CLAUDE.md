@@ -1514,8 +1514,13 @@ whose `generated_at` differs from the stored one still falls through to the writ
 
 **The page.** East and West tables in `ProjectionTable.tsx`, the `/hoops/standings` shape, ordered
 by **projected wins** (`orderForTable`/`conferenceTable` in the pure module — the page and the table
-never sort on their own, asserted): W-L now, Proj (one decimal), the 80% win band, Playoffs, Title;
-Play-in, Conf F and Finals fold away below `sm`. "as of <date>" from the sender's `as_of_date`, then
+never sort on their own, asserted): W-L now, Proj (one decimal), vs Pace, the 80% win band, Playoffs,
+Title; vs Pace, Play-in, Conf F and Finals fold away below `sm`. A **Sim | Record pace** model
+switcher (`?model=pace`, pure helpers in `lib/hoops/projections.ts`: `paceProjection`, `simVsPace`,
+`orderForPaceTable`, `conferencePaceTable`, `paceComparisonLine`) adds the raw win-percentage baseline
+(`wins ÷ (wins + losses) × 82`, `null` at 0-0, no playoff/title odds, no wire change in `hoops-sim`),
+overlays a dashed comparison line on focused teams in `LeagueProjectionTrend` and a dotted pace line
+plus summary sentence on `TeamProjection`. "as of <date>" from the sender's `as_of_date`, then
 what it is ("Simulated N times from the standings after the games of <date>…", the sender's
 `method` verbatim), how to read the columns, and that the rules under 6th/10th are by projected
 wins only. Honest empty state when nothing has been received. The tab sits between Standings and

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { fmtAsOf, fmtPct, fmtProjRecord, fmtWinRange } from "@/lib/hoops/projections";
+import { fmtAsOf, fmtPct, fmtProjRecord, fmtWinRange, paceComparisonLine } from "@/lib/hoops/projections";
 import { trendChart, trendSummary, trendVerdict } from "@/lib/hoops/projectionHistory";
 import type { TrendPoint } from "@/lib/hoops/projectionHistory";
 import type { ProjectionMeta } from "@/lib/hoops/projectionStore";
@@ -38,6 +38,8 @@ export default function TeamProjection({
   const summary = trendSummary(trend);
   const chart = summary ? trendChart(trend) : null;
   const last = trend[trend.length - 1];
+  const paceLineText = current ? paceComparisonLine(current) : null;
+  const clipId = `team-proj-clip-${tri}`;
 
   return (
     <section className="mt-8" aria-label="Season projection">
@@ -55,6 +57,10 @@ export default function TeamProjection({
           <Stat label="Playoffs" value={fmtPct(current.playoff_pct)} sub={`${fmtPct(current.top6_pct)} top 6`} />
           <Stat label="Title" value={fmtPct(current.title_pct)} sub={`${fmtPct(current.finals_pct)} Finals`} />
         </div>
+      )}
+
+      {paceLineText && (
+        <p className="mt-3 font-mono text-meta text-cream-dim">{paceLineText}</p>
       )}
 
       {summary && chart ? (
@@ -86,6 +92,11 @@ export default function TeamProjection({
                   className="absolute inset-0 h-full w-full overflow-visible"
                   aria-hidden
                 >
+                  <defs>
+                    <clipPath id={clipId}>
+                      <rect x="0" y="0" width="100" height="100" />
+                    </clipPath>
+                  </defs>
                   {chart.yTicks.map((t) => (
                     <line
                       key={t.label}
@@ -98,25 +109,38 @@ export default function TeamProjection({
                       vectorEffect="non-scaling-stroke"
                     />
                   ))}
-                  <path d={chart.band} className="fill-cat-hoops/15" />
-                  <line
-                    x1="0"
-                    x2="100"
-                    y1={chart.startY}
-                    y2={chart.startY}
-                    className="stroke-cream-dimmer"
-                    strokeWidth="1"
-                    strokeDasharray="3 3"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                  <path
-                    d={chart.line}
-                    fill="none"
-                    className="stroke-cat-hoops"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                    vectorEffect="non-scaling-stroke"
-                  />
+                  <g clipPath={`url(#${clipId})`}>
+                    <path d={chart.band} className="fill-cat-hoops/15" />
+                    <line
+                      x1="0"
+                      x2="100"
+                      y1={chart.startY}
+                      y2={chart.startY}
+                      className="stroke-cream-dimmer"
+                      strokeWidth="1"
+                      strokeDasharray="3 3"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    {chart.paceLine && (
+                      <path
+                        d={chart.paceLine}
+                        fill="none"
+                        className="stroke-cream-dim/70"
+                        strokeWidth="1.5"
+                        strokeDasharray="2 3"
+                        strokeLinejoin="round"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    )}
+                    <path
+                      d={chart.line}
+                      fill="none"
+                      className="stroke-cat-hoops"
+                      strokeWidth="2"
+                      strokeLinejoin="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </g>
                 </svg>
                 {/* tonight's point, as HTML so it stays round */}
                 <span
@@ -142,8 +166,8 @@ export default function TeamProjection({
           <p className="mt-2 text-meta text-cream-dimmer">
             Projected wins after each night&rsquo;s games, from {fmtAsOf(summary.first.date)} to{" "}
             {fmtAsOf(summary.last.date)}; the shaded band is the 80% range, and the dashed line is where
-            the projection started. A line climbing above it means {tri} has been winning more than its
-            ratings said it would.
+            the projection started{chart.paceLine ? "; the dotted line is raw record pace" : ""}. A line
+            climbing above it means {tri} has been winning more than its ratings said it would.
             {summary.rebuiltThrough && (
               <>
                 {" "}
