@@ -2551,7 +2551,7 @@ The login/logout `POST` handlers (`app/api/auth/{login,logout}/route.ts`) must r
 
 ## Money section (`/money/*`)
 
-Native Next.js port of the `~/Code/money` household debt-paydown dashboard (5 primary tabs: Overview, Calendar, Days, Plan, Scenarios — plus compact Status tab; legacy routes `/money/stock`, `/money/cushion`, `/money/ahead`, `/money/how` redirect cleanly).
+Native Next.js port of the `~/Code/money` household debt-paydown dashboard (6 primary tabs: Overview, Calendar, Days, Plan, Scenarios, College — plus compact Status tab; legacy routes `/money/stock`, `/money/cushion`, `/money/ahead`, `/money/how` redirect cleanly).
 
 - **Information design:** Overview is strictly the near-term check-in (balances, health light, next vest split, current month spending, next up). The 2026–2034 `Debt & Cash` chart, payoff order, card strategy (with collapsible comparison table), and Timeline (`#timeline`) live on `/money/plan`. What-if tools (`NTRA price | Cushion runway`) live under `/money/scenarios`. Monarch live connection, data check, and concise model specs live on `/money/status`.
 
@@ -2560,7 +2560,7 @@ Native Next.js port of the `~/Code/money` household debt-paydown dashboard (5 pr
 - **Live Monarch balances:** Server-side OAuth 2.0 DCR + PKCE (`S256`) + `mcp:read` only against `https://api.monarch.com/mcp`, stored in the `kv` table. `lib/money/monarchPure.ts` enforces a 2-tool allowlist (`GetAccounts`, `GetConnectionHealth`). `lib/money/liveMerge.ts` hashes live account IDs on the fly to join by `id_hash` and caches responses for 5 minutes.
 - **Smart Web Push alerts (`lib/money/alerts.ts`, `lib/money/tick.ts`, `/api/money/alerts*`):** Exception-only push notifications triggered from `lib/fetcher.ts` and `POST /api/money/import` (single in-flight guard, `America/Denver` quiet hours default before 8 AM). Covers 5 rules: Fidelity dip, vest Day 3 & 4, promo expiry (90/30/7d), stale Monarch sync, and data check / refresh health (+ recovery). Multi-alert batches collapse into one digest push. Configurable on `/money/status`.
 - **Forecast vs. Actuals:** `money/accuracy.py` (in `~/Code/money`) scores immutable ledger snapshots against completed month-end actuals at `+1`, `+3`, and `+6` month horizons and ships as `accuracy` in `dashboard.json`. Validated in `lib/money/validate.ts` and displayed on `/money/status`.
-- **Kids' College:** `money/college.py` (in `~/Code/money`) models 4 kids (generic labels `Kid 1`–`Kid 4`, 2030–2044) starting after consumer debt hits `$0`, with Utah my529 cap contributions + Fidelity cash-flow baked into the base Plan. Validated in `lib/money/validate.ts` and displayed on `/money/plan` (with collapsible year-by-year and cost-tier tables).
+- **Kids' College & Kim's MSW (`/money/college`):** Combines Kim's MSW (2026–2028 loans + post-grad income ramp) and 4 kids' college (generic labels `Kid 1`–`Kid 4`, 2030–2044) with a shared 2026–2044 overlap timeline, stacked annual Fidelity outflow & my529 balance chart, and interactive cost-tier switcher (`Utah in-state | WUE | Private`). `/money/plan` shows a dashed `"without college"` cash reference line (2029–2034) and links directly to `/money/college`.
 - **NTRA quote:** `GET /api/money/quote` (`lib/money/quote.ts`) fetches Yahoo Finance (fallback Stooq) with a 60s cache for the Stock page Reset button.
 - **Purity & gates:** `lib/money/view.ts` imports only `./types.ts` (client-safe). `npm run check:money` (in `prebuild`) checks schema, leak guards, live merge, pure Monarch allowlist, and synthetic `money-fixture/dashboard.json`.
 

@@ -415,9 +415,13 @@ export interface MoneyCollegeTier {
   total_cost: number;
   from_529: number;
   from_cash: number;
+  contributions?: number;
+  growth?: number;
   total_from_fidelity: number;
   peak_year_outflow: number;
   utah_credit: number;
+  kids?: MoneyCollegeKid[];
+  years?: MoneyCollegeYear[];
 }
 
 export interface MoneyCollegeTotals {
@@ -442,6 +446,7 @@ export interface MoneyCollegeBlock {
   horizon_cash_without: number;
   horizon_outflow: number;
   horizon_529_balance: number;
+  without_cash?: Array<[string, number]>;
   kids: MoneyCollegeKid[];
   years: MoneyCollegeYear[];
   totals: MoneyCollegeTotals;

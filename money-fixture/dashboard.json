@@ -248,6 +248,10 @@
     "horizon_cash_without": 28000,
     "horizon_outflow": 10000,
     "horizon_529_balance": 10800,
+    "without_cash": [
+      ["2028-06", 22000],
+      ["2028-12", 28000]
+    ],
     "kids": [
       {
         "label": "Kid 1",
@@ -308,9 +312,110 @@
         "total_cost": 250000,
         "from_529": 65000,
         "from_cash": 185000,
+        "contributions": 55000,
+        "growth": 10000,
         "total_from_fidelity": 240000,
         "peak_year_outflow": 45000,
-        "utah_credit": 2447.5
+        "utah_credit": 2447.5,
+        "kids": [
+          {
+            "label": "Kid 1",
+            "born": "2012-06-01",
+            "start_year": 2030,
+            "end_year": 2034,
+            "total_cost": 120000,
+            "from_529": 25000,
+            "from_cash": 95000,
+            "contributions": 22000,
+            "growth": 3000,
+            "utah_credit": 979,
+            "peak_529": 12000,
+            "end_529": 0
+          },
+          {
+            "label": "Kid 2",
+            "born": "2014-12-09",
+            "start_year": 2032,
+            "end_year": 2036,
+            "total_cost": 130000,
+            "from_529": 40000,
+            "from_cash": 90000,
+            "contributions": 33000,
+            "growth": 7000,
+            "utah_credit": 1468.5,
+            "peak_529": 22000,
+            "end_529": 0
+          }
+        ],
+        "years": [
+          {
+            "year": 2029,
+            "kids_in_school": 0,
+            "billed": 0,
+            "contrib": 10000,
+            "from_529": 0,
+            "from_cash": 0,
+            "total_from_fidelity": 10000,
+            "utah_credit": 445,
+            "bal_529": 10800
+          }
+        ]
+      },
+      {
+        "label": "Out-of-state / WUE public",
+        "annual_cost": 42000,
+        "base": false,
+        "total_cost": 400000,
+        "from_529": 65000,
+        "from_cash": 335000,
+        "contributions": 55000,
+        "growth": 10000,
+        "total_from_fidelity": 390000,
+        "peak_year_outflow": 75000,
+        "utah_credit": 2447.5,
+        "kids": [
+          {
+            "label": "Kid 1",
+            "born": "2012-06-01",
+            "start_year": 2030,
+            "end_year": 2034,
+            "total_cost": 190000,
+            "from_529": 25000,
+            "from_cash": 165000,
+            "contributions": 22000,
+            "growth": 3000,
+            "utah_credit": 979,
+            "peak_529": 12000,
+            "end_529": 0
+          },
+          {
+            "label": "Kid 2",
+            "born": "2014-12-09",
+            "start_year": 2032,
+            "end_year": 2036,
+            "total_cost": 210000,
+            "from_529": 40000,
+            "from_cash": 170000,
+            "contributions": 33000,
+            "growth": 7000,
+            "utah_credit": 1468.5,
+            "peak_529": 22000,
+            "end_529": 0
+          }
+        ],
+        "years": [
+          {
+            "year": 2029,
+            "kids_in_school": 0,
+            "billed": 0,
+            "contrib": 10000,
+            "from_529": 0,
+            "from_cash": 0,
+            "total_from_fidelity": 10000,
+            "utah_credit": 445,
+            "bal_529": 10800
+          }
+        ]
       }
     ]
   }

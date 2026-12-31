@@ -24,6 +24,7 @@ const ROUTES = [
   { path: "/money/plan", landmark: "Debt & Cash" },
   { path: "/money/scenarios?view=ntra", landmark: "NTRA Sensitivity" },
   { path: "/money/scenarios?view=cushion", landmark: "Cushion & Runway" },
+  { path: "/money/college", landmark: "Household Education" },
   { path: "/money/status", landmark: "Model specs" },
 ];
 

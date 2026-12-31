@@ -23,6 +23,7 @@ export const PRIMARY_MONEY_TABS: MoneyTab[] = [
   { key: "days", label: "Days", href: "/money/days" },
   { key: "plan", label: "Plan", href: "/money/plan" },
   { key: "scenarios", label: "Scenarios", href: "/money/scenarios" },
+  { key: "college", label: "College", href: "/money/college" },
 ];
 
 export default function MoneyNav({ active }: { active: string }) {
@@ -31,6 +32,7 @@ export default function MoneyNav({ active }: { active: string }) {
 
   const tabs = PRIMARY_MONEY_TABS.filter((t) => {
     if (t.key === "scenarios" && model && !model.stock && !model.cushion) return false;
+    if (t.key === "college" && model && !model.college && !model.inputs?.kim_loans) return false;
     return true;
   });
 

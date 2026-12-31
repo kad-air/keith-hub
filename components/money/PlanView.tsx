@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMoney } from "./MoneyProvider";
@@ -93,7 +94,19 @@ export default function PlanView() {
   const T0 = chartPoints[0]?.t.getTime() ?? 0;
   const T1 = chartPoints[chartPoints.length - 1]?.t.getTime() ?? 1;
   const x = (t: number) => margin.l + ((t - T0) / Math.max(1, T1 - T0)) * pw;
-  const hiVal = Math.max(1, ...chartPoints.map((p) => Math.max(p.debt, p.cash)), liveDebt ?? 0);
+  const withoutCollegePoints = (model.college?.without_cash ?? []).map(([m, cash]) => ({
+    m,
+    t: monthEnd(m),
+    cash,
+  }));
+  const withoutCollegeMap = new Map(withoutCollegePoints.map((p) => [p.m, p.cash]));
+
+  const hiVal = Math.max(
+    1,
+    ...chartPoints.map((p) => Math.max(p.debt, p.cash)),
+    ...withoutCollegePoints.map((p) => p.cash),
+    liveDebt ?? 0,
+  );
   const step = niceStep(hiVal, narrow ? 3 : 4);
   const topVal = Math.ceil(hiVal / step) * step;
   const botVal = Math.min(0, 1.15 * Math.min(0, ...chartPoints.map((p) => p.cash)));
@@ -112,6 +125,9 @@ export default function PlanView() {
   }
   const debtLine = chartPoints.map((p) => `${x(p.t.getTime())},${y(p.debt)}`).join(" ");
   const cashLine = chartPoints.map((p) => `${x(p.t.getTime())},${y(p.cash)}`).join(" ");
+  const withoutLine = withoutCollegePoints
+    .map((p) => `${x(p.t.getTime())},${y(p.cash)}`)
+    .join(" ");
   const hoverPt = hoverIdx != null ? chartPoints[hoverIdx] : null;
   const hoverMo = hoverPt?.m ? series.months.get(hoverPt.m) : null;
   const pickNearest = (clientX: number, rect: DOMRect) => {
@@ -262,6 +278,12 @@ export default function PlanView() {
               <span className="inline-block h-0.5 w-4 bg-[var(--money-cash)]" />
               Fidelity
             </span>
+            {withoutCollegePoints.length > 1 && (
+              <span className="flex items-center gap-1.5 text-cream-dimmer">
+                <span className="inline-block h-0 w-4 border-t border-dashed border-[var(--money-cash)]/50" />
+                without college
+              </span>
+            )}
           </div>
         </div>
 
@@ -337,6 +359,17 @@ export default function PlanView() {
                 strokeWidth={2.25}
                 strokeLinejoin="round"
               />
+              {withoutCollegePoints.length > 1 && (
+                <polyline
+                  points={withoutLine}
+                  fill="none"
+                  stroke="var(--money-cash)"
+                  strokeOpacity={0.45}
+                  strokeWidth={1.5}
+                  strokeDasharray="4 4"
+                  strokeLinejoin="round"
+                />
+              )}
               {model.free && (() => {
                 const xf = x(monthEnd(model.free).getTime());
                 const right = xf < W * 0.62;
@@ -495,6 +528,14 @@ export default function PlanView() {
                   <span className="text-cream-dim">Fidelity</span>
                   <span className="text-cream">{num(hoverPt.cash)}</span>
                 </div>
+                {hoverPt.m && withoutCollegeMap.has(hoverPt.m) && (
+                  <div className="flex justify-between gap-4">
+                    <span className="text-cream-dimmer">w/o college</span>
+                    <span className="text-cream-dimmer">
+                      {num(withoutCollegeMap.get(hoverPt.m)!)}
+                    </span>
+                  </div>
+                )}
                 {hoverMo && (
                   <div className="flex justify-between gap-4">
                     <span className="text-cream-dim">Low</span>
@@ -1131,187 +1172,30 @@ export default function PlanView() {
         </SectionBand>
       )}
 
-      {/* Kids' College (2029–2044, baked into base Plan after debt-free) */}
+      {/* Kids' College concise callout -> dedicated /money/college page */}
       {model.college && (
         <SectionBand id="college" className="mt-8 scroll-mt-16">
-          <h3 className="font-display text-xl font-bold text-cream">Kids&apos; College</h3>
-          <p className="mt-1 font-mono text-[11px] text-cream-dimmer">
-            Utah in-state public ({num(model.college.annual_cost)}/yr,{" "}
-            {Math.round(model.college.tuition_inflation * 100)}% infl.) · starts{" "}
-            {monthShort(model.college.start_from, "2044-12")} after debt-free · my529 cap +
-            Fidelity cash-flow
-          </p>
-
-          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="border border-rule bg-ink-raised/30 p-3">
-              <div className="font-mono text-[10px] uppercase tracking-kicker text-cream-dimmer">
-                Total ({model.college.kids[0]?.start_year ?? ""}–{model.college.end_year})
-              </div>
-              <div className="mt-1 font-display text-xl font-bold tabular-nums text-cream">
-                {num(model.college.totals.total_cost)}
-              </div>
-              <div className="text-[11px] text-cream-dimmer">
-                {model.college.kids.length} kids × 4 yrs
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display text-xl font-bold text-cream">Kids&apos; College</h3>
+              <p className="mt-1 text-xs text-cream-dim">
+                Total <span className="tabular-nums text-cream">{num(model.college.totals.total_cost)}</span>{" "}
+                ({model.college.kids[0]?.start_year ?? ""}–{model.college.end_year}) · my529{" "}
+                <span className="tabular-nums text-[var(--money-cash)]">{num(model.college.totals.from_529)}</span>{" "}
+                · Cash-flow{" "}
+                <span className="tabular-nums text-cream">{num(model.college.totals.from_cash)}</span>{" "}
+                · {monthShort(model.horizon, model.horizon)} Fidelity{" "}
+                <span className="tabular-nums text-cream">{num(model.college.horizon_cash_with)}</span>{" "}
+                (vs <span className="tabular-nums">{num(model.college.horizon_cash_without)}</span> without)
+              </p>
             </div>
-            <div className="border border-rule bg-ink-raised/30 p-3">
-              <div className="font-mono text-[10px] uppercase tracking-kicker text-cream-dimmer">
-                From my529
-              </div>
-              <div className="mt-1 font-display text-xl font-bold tabular-nums text-[var(--money-cash)]">
-                {num(model.college.totals.from_529)}
-              </div>
-              <div className="text-[11px] text-cream-dimmer">
-                incl. {num(model.college.totals.growth)} growth
-              </div>
-            </div>
-            <div className="border border-rule bg-ink-raised/30 p-3">
-              <div className="font-mono text-[10px] uppercase tracking-kicker text-cream-dimmer">
-                Cash-flow
-              </div>
-              <div className="mt-1 font-display text-xl font-bold tabular-nums text-cream">
-                {num(model.college.totals.from_cash)}
-              </div>
-              <div className="text-[11px] text-cream-dimmer">Aug / Jan bills</div>
-            </div>
-            <div className="border border-rule bg-ink-raised/30 p-3">
-              <div className="font-mono text-[10px] uppercase tracking-kicker text-cream-dimmer">
-                Utah tax credits
-              </div>
-              <div className="mt-1 font-display text-xl font-bold tabular-nums text-[var(--money-cash)]">
-                {num(model.college.totals.utah_credit)}
-              </div>
-              <div className="text-[11px] text-cream-dimmer">
-                {(model.college.utah_credit_rate * 100).toFixed(2)}% my529 credit
-              </div>
-            </div>
+            <Link
+              href="/money/college"
+              className="whitespace-nowrap border border-cat-money/60 bg-cat-money/10 px-3 py-1.5 font-mono text-[11px] uppercase tracking-kicker text-cat-money transition-colors hover:bg-cat-money/20"
+            >
+              College &amp; Kim&apos;s MSW →
+            </Link>
           </div>
-
-          <p className="mt-3 text-xs text-cream-dim">
-            By {monthShort(model.horizon, model.horizon)}: Fidelity{" "}
-            <span className="font-semibold tabular-nums text-cream">
-              {num(model.college.horizon_cash_with)}
-            </span>{" "}
-            (vs{" "}
-            <span className="tabular-nums text-cream">
-              {num(model.college.horizon_cash_without)}
-            </span>{" "}
-            without college) +{" "}
-            <span className="font-semibold tabular-nums text-[var(--money-cash)]">
-              {num(model.college.horizon_529_balance)}
-            </span>{" "}
-            in my529 balances.
-          </p>
-
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[460px] border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-cream text-cream-dimmer">
-                  <th className="py-1.5 pr-3 text-left font-medium">Kid</th>
-                  <th className="px-2 py-1.5 text-left font-medium">Years</th>
-                  <th className="px-2 py-1.5 text-right font-medium">Total cost</th>
-                  <th className="px-2 py-1.5 text-right font-medium">From 529</th>
-                  <th className="px-2 py-1.5 text-right font-medium">Cash-flow</th>
-                  <th className="py-1.5 pl-2 text-right font-medium">Peak 529</th>
-                </tr>
-              </thead>
-              <tbody>
-                {model.college.kids.map((k) => (
-                  <tr key={k.label} className="border-b border-rule tabular-nums text-cream-dim">
-                    <td className="py-1.5 pr-3 font-medium text-cream">{k.label}</td>
-                    <td className="px-2 py-1.5 text-left font-mono text-[11px] text-cream-dimmer">
-                      {k.start_year}–{k.end_year}
-                    </td>
-                    <td className="px-2 py-1.5 text-right text-cream">{num(k.total_cost)}</td>
-                    <td className="px-2 py-1.5 text-right text-[var(--money-cash)]">
-                      {num(k.from_529)}
-                    </td>
-                    <td className="px-2 py-1.5 text-right">{num(k.from_cash)}</td>
-                    <td className="py-1.5 pl-2 text-right">{num(k.peak_529)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <details className="mt-3 text-xs">
-            <summary className="cursor-pointer py-1 font-mono uppercase tracking-kicker text-cream-dim hover:text-cream">
-              Year by year ({model.college.years[0]?.year ?? ""}–{model.college.end_year})
-            </summary>
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full min-w-[520px] border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-cream text-cream-dimmer">
-                    <th className="py-1.5 pr-2 text-left font-medium">Year</th>
-                    <th className="px-2 py-1.5 text-right font-medium">Kids</th>
-                    <th className="px-2 py-1.5 text-right font-medium">Billed</th>
-                    <th className="px-2 py-1.5 text-right font-medium">my529 in</th>
-                    <th className="px-2 py-1.5 text-right font-medium">Cash-flow</th>
-                    <th className="px-2 py-1.5 text-right font-medium">Total out</th>
-                    <th className="py-1.5 pl-2 text-right font-medium">529 bal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {model.college.years.map((y) => (
-                    <tr key={y.year} className="border-b border-rule tabular-nums text-cream-dim">
-                      <td className="py-1.5 pr-2 font-medium text-cream">{y.year}</td>
-                      <td className="px-2 py-1.5 text-right">{y.kids_in_school}</td>
-                      <td className="px-2 py-1.5 text-right">{y.billed > 0 ? num(y.billed) : "—"}</td>
-                      <td className="px-2 py-1.5 text-right">{num(y.contrib)}</td>
-                      <td className="px-2 py-1.5 text-right">
-                        {y.from_cash > 0 ? num(y.from_cash) : "—"}
-                      </td>
-                      <td className="px-2 py-1.5 text-right font-medium text-cream">
-                        {num(y.total_from_fidelity)}
-                      </td>
-                      <td className="py-1.5 pl-2 text-right text-[var(--money-cash)]">
-                        {num(y.bal_529)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-
-          {model.college.tiers.length > 0 && (
-            <details className="mt-2 text-xs">
-              <summary className="cursor-pointer py-1 font-mono uppercase tracking-kicker text-cream-dim hover:text-cream">
-                Cost tiers compared
-              </summary>
-              <div className="mt-2 overflow-x-auto">
-                <table className="w-full min-w-[500px] border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-cream text-cream-dimmer">
-                      <th className="py-1.5 pr-3 text-left font-medium">Tier</th>
-                      <th className="px-2 py-1.5 text-right font-medium">Per year</th>
-                      <th className="px-2 py-1.5 text-right font-medium">Total cost</th>
-                      <th className="px-2 py-1.5 text-right font-medium">From 529</th>
-                      <th className="px-2 py-1.5 text-right font-medium">Cash-flow</th>
-                      <th className="py-1.5 pl-2 text-right font-medium">Peak yr out</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {model.college.tiers.map((t) => (
-                      <tr
-                        key={t.label}
-                        className={`border-b border-rule tabular-nums ${
-                          t.base ? "font-semibold text-cream" : "text-cream-dim"
-                        }`}
-                      >
-                        <td className="py-1.5 pr-3 text-left">{t.label}</td>
-                        <td className="px-2 py-1.5 text-right">{num(t.annual_cost)}</td>
-                        <td className="px-2 py-1.5 text-right">{num(t.total_cost)}</td>
-                        <td className="px-2 py-1.5 text-right">{num(t.from_529)}</td>
-                        <td className="px-2 py-1.5 text-right">{num(t.from_cash)}</td>
-                        <td className="py-1.5 pl-2 text-right">{num(t.peak_year_outflow)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          )}
         </SectionBand>
       )}
 
