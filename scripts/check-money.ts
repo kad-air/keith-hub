@@ -18,6 +18,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
+import {
+  getMoneyAlertConfig,
+  getMoneyAlertLog,
+  saveMoneyAlertConfig,
+  settleMoneyAlerts,
+} from "../lib/money/alerts.ts";
+import type { PushPayload } from "../lib/money/alerts.ts";
 import { isImportAuthorized } from "../lib/money/auth.ts";
 import {
   buildLiveOverlay,
@@ -305,4 +312,211 @@ assert.throws(
 );
 assert.throws(() => validateMonarchTokenPayload({ ...validTokenPayload, refreshToken: "" }), /refreshToken/);
 
-console.log("check:money OK (fixture, leaks, arithmetic, quotes, liveMerge, monarchPure, sqlite, auth, view, tokenUpload)");
+// 11. Accuracy validation (tampered debt_diff / net_diff rejected)
+assert.ok(
+  validateMoneyModel({
+    ...fixture,
+    accuracy: {
+      ...fixture.accuracy!,
+      months: [{ ...fixture.accuracy!.months[0], debt_diff: -999 }],
+    },
+  }).some((p) => p.includes("debt_diff mismatch")),
+  "must reject tampered accuracy.months[0].debt_diff",
+);
+assert.ok(
+  validateMoneyModel({
+    ...fixture,
+    accuracy: {
+      ...fixture.accuracy!,
+      months: [{ ...fixture.accuracy!.months[0], net_diff: 12345 }],
+    },
+  }).some((p) => p.includes("net_diff mismatch")),
+  "must reject tampered accuracy.months[0].net_diff",
+);
+
+// 12. Smart Web Push alerts (temp SQLite + mock PushFn — never reaches a real device)
+async function testAlerts() {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
+    const sent: PushPayload[] = [];
+    const push = async (p: PushPayload) => {
+      sent.push(p);
+      return true;
+    };
+    const mkStored = (model: MoneyReadModel, pushedAt = "2026-12-31T15:00:00Z") => ({
+      asOf: model.as_of,
+      generatedAt: model.generated,
+      contentHash: "a".repeat(64),
+      pushedAt,
+      model,
+    });
+    const baseModel: MoneyReadModel = {
+      ...fixture,
+      checking: { ...fixture.checking!, balance: 12000, synced: "2026-12-31T14:00:00Z" },
+      debts: fixture.debts.map((d) => ({ ...d, synced: "2026-12-31T14:00:00Z", promo_end: null })),
+      days: { ...fixture.days, start: "2026-12-31", cash: [12000, 12000, 12000] },
+      events: [],
+      check: { ok: 10, warn: 0, fail: 0, fails: [], exit: 0 },
+    };
+
+    // Isolate cashDip rule for sub-tests a-c so older fixture synced timestamps don't interfere
+    saveMoneyAlertConfig(db, {
+      enabled: true,
+      rules: { cashDip: true, vestAction: false, promoExpiry: false, appleStale: false, dataHealth: false },
+    });
+
+    // a) Quiet hours hold (7:00 AM MT = 14:00Z in winter) then 8:00 AM MT delivery
+    const dipModel: MoneyReadModel = {
+      ...baseModel,
+      days: { ...baseModel.days, cash: [12000, 7200, 9000] },
+    };
+    const held = await settleMoneyAlerts(db, mkStored(dipModel, "2026-12-31T14:00:00Z"), push, {
+      now: new Date("2026-12-31T14:00:00Z"),
+    });
+    assert.equal(held.reason, "held-quiet");
+    assert.equal(sent.length, 0);
+
+    const delivered = await settleMoneyAlerts(db, mkStored(dipModel, "2026-12-31T14:00:00Z"), push, {
+      now: new Date("2026-12-31T15:05:00Z"),
+    });
+    assert.equal(delivered.reason, "sent");
+    assert.equal(sent.length, 1);
+    assert.ok(sent[0].title.includes("Fidelity dip"));
+
+    // b) Cooldown blocks same level, $500 worse re-triggers, hysteresis holds clear until +$250
+    const sameDip = await settleMoneyAlerts(db, mkStored(dipModel, "2027-01-01T15:00:00Z"), push, {
+      now: new Date("2027-01-01T15:05:00Z"),
+    });
+    assert.equal(sameDip.reason, "none");
+
+    const worseDip: MoneyReadModel = {
+      ...dipModel,
+      days: { ...dipModel.days, cash: [12000, 6600, 9000] },
+    };
+    const refired = await settleMoneyAlerts(db, mkStored(worseDip, "2027-01-01T15:00:00Z"), push, {
+      now: new Date("2027-01-01T15:10:00Z"),
+    });
+    assert.equal(refired.reason, "sent");
+    assert.equal(sent.length, 2);
+
+    // 7d cooldown re-triggers
+    const worseDipDay9: MoneyReadModel = {
+      ...worseDip,
+      days: { ...worseDip.days, start: "2027-01-09", cash: [12000, 6600, 9000] },
+    };
+    const after7d = await settleMoneyAlerts(db, mkStored(worseDipDay9, "2027-01-09T15:00:00Z"), push, {
+      now: new Date("2027-01-09T15:05:00Z"),
+    });
+    assert.equal(after7d.reason, "sent");
+
+    // 8100 is above 8000 but inside $250 hysteresis -> stays remembered, does not re-fire on bounce back to 7500
+    const nearClear: MoneyReadModel = {
+      ...baseModel,
+      checking: { ...baseModel.checking!, balance: 8100 },
+      days: { ...baseModel.days, start: "2027-01-09", cash: [8100, 8100] },
+    };
+    await settleMoneyAlerts(db, mkStored(nearClear, "2027-01-09T16:00:00Z"), push, {
+      now: new Date("2027-01-09T16:05:00Z"),
+    });
+    const bounceDown: MoneyReadModel = {
+      ...nearClear,
+      checking: { ...nearClear.checking!, balance: 7500 },
+      days: { ...nearClear.days, cash: [7500, 7500] },
+    };
+    const noBounce = await settleMoneyAlerts(db, mkStored(bounceDown, "2027-01-09T16:00:00Z"), push, {
+      now: new Date("2027-01-09T16:10:00Z"),
+    });
+    assert.equal(noBounce.reason, "none", "hysteresis must suppress minor dip rebound");
+
+    // Full clear (>= 8250) removes state so a later dip triggers immediately
+    const fullyClear: MoneyReadModel = {
+      ...baseModel,
+      checking: { ...baseModel.checking!, balance: 9000 },
+      days: { ...baseModel.days, start: "2027-01-09", cash: [9000, 9000] },
+    };
+    await settleMoneyAlerts(db, mkStored(fullyClear, "2027-01-09T17:00:00Z"), push, {
+      now: new Date("2027-01-09T17:05:00Z"),
+    });
+
+    // c) Master enabled=false holds everything
+    saveMoneyAlertConfig(db, { enabled: false });
+    const dipDay10: MoneyReadModel = {
+      ...dipModel,
+      days: { ...dipModel.days, start: "2027-01-10", cash: [12000, 7200, 9000] },
+    };
+    const offRes = await settleMoneyAlerts(db, mkStored(dipDay10, "2027-01-10T15:00:00Z"), push, {
+      now: new Date("2027-01-10T15:05:00Z"),
+    });
+    assert.equal(offRes.reason, "alerts-off");
+    saveMoneyAlertConfig(db, { enabled: true });
+    assert.equal(getMoneyAlertConfig(db).enabled, true);
+
+    // d) Vest Day 3 & Day 4, Promo 90/30/7d, Stale sync 3d cooldown, Check fail + recovery, Pipeline stale + digest
+    saveMoneyAlertConfig(db, {
+      enabled: true,
+      rules: { cashDip: true, vestAction: true, promoExpiry: true, appleStale: true, dataHealth: true },
+    });
+    const comboModel: MoneyReadModel = {
+      ...baseModel,
+      as_of: "2027-03-04",
+      checking: { ...baseModel.checking!, synced: "2027-03-04T12:00:00Z" },
+      days: { ...baseModel.days, start: "2027-03-04", cash: [12000, 12000] },
+      debts: [
+        { ...baseModel.debts[0], promo_end: "2027-05-01", rate_now: 0, apr: 22, synced: "2027-02-28T10:00:00Z" },
+        { ...baseModel.debts[1], synced: "2027-03-04T12:00:00Z" },
+        { ...baseModel.debts[2], synced: null },
+      ],
+      events: [{ date: "2027-03-01", what: "Grant vest", amount: 8000, cash: "2027-03-04", pay: "2027-03-05" }],
+      payments: [{ month: "2027-03", day: "2027-03-05", days: [["2027-03-05", 5000]], refill: 0, kept: 0, to: [["Card Alpha", 5000, false]] }],
+      check: { ok: 8, warn: 0, fail: 1, fails: ["T-Mobile missing"], exit: 1 },
+    };
+    const countBeforeCombo = sent.length;
+    const digest = await settleMoneyAlerts(db, mkStored(comboModel, "2027-03-03T08:00:00Z"), push, {
+      now: new Date("2027-03-04T16:00:00Z"), // 32h stale push + vest cash + promo 90d + stale card + check fail
+    });
+    assert.equal(digest.reason, "sent");
+    assert.equal(digest.due, 5);
+    assert.equal(sent.length, countBeforeCombo + 1, "multiple alerts must collapse into one digest");
+    assert.ok(sent[sent.length - 1].title.includes("Money: 5 alerts"));
+
+    // Next day: vest pay day fires, pipeline_stale fires once for new day, check_fail suppressed by cooldown
+    const day2 = await settleMoneyAlerts(db, mkStored(comboModel, "2027-03-03T08:00:00Z"), push, {
+      now: new Date("2027-03-05T16:00:00Z"),
+    });
+    assert.equal(day2.reason, "sent");
+    assert.ok(day2.keys.includes("vest_pay:2027-03-05"));
+    assert.ok(day2.keys.includes("pipeline_stale"));
+    assert.ok(!day2.keys.includes("check_fail"));
+
+    // Promo crosses 30d bucket -> fires again
+    const promo30 = await settleMoneyAlerts(
+      db,
+      mkStored({ ...comboModel, check: { ok: 10, warn: 0, fail: 0, fails: [], exit: 0 } }, "2027-04-05T15:00:00Z"),
+      push,
+      { now: new Date("2027-04-05T16:00:00Z") },
+    );
+    assert.equal(promo30.reason, "sent");
+    assert.ok(promo30.keys.some((k) => k.endsWith(":30d")));
+    assert.ok(promo30.keys.includes("check_fail_recovery"));
+
+    // Promo crosses 7d bucket -> fires again
+    const promo7 = await settleMoneyAlerts(
+      db,
+      mkStored({ ...comboModel, check: { ok: 10, warn: 0, fail: 0, fails: [], exit: 0 } }, "2027-04-26T15:00:00Z"),
+      push,
+      { now: new Date("2027-04-26T16:00:00Z") },
+    );
+    assert.equal(promo7.reason, "sent");
+    assert.ok(promo7.keys.some((k) => k.endsWith(":7d")));
+
+    // Log recorded entries
+    assert.ok(getMoneyAlertLog(db).length >= 5);
+  } finally {
+    db.close();
+  }
+}
+
+await testAlerts();
+
+console.log("check:money OK (fixture, leaks, arithmetic, quotes, liveMerge, monarchPure, sqlite, auth, view, tokenUpload, accuracy, alerts)");

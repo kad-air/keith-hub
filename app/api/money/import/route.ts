@@ -39,6 +39,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   try {
     const saved = saveMoneyModel(getDb(), { model, contentHash });
+    if (saved.imported) {
+      void import("@/lib/money/tick")
+        .then(({ moneyTick }) => moneyTick())
+        .catch((err) => console.error("[api/money/import] alerts tick failed:", err));
+    }
     return NextResponse.json({
       imported: saved.imported,
       reason: saved.reason,

@@ -709,6 +709,15 @@ async function fetchAllSourcesImpl(db: Database.Database): Promise<FetchSummary>
     console.error("[fetcher] Jobs tick failed:", err);
   }
 
+  // Money: check exception-only alerts (cash dip, vest days, promo expiry,
+  // stale sync, data check health) respecting quiet hours (lib/money/tick.ts).
+  try {
+    const { moneyTick } = await import("@/lib/money/tick");
+    void moneyTick();
+  } catch (err) {
+    console.error("[fetcher] Money tick failed:", err);
+  }
+
   return {
     total: rssFetched + blueskyFetched,
     rss: rssFetched,

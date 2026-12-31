@@ -109,6 +109,53 @@ export function validateMoneyModel(model: unknown): string[] {
     }
   }
 
+  if (m.accuracy !== undefined && m.accuracy !== null) {
+    const acc = m.accuracy as Record<string, unknown>;
+    if (typeof acc !== "object" || Array.isArray(acc)) {
+      problems.push("accuracy must be an object or null");
+    } else {
+      if (typeof acc.days_tracked !== "number" || !Number.isFinite(acc.days_tracked)) {
+        problems.push("accuracy.days_tracked must be a finite number");
+      }
+      if (!Array.isArray(acc.horizons)) {
+        problems.push("accuracy.horizons must be an array");
+      }
+      if (!Array.isArray(acc.months)) {
+        problems.push("accuracy.months must be an array");
+      } else {
+        for (let i = 0; i < acc.months.length; i++) {
+          const row = acc.months[i] as Record<string, unknown>;
+          if (!row || typeof row !== "object") {
+            problems.push(`accuracy.months[${i}] must be an object`);
+            continue;
+          }
+          const reqNums = ["pred_debt", "actual_debt", "debt_diff", "pred_cash", "actual_cash", "cash_diff", "net_diff"];
+          const okNums = reqNums.every((k) => typeof row[k] === "number" && Number.isFinite(row[k]));
+          if (!okNums) {
+            problems.push(`accuracy.months[${i}] has invalid numeric fields`);
+            continue;
+          }
+          const pd = row.pred_debt as number;
+          const ad = row.actual_debt as number;
+          const dd = row.debt_diff as number;
+          const pc = row.pred_cash as number;
+          const ac = row.actual_cash as number;
+          const cd = row.cash_diff as number;
+          const nd = row.net_diff as number;
+          if (Math.abs((ad - pd) - dd) > 0.05) {
+            problems.push(`accuracy.months[${i}].debt_diff mismatch`);
+          }
+          if (Math.abs((ac - pc) - cd) > 0.05) {
+            problems.push(`accuracy.months[${i}].cash_diff mismatch`);
+          }
+          if (Math.abs((cd - dd) - nd) > 0.05) {
+            problems.push(`accuracy.months[${i}].net_diff mismatch`);
+          }
+        }
+      }
+    }
+  }
+
   const leaks = leakProblems(model);
   if (leaks.length > 0) {
     problems.push(`privacy leak detected: ${leaks.slice(0, 6).join("; ")}`);

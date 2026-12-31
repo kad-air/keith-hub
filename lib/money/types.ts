@@ -296,6 +296,91 @@ export interface MoneyInputsBlock {
   };
 }
 
+export interface MoneyAccuracyScore {
+  month: string;
+  forecast_as_of: string;
+  actual_as_of: string;
+  pred_debt: number;
+  actual_debt: number;
+  debt_diff: number;
+  pred_cash: number;
+  actual_cash: number;
+  cash_diff: number;
+  net_diff: number;
+}
+
+export interface MoneyAccuracyHorizon {
+  months: number;
+  label: string;
+  unlocks: string;
+  count: number;
+  median_debt_err: number | null;
+  median_cash_err: number | null;
+  latest: MoneyAccuracyScore | null;
+}
+
+export interface MoneyAccuracyMonth extends MoneyAccuracyScore {
+  lead_days: number;
+  pred_price?: number | null;
+  actual_price?: number | null;
+  pred_free?: string | null;
+  actual_free?: string | null;
+}
+
+export interface MoneyAccuracyBlock {
+  first_as_of: string | null;
+  latest_as_of: string | null;
+  days_tracked: number;
+  free_first: string | null;
+  free_now: string | null;
+  free_shift_months: number | null;
+  horizons: MoneyAccuracyHorizon[];
+  months: MoneyAccuracyMonth[];
+}
+
+export type MoneyAlertRuleKey =
+  | "cashDip"
+  | "vestAction"
+  | "promoExpiry"
+  | "appleStale"
+  | "dataHealth";
+
+export interface MoneyAlertConfig {
+  enabled: boolean;
+  quietUntilHour: number;
+  cashDipThreshold: number;
+  rules: Record<MoneyAlertRuleKey, boolean>;
+}
+
+export interface MoneyAlertCondition {
+  key: string;
+  rule: MoneyAlertRuleKey;
+  title: string;
+  body: string;
+  short: string;
+  url: string;
+  fp: string;
+  value?: number;
+  recovery?: boolean;
+}
+
+export interface MoneyAlertLogEntry {
+  at: string;
+  status: "sent" | "no-subscription" | "test";
+  title: string;
+  body: string;
+  url: string;
+  keys: string[];
+}
+
+export interface MoneyAlertsPayload {
+  config: MoneyAlertConfig;
+  subscribed: boolean;
+  active: MoneyAlertCondition[];
+  log: MoneyAlertLogEntry[];
+  now: string;
+}
+
 export interface MoneyReadModel {
   v: 1;
   as_of: string;
@@ -330,6 +415,7 @@ export interface MoneyReadModel {
   check?: MoneyCheckSummary;
   history?: Array<{ as_of: string; debt: number; cash: number; free: string | null }>;
   first?: { as_of: string; months: Array<[string, number, ...unknown[]]> } | null;
+  accuracy?: MoneyAccuracyBlock | null;
 }
 
 export interface StoredMoneyModel {
