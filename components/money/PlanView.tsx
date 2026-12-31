@@ -1131,6 +1131,190 @@ export default function PlanView() {
         </SectionBand>
       )}
 
+      {/* Kids' College (2029–2044, baked into base Plan after debt-free) */}
+      {model.college && (
+        <SectionBand id="college" className="mt-8 scroll-mt-16">
+          <h3 className="font-display text-xl font-bold text-cream">Kids&apos; College</h3>
+          <p className="mt-1 font-mono text-[11px] text-cream-dimmer">
+            Utah in-state public ({num(model.college.annual_cost)}/yr,{" "}
+            {Math.round(model.college.tuition_inflation * 100)}% infl.) · starts{" "}
+            {monthShort(model.college.start_from, "2044-12")} after debt-free · my529 cap +
+            Fidelity cash-flow
+          </p>
+
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="border border-rule bg-ink-raised/30 p-3">
+              <div className="font-mono text-[10px] uppercase tracking-kicker text-cream-dimmer">
+                Total ({model.college.kids[0]?.start_year ?? ""}–{model.college.end_year})
+              </div>
+              <div className="mt-1 font-display text-xl font-bold tabular-nums text-cream">
+                {num(model.college.totals.total_cost)}
+              </div>
+              <div className="text-[11px] text-cream-dimmer">
+                {model.college.kids.length} kids × 4 yrs
+              </div>
+            </div>
+            <div className="border border-rule bg-ink-raised/30 p-3">
+              <div className="font-mono text-[10px] uppercase tracking-kicker text-cream-dimmer">
+                From my529
+              </div>
+              <div className="mt-1 font-display text-xl font-bold tabular-nums text-[var(--money-cash)]">
+                {num(model.college.totals.from_529)}
+              </div>
+              <div className="text-[11px] text-cream-dimmer">
+                incl. {num(model.college.totals.growth)} growth
+              </div>
+            </div>
+            <div className="border border-rule bg-ink-raised/30 p-3">
+              <div className="font-mono text-[10px] uppercase tracking-kicker text-cream-dimmer">
+                Cash-flow
+              </div>
+              <div className="mt-1 font-display text-xl font-bold tabular-nums text-cream">
+                {num(model.college.totals.from_cash)}
+              </div>
+              <div className="text-[11px] text-cream-dimmer">Aug / Jan bills</div>
+            </div>
+            <div className="border border-rule bg-ink-raised/30 p-3">
+              <div className="font-mono text-[10px] uppercase tracking-kicker text-cream-dimmer">
+                Utah tax credits
+              </div>
+              <div className="mt-1 font-display text-xl font-bold tabular-nums text-[var(--money-cash)]">
+                {num(model.college.totals.utah_credit)}
+              </div>
+              <div className="text-[11px] text-cream-dimmer">
+                {(model.college.utah_credit_rate * 100).toFixed(2)}% my529 credit
+              </div>
+            </div>
+          </div>
+
+          <p className="mt-3 text-xs text-cream-dim">
+            By {monthShort(model.horizon, model.horizon)}: Fidelity{" "}
+            <span className="font-semibold tabular-nums text-cream">
+              {num(model.college.horizon_cash_with)}
+            </span>{" "}
+            (vs{" "}
+            <span className="tabular-nums text-cream">
+              {num(model.college.horizon_cash_without)}
+            </span>{" "}
+            without college) +{" "}
+            <span className="font-semibold tabular-nums text-[var(--money-cash)]">
+              {num(model.college.horizon_529_balance)}
+            </span>{" "}
+            in my529 balances.
+          </p>
+
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[460px] border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-cream text-cream-dimmer">
+                  <th className="py-1.5 pr-3 text-left font-medium">Kid</th>
+                  <th className="px-2 py-1.5 text-left font-medium">Years</th>
+                  <th className="px-2 py-1.5 text-right font-medium">Total cost</th>
+                  <th className="px-2 py-1.5 text-right font-medium">From 529</th>
+                  <th className="px-2 py-1.5 text-right font-medium">Cash-flow</th>
+                  <th className="py-1.5 pl-2 text-right font-medium">Peak 529</th>
+                </tr>
+              </thead>
+              <tbody>
+                {model.college.kids.map((k) => (
+                  <tr key={k.label} className="border-b border-rule tabular-nums text-cream-dim">
+                    <td className="py-1.5 pr-3 font-medium text-cream">{k.label}</td>
+                    <td className="px-2 py-1.5 text-left font-mono text-[11px] text-cream-dimmer">
+                      {k.start_year}–{k.end_year}
+                    </td>
+                    <td className="px-2 py-1.5 text-right text-cream">{num(k.total_cost)}</td>
+                    <td className="px-2 py-1.5 text-right text-[var(--money-cash)]">
+                      {num(k.from_529)}
+                    </td>
+                    <td className="px-2 py-1.5 text-right">{num(k.from_cash)}</td>
+                    <td className="py-1.5 pl-2 text-right">{num(k.peak_529)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <details className="mt-3 text-xs">
+            <summary className="cursor-pointer py-1 font-mono uppercase tracking-kicker text-cream-dim hover:text-cream">
+              Year by year ({model.college.years[0]?.year ?? ""}–{model.college.end_year})
+            </summary>
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full min-w-[520px] border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-cream text-cream-dimmer">
+                    <th className="py-1.5 pr-2 text-left font-medium">Year</th>
+                    <th className="px-2 py-1.5 text-right font-medium">Kids</th>
+                    <th className="px-2 py-1.5 text-right font-medium">Billed</th>
+                    <th className="px-2 py-1.5 text-right font-medium">my529 in</th>
+                    <th className="px-2 py-1.5 text-right font-medium">Cash-flow</th>
+                    <th className="px-2 py-1.5 text-right font-medium">Total out</th>
+                    <th className="py-1.5 pl-2 text-right font-medium">529 bal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {model.college.years.map((y) => (
+                    <tr key={y.year} className="border-b border-rule tabular-nums text-cream-dim">
+                      <td className="py-1.5 pr-2 font-medium text-cream">{y.year}</td>
+                      <td className="px-2 py-1.5 text-right">{y.kids_in_school}</td>
+                      <td className="px-2 py-1.5 text-right">{y.billed > 0 ? num(y.billed) : "—"}</td>
+                      <td className="px-2 py-1.5 text-right">{num(y.contrib)}</td>
+                      <td className="px-2 py-1.5 text-right">
+                        {y.from_cash > 0 ? num(y.from_cash) : "—"}
+                      </td>
+                      <td className="px-2 py-1.5 text-right font-medium text-cream">
+                        {num(y.total_from_fidelity)}
+                      </td>
+                      <td className="py-1.5 pl-2 text-right text-[var(--money-cash)]">
+                        {num(y.bal_529)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+
+          {model.college.tiers.length > 0 && (
+            <details className="mt-2 text-xs">
+              <summary className="cursor-pointer py-1 font-mono uppercase tracking-kicker text-cream-dim hover:text-cream">
+                Cost tiers compared
+              </summary>
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full min-w-[500px] border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-cream text-cream-dimmer">
+                      <th className="py-1.5 pr-3 text-left font-medium">Tier</th>
+                      <th className="px-2 py-1.5 text-right font-medium">Per year</th>
+                      <th className="px-2 py-1.5 text-right font-medium">Total cost</th>
+                      <th className="px-2 py-1.5 text-right font-medium">From 529</th>
+                      <th className="px-2 py-1.5 text-right font-medium">Cash-flow</th>
+                      <th className="py-1.5 pl-2 text-right font-medium">Peak yr out</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {model.college.tiers.map((t) => (
+                      <tr
+                        key={t.label}
+                        className={`border-b border-rule tabular-nums ${
+                          t.base ? "font-semibold text-cream" : "text-cream-dim"
+                        }`}
+                      >
+                        <td className="py-1.5 pr-3 text-left">{t.label}</td>
+                        <td className="px-2 py-1.5 text-right">{num(t.annual_cost)}</td>
+                        <td className="px-2 py-1.5 text-right">{num(t.total_cost)}</td>
+                        <td className="px-2 py-1.5 text-right">{num(t.from_529)}</td>
+                        <td className="px-2 py-1.5 text-right">{num(t.from_cash)}</td>
+                        <td className="py-1.5 pl-2 text-right">{num(t.peak_year_outflow)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
+        </SectionBand>
+      )}
+
       {/* Timeline (integrated from AheadView) */}
       <SectionBand id="timeline" className="mt-8 scroll-mt-16">
         <h3 className="font-display text-xl font-bold text-cream">Timeline</h3>

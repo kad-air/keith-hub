@@ -519,4 +519,26 @@ async function testAlerts() {
 
 await testAlerts();
 
-console.log("check:money OK (fixture, leaks, arithmetic, quotes, liveMerge, monarchPure, sqlite, auth, view, tokenUpload, accuracy, alerts)");
+// 13. College block validation (tampered totals rejected)
+assert.ok(
+  validateMoneyModel({
+    ...fixture,
+    college: {
+      ...fixture.college!,
+      totals: { ...fixture.college!.totals, from_529: fixture.college!.totals.from_529 + 500 },
+    },
+  }).some((p) => p.includes("from_529 + from_cash")),
+  "must reject tampered college.totals.from_529",
+);
+assert.ok(
+  validateMoneyModel({
+    ...fixture,
+    college: {
+      ...fixture.college!,
+      totals: { ...fixture.college!.totals, total_from_fidelity: fixture.college!.totals.total_from_fidelity + 500 },
+    },
+  }).some((p) => p.includes("contributions + from_cash")),
+  "must reject tampered college.totals.total_from_fidelity",
+);
+
+console.log("check:money OK (fixture, leaks, arithmetic, quotes, liveMerge, monarchPure, sqlite, auth, view, tokenUpload, accuracy, alerts, college)");

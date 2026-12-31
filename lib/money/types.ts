@@ -381,6 +381,73 @@ export interface MoneyAlertsPayload {
   now: string;
 }
 
+export interface MoneyCollegeKid {
+  label: string;
+  born: string;
+  start_year: number;
+  end_year: number;
+  total_cost: number;
+  from_529: number;
+  from_cash: number;
+  contributions: number;
+  growth: number;
+  utah_credit: number;
+  peak_529: number;
+  end_529: number;
+}
+
+export interface MoneyCollegeYear {
+  year: number;
+  kids_in_school: number;
+  billed: number;
+  contrib: number;
+  from_529: number;
+  from_cash: number;
+  total_from_fidelity: number;
+  utah_credit: number;
+  bal_529: number;
+}
+
+export interface MoneyCollegeTier {
+  label: string;
+  annual_cost: number;
+  base: boolean;
+  total_cost: number;
+  from_529: number;
+  from_cash: number;
+  total_from_fidelity: number;
+  peak_year_outflow: number;
+  utah_credit: number;
+}
+
+export interface MoneyCollegeTotals {
+  total_cost: number;
+  from_529: number;
+  from_cash: number;
+  contributions: number;
+  growth: number;
+  utah_credit: number;
+  total_from_fidelity: number;
+}
+
+export interface MoneyCollegeBlock {
+  start_from: string;
+  end_year: number;
+  annual_cost: number;
+  tuition_inflation: number;
+  return_rate: number;
+  my529_cap: number;
+  utah_credit_rate: number;
+  horizon_cash_with: number;
+  horizon_cash_without: number;
+  horizon_outflow: number;
+  horizon_529_balance: number;
+  kids: MoneyCollegeKid[];
+  years: MoneyCollegeYear[];
+  totals: MoneyCollegeTotals;
+  tiers: MoneyCollegeTier[];
+}
+
 export interface MoneyReadModel {
   v: 1;
   as_of: string;
@@ -416,6 +483,7 @@ export interface MoneyReadModel {
   history?: Array<{ as_of: string; debt: number; cash: number; free: string | null }>;
   first?: { as_of: string; months: Array<[string, number, ...unknown[]]> } | null;
   accuracy?: MoneyAccuracyBlock | null;
+  college?: MoneyCollegeBlock | null;
 }
 
 export interface StoredMoneyModel {

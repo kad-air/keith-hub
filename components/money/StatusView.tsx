@@ -209,6 +209,13 @@ export default function StatusView() {
         `${I.kim_loans.rate}% fixed · ${num(I.kim_loans.now)} now / ${num(I.kim_loans.total)} total · ${num(I.kim_loans.payment)}/mo from ${monthLong(I.kim_loans.repay_from.slice(0, 7), model.horizon)}`,
       ]);
     }
+    if (model.college) {
+      const col = model.college;
+      specs.push([
+        "College",
+        `${col.kids.length} kids (${col.kids[0]?.start_year ?? ""}–${col.end_year}) · ${num(col.annual_cost)}/yr (${Math.round(col.tuition_inflation * 100)}% infl.) · my529 ${num(col.my529_cap)}/kid/yr (${Math.round(col.return_rate * 100)}% return, ${(col.utah_credit_rate * 100).toFixed(2)}% UT credit) after debt-free`,
+      ]);
+    }
     specs.push(["Tax", "April true-up is a flat estimate (not tax advice)"]);
     specs.push([
       "Data",

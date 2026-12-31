@@ -156,6 +156,33 @@ export function validateMoneyModel(model: unknown): string[] {
     }
   }
 
+  if (m.college !== undefined && m.college !== null) {
+    const col = m.college as Record<string, unknown>;
+    if (typeof col !== "object" || Array.isArray(col)) {
+      problems.push("college must be an object or null");
+    } else {
+      if (!Array.isArray(col.kids)) problems.push("college.kids must be an array");
+      if (!Array.isArray(col.years)) problems.push("college.years must be an array");
+      const tot = col.totals as Record<string, unknown> | undefined;
+      if (!tot || typeof tot !== "object" || Array.isArray(tot)) {
+        problems.push("college.totals must be an object");
+      } else {
+        const req = ["total_cost", "from_529", "from_cash", "contributions", "growth", "utah_credit", "total_from_fidelity"];
+        const okNums = req.every((k) => typeof tot[k] === "number" && Number.isFinite(tot[k]));
+        if (!okNums) {
+          problems.push("college.totals has invalid numeric fields");
+        } else {
+          if (Math.abs((tot.from_529 as number) + (tot.from_cash as number) - (tot.total_cost as number)) > 1) {
+            problems.push("college.totals.from_529 + from_cash != total_cost");
+          }
+          if (Math.abs((tot.contributions as number) + (tot.from_cash as number) - (tot.total_from_fidelity as number)) > 1) {
+            problems.push("college.totals.contributions + from_cash != total_from_fidelity");
+          }
+        }
+      }
+    }
+  }
+
   const leaks = leakProblems(model);
   if (leaks.length > 0) {
     problems.push(`privacy leak detected: ${leaks.slice(0, 6).join("; ")}`);
