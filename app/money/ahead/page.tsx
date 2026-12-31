@@ -1,5 +1,5 @@
-import AheadView from "@/components/money/AheadView";
+import { redirect } from "next/navigation";
 
-export default function MoneyAheadPage() {
-  return <AheadView />;
+export default function MoneyAheadRedirect() {
+  redirect("/money/plan#timeline");
 }

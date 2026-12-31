@@ -17,24 +17,20 @@ export interface MoneyTab {
   href: string;
 }
 
-export const ALL_MONEY_TABS: MoneyTab[] = [
+export const PRIMARY_MONEY_TABS: MoneyTab[] = [
   { key: "overview", label: "Overview", href: "/money" },
   { key: "calendar", label: "Calendar", href: "/money/calendar" },
-  { key: "days", label: "Day by day", href: "/money/days" },
+  { key: "days", label: "Days", href: "/money/days" },
   { key: "plan", label: "Plan", href: "/money/plan" },
-  { key: "cushion", label: "Cushion", href: "/money/cushion" },
-  { key: "stock", label: "NTRA price", href: "/money/stock" },
-  { key: "ahead", label: "Ahead", href: "/money/ahead" },
-  { key: "how", label: "How it works", href: "/money/how" },
+  { key: "scenarios", label: "Scenarios", href: "/money/scenarios" },
 ];
 
 export default function MoneyNav({ active }: { active: string }) {
   const { model, series, liveOverlay, liveLoading, monarchStatus, nowMs, refreshLive } =
     useMoney();
 
-  const tabs = ALL_MONEY_TABS.filter((t) => {
-    if (t.key === "cushion" && model && !model.cushion) return false;
-    if (t.key === "stock" && model && !model.stock) return false;
+  const tabs = PRIMARY_MONEY_TABS.filter((t) => {
+    if (t.key === "scenarios" && model && !model.stock && !model.cushion) return false;
     return true;
   });
 
@@ -72,6 +68,21 @@ export default function MoneyNav({ active }: { active: string }) {
   const flagged = pending.filter((p) => p.flag);
   const openFails = model?.check?.fail ?? 0;
 
+  const needsAttention = openFails > 0 || refreshOld || Boolean(liveOverlay?.needsReconnect);
+  const statusDotCls = needsAttention
+    ? "bg-[var(--money-warn)]"
+    : monarchStatus.connected
+      ? "bg-[var(--money-cash)]"
+      : "bg-cream-dimmer/60";
+
+  const hasChips =
+    Boolean(model) &&
+    (refreshOld ||
+      laggingOthers.length > 0 ||
+      waiting.length > 0 ||
+      flagged.length > 0 ||
+      (openFails > 0 && active !== "status"));
+
   return (
     <header className="mb-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -87,7 +98,7 @@ export default function MoneyNav({ active }: { active: string }) {
           <div className="flex items-center gap-2 font-mono text-[0.65rem] text-cream-dimmer">
             {liveOverlay?.readAt && !liveOverlay.error && (
               <span className="text-[var(--money-cash)]">
-                live {clockTime(new Date(liveOverlay.readAt))}
+                Live {clockTime(new Date(liveOverlay.readAt))}
               </span>
             )}
             <button
@@ -96,16 +107,16 @@ export default function MoneyNav({ active }: { active: string }) {
               disabled={liveLoading}
               className="border border-rule px-2 py-0.5 text-[0.65rem] uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-money/60 hover:text-cream disabled:opacity-50"
             >
-              {liveLoading ? "Refreshing…" : "Refresh live"}
+              {liveLoading ? "…" : "Refresh"}
             </button>
           </div>
         )}
       </div>
 
-      <SectionTabKeys hrefs={tabs.map((t) => t.href)} />
+      <SectionTabKeys hrefs={[...tabs.map((t) => t.href), "/money/status"]} />
       <nav
         aria-label="Money pages"
-        className="mt-3 flex gap-1.5 overflow-x-auto pb-1 sm:gap-2"
+        className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-1 sm:gap-2"
       >
         {tabs.map((t) => (
           <Link
@@ -121,51 +132,58 @@ export default function MoneyNav({ active }: { active: string }) {
             {t.label}
           </Link>
         ))}
+        <Link
+          href="/money/status"
+          aria-current={active === "status" ? "page" : undefined}
+          className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap border px-2.5 py-1.5 font-mono text-[0.66rem] uppercase tracking-normal transition-colors sm:ml-auto sm:px-3 sm:text-[0.7rem] sm:tracking-kicker ${
+            active === "status"
+              ? "border-cat-money/80 bg-cat-money/10 text-cat-money"
+              : "border-rule/60 text-cream-dim hover:border-cat-money/40 hover:text-cream"
+          }`}
+        >
+          <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${statusDotCls}`} />
+          Status{openFails > 0 ? ` · ${openFails}` : ""}
+        </Link>
       </nav>
 
-      {model && (refreshOld || laggingOthers.length > 0 || pending.length > 0 || openFails > 0) && (
-        <div className="mt-3 space-y-1 border-l-2 border-[var(--money-warn)] pl-3 text-xs leading-relaxed text-cream-dim">
+      {hasChips && (
+        <div className="mt-2.5 flex flex-wrap gap-1.5 font-mono text-[0.65rem]">
           {refreshOld && (
-            <p>
-              The Mac&apos;s morning refresh hasn&apos;t updated this forecast in{" "}
-              {Math.floor(genHours!)} hours. Run <code className="font-mono">make daily-check</code>{" "}
-              on the Mac to see why.
-            </p>
+            <span className="border border-[var(--money-warn)]/50 bg-[var(--money-warn)]/10 px-2 py-0.5 text-[var(--money-warn)]">
+              Refresh {Math.floor(genHours!)}h old
+            </span>
           )}
-          {laggingOthers.length > 0 && (
-            <p>
-              Not synced by Monarch in {staleDays}+ days:{" "}
-              {laggingOthers
-                .map((a) => `${a.name} (${Math.floor(syncAgeDays(a.synced, nowMs!) ?? 0)} days)`)
-                .join(", ")}
-              .
-            </p>
-          )}
-          {waiting.length > 0 && (
-            <p>
-              Counted as arriving, though Monarch hasn&apos;t shown{" "}
-              {waiting.length > 1 ? "them" : "it"} yet:{" "}
-              {waiting
-                .map((p) => (p.kind === "pay" ? "paycheck " : "house payment ") + dayShort(p.due))
-                .join(", ")}
-              .
-            </p>
-          )}
-          {flagged.map((p) => (
-            <p key={`${p.kind}-${p.due}`} className="font-medium text-[var(--money-warn)]">
-              The {p.kind === "pay" ? "paycheck " : "house payment "}
-              {dayShort(p.due)} isn&apos;t in Monarch&apos;s data after {p.late} days; the forecast
-              still counts it.
-            </p>
+          {laggingOthers.map((a) => (
+            <span
+              key={a.name}
+              className="border border-rule bg-ink-raised/60 px-2 py-0.5 text-cream-dim"
+            >
+              Stale: {a.name} ({Math.floor(syncAgeDays(a.synced, nowMs!) ?? 0)}d)
+            </span>
           ))}
-          {openFails > 0 && active !== "how" && (
-            <p>
-              Data check has {openFails} open issue{openFails === 1 ? "" : "s"}.{" "}
-              <Link href="/money/how" className="underline hover:text-cream">
-                See details
-              </Link>
-              .
-            </p>
+          {waiting.map((p) => (
+            <span
+              key={`w-${p.kind}-${p.due}`}
+              className="border border-rule bg-ink-raised/60 px-2 py-0.5 text-cream-dim"
+            >
+              Pending: {p.kind === "pay" ? "Paycheck" : "House"} {dayShort(p.due)}
+            </span>
+          ))}
+          {flagged.map((p) => (
+            <span
+              key={`f-${p.kind}-${p.due}`}
+              className="border border-[var(--money-warn)]/50 bg-[var(--money-warn)]/10 px-2 py-0.5 text-[var(--money-warn)]"
+            >
+              Missing {p.late}d: {p.kind === "pay" ? "Paycheck" : "House"} {dayShort(p.due)}
+            </span>
+          ))}
+          {openFails > 0 && active !== "status" && (
+            <Link
+              href="/money/status"
+              className="border border-[var(--money-warn)]/50 bg-[var(--money-warn)]/10 px-2 py-0.5 text-[var(--money-warn)] hover:bg-[var(--money-warn)]/20"
+            >
+              {openFails} check issue{openFails === 1 ? "" : "s"} →
+            </Link>
           )}
         </div>
       )}

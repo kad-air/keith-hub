@@ -27,6 +27,22 @@ export function useBoxSize() {
   return { ref, width: size.width, height: size.height };
 }
 
+export function Kicker({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`font-mono text-[0.65rem] uppercase tracking-kicker text-cream-dimmer ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function HealthDot({ state }: { state: MonthHealthView["state"] }) {
   const cls =
     state === "short"
@@ -46,17 +62,16 @@ export function MoneyEmptyState() {
   return (
     <section className="border border-rule bg-ink-raised/60 p-6">
       <h2 className="font-display text-2xl text-cream">No forecast pushed yet</h2>
-      <p className="mt-2 max-w-prose text-sm text-cream-dim">
-        The Mac Mini pushes derived forecast figures here each morning (and whenever hand-kept
-        inputs change) via <code className="font-mono text-xs">make push-hub</code>. Raw Monarch
-        data, statements, and RSU documents stay on the Mac.
+      <p className="mt-1.5 max-w-prose text-sm text-cream-dim">
+        Run <code className="font-mono text-xs text-cream">make push-hub</code> in{" "}
+        <code className="font-mono text-xs text-cream">~/Code/money</code> on the Mac Mini.
       </p>
-      <div className="mt-4 flex flex-wrap gap-3">
+      <div className="mt-4">
         <Link
-          href="/money/how"
-          className="border border-cat-money/70 px-3 py-1.5 font-mono text-xs uppercase tracking-kicker text-cat-money hover:bg-cat-money/10"
+          href="/money/status"
+          className="inline-block border border-cat-money/70 px-3 py-1.5 font-mono text-xs uppercase tracking-kicker text-cat-money hover:bg-cat-money/10"
         >
-          Monarch connection &amp; setup
+          Status &amp; setup
         </Link>
       </div>
     </section>
@@ -66,11 +81,17 @@ export function MoneyEmptyState() {
 export function SectionBand({
   children,
   className = "",
+  id,
 }: {
   children: ReactNode;
   className?: string;
+  id?: string;
 }) {
-  return <section className={`border-t border-rule pt-6 ${className}`}>{children}</section>;
+  return (
+    <section id={id} className={`border-t border-rule pt-6 ${className}`}>
+      {children}
+    </section>
+  );
 }
 
 export function DaySummary({
@@ -96,20 +117,20 @@ export function DaySummary({
     <div className="text-sm leading-relaxed">
       <p className="font-semibold text-cream">
         {WD[d.t.getDay()]}, {dayLong(d.t)}
-        {d.today ? ", today" : ""}
+        {d.today ? " · today" : ""}
       </p>
       <div className="mt-1.5 space-y-0.5 tabular-nums">
         <div className="flex justify-between gap-4">
           <span className="flex items-center gap-1.5 text-cream-dim">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--money-cash)]" />
-            Fidelity, end of day
+            <span className="inline-block h-2 w-2 rounded-full bg-[var(--money-cash)]" />
+            Fidelity (EOD)
           </span>
           <span className="text-cream">{num(d.cash)}</span>
         </div>
         <div className="flex justify-between gap-4">
           <span className="flex items-center gap-1.5 text-cream-dim">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--money-debt)]" />
-            Debt
+            <span className="inline-block h-2 w-2 rounded-full bg-[var(--money-debt)]" />
+            Total debt
           </span>
           <span className="text-cream">{num(d.debt)}</span>
         </div>
@@ -120,47 +141,50 @@ export function DaySummary({
           {evs.slice(0, 12).map((e, idx) => (
             <div key={idx} className="flex justify-between gap-4 text-xs">
               <span className="text-cream-dim">{e.label}</span>
-              <span className={e.amount > 0 ? "font-semibold text-[var(--money-cash)]" : "text-cream"}>
+              <span
+                className={
+                  e.amount > 0 ? "font-semibold text-[var(--money-cash)]" : "text-cream"
+                }
+              >
                 {signed(e.amount)}
               </span>
             </div>
           ))}
           {evs.length > 12 && (
-            <p className="text-xs text-cream-dimmer">and {evs.length - 12} more</p>
+            <p className="text-xs text-cream-dimmer">+{evs.length - 12} more</p>
           )}
         </div>
       ) : (
         !d.today && (
           <p className="mt-2 border-t border-rule pt-2 text-xs text-cream-dim">
-            Nothing lands or leaves on its own today; only everyday spending.
+            No scheduled items (everyday spend only).
           </p>
         )
       )}
 
       {rf > 0 && (
         <p className="mt-1.5 text-xs text-cream-dim">
-          {num(rf)} of the vest cash goes back into Fidelity first, before any extra to debt.
+          Vest refill to Fidelity: <span className="tabular-nums text-cream">{num(rf)}</span>
         </p>
       )}
       {chs.length > 0 && (
         <p className="mt-1.5 text-xs text-cream-dim">
-          Charged to cards:{" "}
-          {chs.map((c) => `${c.label} ${num(c.amount)} (${c.card})`).join(", ")}
+          On cards: {chs.map((c) => `${c.label} ${num(c.amount)} (${c.card})`).join(", ")}
         </p>
       )}
       {mo && !d.today && (
-        <p className="mt-2 border-t border-rule pt-2 text-xs text-cream-dimmer">
-          {LONG[d.t.getMonth()]}: lowest {num(mo.low)} on the {ord(mo.lowDay)}; about{" "}
-          {num(mo.daily)} a day of everyday spending leaves checking.
+        <p className="mt-2 border-t border-rule pt-2 font-mono text-[11px] text-cream-dimmer">
+          {LONG[d.t.getMonth()]} low {num(mo.low)} ({ord(mo.lowDay)}) · ~{num(mo.daily)}/day
+          checking spend
         </p>
       )}
       {onSeeWeek && (
         <button
           type="button"
           onClick={onSeeWeek}
-          className="mt-3 border border-rule-strong px-3 py-1.5 text-xs font-medium text-cream hover:border-cat-money/60"
+          className="mt-3 border border-rule-strong px-2.5 py-1 font-mono text-[11px] uppercase tracking-kicker text-cream hover:border-cat-money/60"
         >
-          See this week on the chart
+          Zoom to week →
         </button>
       )}
     </div>

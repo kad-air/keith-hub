@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMoney } from "./MoneyProvider";
 import MoneyNav from "./MoneyNav";
-import { DaySummary, HealthDot, MoneyEmptyState } from "./ui";
+import { DaySummary, HealthDot, Kicker, MoneyEmptyState } from "./ui";
 import {
   DAY_MS,
   LONG,
@@ -106,11 +106,12 @@ export default function CalendarView() {
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
+            aria-label="Earlier month"
             disabled={activeMonth === monthKeys[0]}
             onClick={() => go(addMonths(activeMonth, -1))}
             className="border border-rule px-2.5 py-1.5 text-xs text-cream hover:border-cat-money/60 disabled:opacity-40"
           >
-            ‹ Earlier
+            ‹
           </button>
           <select
             aria-label="Go to a month"
@@ -126,19 +127,20 @@ export default function CalendarView() {
           </select>
           <button
             type="button"
+            aria-label="Later month"
             disabled={activeMonth === monthKeys[monthKeys.length - 1]}
             onClick={() => go(addMonths(activeMonth, 1))}
             className="border border-rule px-2.5 py-1.5 text-xs text-cream hover:border-cat-money/60 disabled:opacity-40"
           >
-            Later ›
+            ›
           </button>
           <button
             type="button"
             disabled={activeMonth === defaultMonth}
             onClick={() => go(defaultMonth)}
-            className="border border-rule px-2.5 py-1.5 text-xs text-cream hover:border-cat-money/60 disabled:opacity-40"
+            className="border border-rule px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-kicker text-cream hover:border-cat-money/60 disabled:opacity-40"
           >
-            This month
+            Today
           </button>
         </div>
       </div>
@@ -147,7 +149,7 @@ export default function CalendarView() {
       <div className="mt-4 grid grid-cols-2 border-t-2 border-cream sm:grid-cols-4">
         {h && (
           <div className="border-r border-rule py-2.5 pr-3">
-            <div className="text-xs text-cream-dim">Above {goalLabel(model, activeMonth)}</div>
+            <Kicker>vs {goalLabel(model, activeMonth)}</Kicker>
             <div className="mt-0.5 font-display text-xl font-bold text-cream">
               <HealthDot state={h.state} />
               {h.value}
@@ -156,29 +158,26 @@ export default function CalendarView() {
           </div>
         )}
         <div className="py-2.5 pl-3 sm:border-r sm:border-rule sm:pr-3">
-          <div className="text-xs text-cream-dim">Fidelity at month-end</div>
+          <Kicker>Month-end</Kicker>
           <div className="mt-0.5 font-display text-xl font-bold tabular-nums text-cream">
             {md ? num(md.end) : "—"}
           </div>
           <div className="text-[11px] text-cream-dimmer">
-            {md ? `from ${num(md.start)}${partial ? " today" : " at the start"}` : ""}
+            {md ? `Start ${num(md.start)}${partial ? " (today)" : ""}` : ""}
           </div>
         </div>
         <div className="border-r border-t border-rule py-2.5 pr-3 sm:border-t-0 sm:pl-3">
-          <div className="text-xs text-cream-dim">Coming in</div>
+          <Kicker>Inflow</Kicker>
           <div className="mt-0.5 font-display text-xl font-bold tabular-nums text-cream">
             {num(earned)}
           </div>
           <div className="text-[11px] text-cream-dimmer">
-            {checks} paycheck{checks === 1 ? "" : "s"}
-            {lumps
-              ? `, ${lumps === 1 ? "a vest" : `${lumps} vests`}${hasBonus ? " with the bonus" : ""}`
-              : ""}
-            {partial ? " from tomorrow" : ""}
+            {checks} check{checks === 1 ? "" : "s"}
+            {lumps ? ` · ${lumps} vest${lumps === 1 ? "" : "s"}${hasBonus ? " + bonus" : ""}` : ""}
           </div>
         </div>
         <div className="border-t border-rule py-2.5 pl-3 sm:border-t-0">
-          <div className="text-xs text-cream-dim">Extra to debt</div>
+          <Kicker>Extra to debt</Kicker>
           <div className="mt-0.5 font-display text-xl font-bold tabular-nums text-cream">
             {extra > 0.5 ? num(extra) : "None"}
           </div>

@@ -18,14 +18,13 @@ const WIDTHS = [
 ];
 
 const ROUTES = [
-  { path: "/money", landmark: "Debt down, then cash building" },
-  { path: "/money/calendar", landmark: "This month" },
-  { path: "/money/days", landmark: "Debt and Fidelity, day by day" },
-  { path: "/money/plan", landmark: "All in scope" },
-  { path: "/money/cushion", landmark: "Months Fidelity alone would last" },
-  { path: "/money/stock", landmark: "NTRA at every vest" },
-  { path: "/money/ahead", landmark: "The years ahead" },
-  { path: "/money/how", landmark: "How this forecast is built" },
+  { path: "/money", landmark: "Next vest" },
+  { path: "/money/calendar", landmark: "TODAY" },
+  { path: "/money/days", landmark: "Daily Cashflow" },
+  { path: "/money/plan", landmark: "Debt & Cash" },
+  { path: "/money/scenarios?view=ntra", landmark: "NTRA Sensitivity" },
+  { path: "/money/scenarios?view=cushion", landmark: "Cushion & Runway" },
+  { path: "/money/status", landmark: "Model specs" },
 ];
 
 async function loginIfNeeded(page) {

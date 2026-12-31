@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMoney } from "./MoneyProvider";
-import MoneyNav from "./MoneyNav";
-import { HealthDot, MoneyEmptyState, SectionBand, useBoxSize } from "./ui";
+import { HealthDot, Kicker, MoneyEmptyState, SectionBand, useBoxSize } from "./ui";
 import {
   buildStockSteps,
   clampStockPrice,
@@ -78,20 +77,10 @@ export default function StockView() {
   const steps = useMemo(() => (S ? buildStockSteps(S) : []), [S]);
 
   if (!model) {
-    return (
-      <>
-        <MoneyNav active="stock" />
-        <MoneyEmptyState />
-      </>
-    );
+    return <MoneyEmptyState />;
   }
   if (!S || !S.runs.length) {
-    return (
-      <>
-        <MoneyNav active="stock" />
-        <p className="text-sm text-cream-dim">No NTRA price sensitivity runs in this snapshot.</p>
-      </>
-    );
+    return <p className="text-sm text-cream-dim">No NTRA price runs in this snapshot.</p>;
   }
 
   const runs = S.runs;
@@ -207,44 +196,32 @@ export default function StockView() {
 
   return (
     <>
-      <MoneyNav active="stock" />
-
-      <h2 className="font-display text-2xl font-bold text-cream sm:text-3xl">
-        {r.free
-          ? `At ${usd(curPrice)}, debt-free by ${monthLong(r.free, model.horizon)}`
-          : `At ${usd(curPrice)}, the debt isn't clear by ${model.horizon.slice(0, 4)}`}
-      </h2>
-      <p className="mt-1.5 max-w-3xl text-sm text-cream-dim">
-        Drag NTRA&apos;s price, or type one, held flat at every vest from now on. Full runs at{" "}
-        {runs.length} prices from {usd(lo)} to {usd(hi)} (every ${S.step} plus each flip point).
-        Forecast uses {usd(S.now)} ({dayShort(S.date)})
-        {validQuote
-          ? `; latest quote is ${usd(validQuote.price)} (${quoteWhen}, ${validQuote.source}).`
-          : "."}
-      </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-2xl font-bold text-cream sm:text-3xl">NTRA Sensitivity</h2>
+        <p className="font-mono text-[11px] text-cream-dimmer">
+          {runs.length} runs ({usd(lo)}–{usd(hi)}) · forecast {usd(S.now)}
+          {validQuote ? ` · live ${usd(validQuote.price)} (${quoteWhen})` : ""}
+        </p>
+      </div>
 
       {/* Slider control block */}
-      <div className="mt-5 grid gap-5 border-t-2 border-cream pt-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+      <div className="mt-4 grid gap-5 border-t-2 border-cream pt-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
         <div>
-          <span className="block text-xs text-cream-dim">NTRA at every vest</span>
-          <span className="block font-display text-5xl font-bold leading-none tabular-nums text-cream">
+          <Kicker>Price at every vest</Kicker>
+          <span className="mt-0.5 block font-display text-5xl font-bold leading-none tabular-nums text-cream">
             {usd(curPrice)}
           </span>
-          <span className="mt-1 block text-xs text-cream-dim">
-            {validQuote && atHome ? "NTRA's latest price · " : ""}
+          <span className="mt-1 block font-mono text-[11px] text-cream-dim">
             {r.exact === todayRun
-              ? validQuote
-                ? `the forecast's price (${dayShort(S.date)})`
-                : "today's price"
+              ? "Forecast price"
               : Math.abs(pct) < 0.05
-                ? `${refWord} price, to the cent`
-                : `${pct > 0 ? "+" : "−"}${Math.abs(pct).toFixed(Math.abs(pct) < 10 ? 1 : 0)}% from ${refWord} ${usd(S.now)}`}
+                ? `${refWord} price`
+                : `${pct > 0 ? "+" : "−"}${Math.abs(pct).toFixed(Math.abs(pct) < 10 ? 1 : 0)}% vs ${usd(S.now)}`}
             {typedNote}
           </span>
-          <label className="mt-2 flex items-center gap-2 text-xs text-cream-dim">
-            Or type a price
-            <span className="inline-flex items-center border border-rule bg-ink px-2 py-1 text-cream">
-              $
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center border border-rule bg-ink px-2 py-1 text-cream">
+              <span className="text-xs text-cream-dimmer">$</span>
               <input
                 type="text"
                 inputMode="decimal"
@@ -268,26 +245,19 @@ export default function StockView() {
                 }}
                 className="w-[7ch] bg-transparent pl-0.5 text-sm tabular-nums text-cream outline-none"
               />
-            </span>
-          </label>
-          <div className="mt-2.5">
+            </label>
             <button
               type="button"
               disabled={atHome}
               onClick={() => homePrice != null && setPriceClamped(homePrice)}
-              className={`border px-3 py-1.5 text-xs font-semibold ${
+              className={`border px-2.5 py-1 font-mono text-[11px] uppercase tracking-kicker ${
                 atHome
                   ? "cursor-default border-rule text-cream-dimmer"
                   : "border-cream text-cream hover:bg-cream/10"
               }`}
             >
-              {atHome
-                ? validQuote
-                  ? `At NTRA's latest price, ${usd(homePrice!)} (${quoteWhen})`
-                  : `At today's price, ${usd(homePrice!)} (${dayShort(S.date)})`
-                : validQuote
-                  ? `↺ Reset to NTRA's latest price, ${usd(homePrice!)} (${quoteWhen})`
-                  : `↺ Reset to today's price, ${usd(homePrice!)} (${dayShort(S.date)})`}
+              ↺ {usd(homePrice!)}
+              {validQuote ? ` · ${quoteWhen}` : ""}
             </button>
           </div>
         </div>
@@ -326,16 +296,16 @@ export default function StockView() {
             <button
               type="button"
               onClick={() => stepStop(-1)}
-              className="border border-rule px-3 py-1.5 text-xs text-cream hover:border-cat-money/60"
+              className="border border-rule px-2.5 py-1 font-mono text-[11px] uppercase tracking-kicker text-cream hover:border-cat-money/60"
             >
-              ‹ Lower stop
+              ‹ Stop
             </button>
             <button
               type="button"
               onClick={() => stepStop(1)}
-              className="border border-rule px-3 py-1.5 text-xs text-cream hover:border-cat-money/60"
+              className="border border-rule px-2.5 py-1 font-mono text-[11px] uppercase tracking-kicker text-cream hover:border-cat-money/60"
             >
-              Higher stop ›
+              Stop ›
             </button>
           </div>
         </div>
@@ -344,40 +314,38 @@ export default function StockView() {
       {/* 4 KPIs */}
       <div className="mt-5 grid grid-cols-2 border-t-2 border-cream sm:grid-cols-4">
         <div className="border-r border-rule py-3 pr-3">
-          <div className="text-xs text-cream-dim">Debt-free</div>
+          <Kicker>Debt-free</Kicker>
           <div className="mt-0.5 font-display text-2xl font-bold text-cream">
-            {r.free ? monthShort(r.free, model.horizon) : `Not by ${model.horizon.slice(0, 4)}`}
+            {r.free ? monthShort(r.free, model.horizon) : `>${model.horizon.slice(0, 4)}`}
           </div>
           <div className="text-xs text-cream-dimmer">{stockShiftLabel(r, todayRun, model.horizon)}</div>
         </div>
         <div className="py-3 pl-3 sm:border-r sm:border-rule sm:pr-3">
-          <div className="text-xs text-cream-dim">Interest to debt-free</div>
+          <Kicker>Total interest</Kicker>
           <div className="mt-0.5 font-display text-2xl font-bold tabular-nums text-cream">
             {r.free ? `${about}${num(roundInt(r.interest))}` : "—"}
           </div>
           <div className="text-xs text-cream-dimmer">
             {!r.free
-              ? `not clear by ${model.horizon.slice(0, 4)}`
+              ? `Beyond ${model.horizon.slice(0, 4)}`
               : r.exact === todayRun
-                ? "at today's price"
-                : `${di < 0 ? "saves" : "costs"} ${about}${num(roundInt(Math.abs(di)))} vs today`}
+                ? `At ${usd(S.now)}`
+                : `${di < 0 ? "−" : "+"}${about}${num(roundInt(Math.abs(di)))} vs forecast`}
           </div>
         </div>
         <div className="border-r border-t border-rule py-3 pr-3 sm:border-t-0 sm:pl-3">
-          <div className="text-xs text-cream-dim">
-            {march ? `${monthShort(march, model.horizon)} vests to debt` : "Vests to debt"}
-          </div>
+          <Kicker>{march ? `${monthShort(march, model.horizon)} vest` : "Next vest"}</Kicker>
           <div className="mt-0.5 font-display text-2xl font-bold tabular-nums text-cream">
             {num(firstTo(r))}
           </div>
           <div className="text-xs text-cream-dimmer">
             {r.exact === todayRun
-              ? "after Fidelity is back to its goal"
-              : `${Math.abs(dm) < 1 ? "same" : signed(dm)} vs today${srcNote}`}
+              ? "To debt"
+              : `${Math.abs(dm) < 1 ? "Same" : signed(dm)}${srcNote}`}
           </div>
         </div>
         <div className="border-t border-rule py-3 pl-3 sm:border-t-0">
-          <div className="text-xs text-cream-dim">Fidelity lowest after vests</div>
+          <Kicker>Post-vest low</Kicker>
           <div className="mt-0.5 font-display text-2xl font-bold tabular-nums text-cream">
             {!Number.isFinite(low)
               ? "—"

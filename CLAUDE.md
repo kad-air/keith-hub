@@ -2551,7 +2551,9 @@ The login/logout `POST` handlers (`app/api/auth/{login,logout}/route.ts`) must r
 
 ## Money section (`/money/*`)
 
-Native Next.js port of the `~/Code/money` household debt-paydown dashboard (8 pages: Overview, Calendar, Days, Plan, Cushion, Stock, Ahead, How).
+Native Next.js port of the `~/Code/money` household debt-paydown dashboard (5 primary tabs: Overview, Calendar, Days, Plan, Scenarios — plus compact Status tab; legacy routes `/money/stock`, `/money/cushion`, `/money/ahead`, `/money/how` redirect cleanly).
+
+- **Information design:** Overview is strictly the near-term check-in (balances, health light, next vest split, current month spending, next up). The 2026–2034 `Debt & Cash` chart, payoff order, card strategy (with collapsible comparison table), and Timeline (`#timeline`) live on `/money/plan`. What-if tools (`NTRA price | Cushion runway`) live under `/money/scenarios`. Monarch live connection, data check, and concise model specs live on `/money/status`.
 
 - **Storage & auth:** Single row (`id = 1`) in SQLite table `money_model`. `POST /api/money/import` is exempted from cookie auth in `middleware.ts` and protected by fail-closed timing-safe `MONEY_IMPORT_TOKEN`. All other `/api/money/*` routes sit behind `FEED_PASSWORD` (`hub-auth`).
 - **Privacy boundary:** Only derived nicknames and dollar figures are stored on Railway; raw transactions, statements, account numbers, and raw Monarch account IDs stay on the Mac. `scripts/push_hub.py` hashes Monarch IDs to SHA-256 `id_hash` before upload, and `lib/money/validate.ts` rejects payloads containing account-number patterns or raw ID keys.

@@ -326,21 +326,19 @@ export default function DaysView() {
     <>
       <MoneyNav active="days" />
 
-      <h2 className="font-display text-2xl font-bold text-cream">Debt and Fidelity, day by day</h2>
-      <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-xs text-cream-dim">
+      <h2 className="font-display text-2xl font-bold text-cream">Daily Cashflow</h2>
+      <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 font-mono text-[11px] text-cream-dim">
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-0.5 w-4 bg-[var(--money-debt)]" />
-          Debt in scope
+          Debt
         </span>
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-0.5 w-4 bg-[var(--money-cash)]" />
-          Fidelity checking
+          Fidelity
         </span>
         <span className="flex items-center gap-1.5">
           <span className="inline-block w-4 border-t border-dashed border-cream-dimmer" />
-          {(model.rules?.steps ?? []).some(([mk]) => mk > model.as_of.slice(0, 7))
-            ? `The goal (${goalWords(model)}), under it shaded`
-            : `The ${goalWords(model)} goal, under it shaded`}
+          Goal ({goalWords(model)})
         </span>
       </div>
 
@@ -808,14 +806,10 @@ export default function DaysView() {
           className="w-full accent-[var(--money-cash)]"
         />
       </div>
-      <p className="mt-2 text-xs text-cream-dimmer">
-        {level === "days"
-          ? "Hover or tap a day for everything on it."
-          : "Click the chart to zoom in; hover or tap a day for everything on it."}
-        {" "}
-        Every paycheck, bill, card autopay, loan payment and vest lands on its date; where pay
-        alone can&apos;t hold the goal ({goalWords(model)}), Fidelity goes under it (shaded).
+      <p className="mt-2 font-mono text-[11px] text-cream-dimmer">
+        Drag range handles or click chart to zoom · dashed line = Fidelity goal ({goalWords(model)})
         {void parseDay}
+        {void level}
       </p>
     </>
   );

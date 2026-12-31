@@ -2,16 +2,13 @@
 
 import { useState } from "react";
 import { useMoney } from "./MoneyProvider";
-import MoneyNav from "./MoneyNav";
 import { MoneyEmptyState, SectionBand, useBoxSize } from "./ui";
 import {
-  KK,
   mo1,
   monthEnd,
   monthLong,
   monthShort,
   num,
-  ym,
 } from "@/lib/money/view.ts";
 import type { MoneyCushionOption } from "@/lib/money/types.ts";
 
@@ -27,30 +24,17 @@ export default function CushionView() {
   const [hoverKey, setHoverKey] = useState<string | null>(null);
 
   if (!model) {
-    return (
-      <>
-        <MoneyNav active="cushion" />
-        <MoneyEmptyState />
-      </>
-    );
+    return <MoneyEmptyState />;
   }
 
   const C = model.cushion;
   if (!C || !C.options.length) {
-    return (
-      <>
-        <MoneyNav active="cushion" />
-        <p className="text-sm text-cream-dim">No cushion comparison in this forecast snapshot.</p>
-      </>
-    );
+    return <p className="text-sm text-cream-dim">No cushion comparison in this snapshot.</p>;
   }
 
   const P = C.options.find((o) => o.plan) ?? C.options[0];
-  const others = C.options.filter((o) => o !== P);
-  const flat = others.find((o) => !o.from);
   const y0 = Number(model.as_of.slice(0, 4)) + 1;
   const ys = [y0, y0 + 1, y0 + 2];
-  const allSameFree = new Set(C.options.map((o) => o.free)).size === 1;
   const cuAt = (o: MoneyCushionOption, m: string) => o.runway.find((x) => x[0] === m)?.[3] ?? null;
   const cuGoal = (o: MoneyCushionOption, m: string) => (o.from && m >= o.from ? o.goal : C.floor);
 
@@ -87,26 +71,16 @@ export default function CushionView() {
 
   return (
     <>
-      <MoneyNav active="cushion" />
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-2xl font-bold text-cream sm:text-3xl">
+          Cushion &amp; Runway
+        </h2>
+        <p className="font-mono text-[11px] text-cream-dimmer">
+          No income/vests · excludes severance &amp; 401(k)
+        </p>
+      </div>
 
-      <h2 className="font-display text-2xl font-bold text-cream sm:text-3xl">
-        {P.from
-          ? `The cushion steps up to ${KK(P.goal)} after the March ${ym(P.from).y} vests, ${
-              allSameFree
-                ? `and debt-free is still ${monthLong(P.free, model.horizon)}`
-                : `debt-free ${monthLong(P.free, model.horizon)}`
-            }`
-          : `A ${KK(C.floor)} cushion, debt-free ${monthLong(P.free, model.horizon)}`}
-      </h2>
-      <p className="mt-1.5 max-w-3xl text-sm text-cream-dim">
-        {P.from
-          ? `Your plan: Fidelity's lowest day at ${KK(C.floor)} through the March ${ym(P.from).y} vests, then ${KK(P.goal)}${flat ? `, for about ${num(-flat.vs)} more interest than ${KK(C.floor)} throughout. ` : ". "}`
-          : ""}
-        Insurance, not a forecast: if pay and vests stopped, how long Fidelity alone would carry
-        the household.
-      </p>
-
-      <div className="mt-5 grid border-t-2 border-cream sm:grid-cols-3">
+      <div className="mt-4 grid border-t-2 border-cream sm:grid-cols-3">
         {C.options.map((o, i) => (
           <div
             key={o.key}
@@ -114,36 +88,38 @@ export default function CushionView() {
               i < C.options.length - 1 ? "border-b border-rule sm:border-b-0 sm:border-r sm:pr-4" : ""
             } ${i > 0 ? "sm:pl-4" : ""}`}
           >
-            <div className="font-semibold text-cream">{o.label}</div>
-            <div className="text-xs font-semibold text-[var(--money-cash)]">
-              {o === P
-                ? "Your plan"
-                : `${o.vs < 0 ? "saves" : "costs"} ${num(Math.abs(o.vs))}${o.vs < 0 ? "" : " more"} in interest`}
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="font-semibold text-cream">{o.label}</span>
+              <span className="font-mono text-[10px] uppercase tracking-kicker text-[var(--money-cash)]">
+                {o === P ? "Plan" : o.vs < 0 ? `−${num(Math.abs(o.vs))}` : `+${num(o.vs)}`}
+              </span>
             </div>
-            <p className="mt-1 text-xs text-cream-dim">
-              Debt-free {monthLong(o.free, model.horizon)}. Bare-bones runway after the March{" "}
-              {ys.join(" / ")} vests:{" "}
-              {ys
-                .map((yr) => {
-                  const v = cuAt(o, `${yr}-03`);
-                  return v == null ? "—" : v.toFixed(1);
-                })
-                .join(" / ")}{" "}
-              months.
-              {o === P && o.why && (
-                <span className="mt-1 block text-cream-dimmer">{o.why}.</span>
-              )}
-            </p>
+            <dl className="mt-2 space-y-1 font-mono text-[11px] tabular-nums">
+              <div className="flex justify-between gap-2">
+                <dt className="text-cream-dimmer">Debt-free</dt>
+                <dd className="text-cream">{monthShort(o.free, model.horizon)}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-cream-dimmer">Mar {ys.map((yr) => String(yr).slice(2)).join("/")}</dt>
+                <dd className="text-cream">
+                  {ys
+                    .map((yr) => {
+                      const v = cuAt(o, `${yr}-03`);
+                      return v == null ? "—" : v.toFixed(1);
+                    })
+                    .join(" · ")}{" "}
+                  mo
+                </dd>
+              </div>
+            </dl>
           </div>
         ))}
       </div>
 
       <SectionBand className="mt-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-xl font-bold text-cream">
-            Months Fidelity alone would last
-          </h2>
-          <div className="flex flex-wrap gap-3 text-xs text-cream-dim">
+          <h3 className="font-display text-xl font-bold text-cream">Runway without pay</h3>
+          <div className="flex flex-wrap gap-3 font-mono text-[11px] text-cream-dim">
             {C.options.map((o) => (
               <span key={o.key} className="flex items-center gap-1.5">
                 <span
@@ -151,18 +127,16 @@ export default function CushionView() {
                   style={{ background: CU_COLOR[o.key] ?? "rgb(var(--cream))" }}
                 />
                 {o.label}
-                {o === P ? " (your plan)" : ""}
               </span>
             ))}
             <span className="flex items-center gap-1.5">
               <span className="inline-block w-4 border-t border-dashed border-[var(--money-cash)]" />
-              Your plan, as planned
+              As planned
             </span>
           </div>
         </div>
-        <p className="mt-1 text-xs text-cream-dim">
-          Fidelity at each month-end against bare bones ({num(C.bare.monthly)} today plus minimums),
-          with no paycheck and no more vests.
+        <p className="mt-1 font-mono text-[11px] text-cream-dimmer">
+          Months Fidelity covers bare bones ({num(C.bare.monthly)}/mo + minimums)
         </p>
 
         <div ref={box.ref} className="relative mt-3 h-[300px] w-full sm:h-[360px]">

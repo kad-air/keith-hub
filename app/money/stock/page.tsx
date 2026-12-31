@@ -1,5 +1,5 @@
-import StockView from "@/components/money/StockView";
+import { redirect } from "next/navigation";
 
-export default function MoneyStockPage() {
-  return <StockView />;
+export default function MoneyStockRedirect() {
+  redirect("/money/scenarios?view=ntra");
 }
