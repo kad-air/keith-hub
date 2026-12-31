@@ -88,13 +88,13 @@ export default function HoopsNav({
         </h1>
         <div className="flex min-w-0 items-baseline gap-3">
           {through && (
-            <p className="truncate font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer max-sm:hidden">
+            <p className="truncate font-mono text-kicker uppercase tracking-kicker text-cream-dimmer max-sm:hidden">
               games through {fmtDate(through)}
             </p>
           )}
           <Link
             href={AREA_HOME[other]}
-            className="whitespace-nowrap font-mono text-[0.6rem] uppercase tracking-kicker text-cat-hoops hover:text-cream"
+            className="whitespace-nowrap font-mono text-kicker uppercase tracking-kicker text-cat-hoops hover:text-cream"
           >
             {AREAS[other].label} →
           </Link>
@@ -103,7 +103,7 @@ export default function HoopsNav({
       {/* On a phone the area link takes the room beside the title, so the
           results date gets its own line rather than a clipped one. */}
       {through && (
-        <p className="mt-0.5 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer sm:hidden">
+        <p className="mt-0.5 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer sm:hidden">
           games through {fmtDate(through)}
         </p>
       )}
@@ -114,7 +114,7 @@ export default function HoopsNav({
           <Link
             key={t.key}
             href={t.href}
-            className={`whitespace-nowrap border px-2 py-1 font-mono text-[0.64rem] uppercase tracking-normal transition-colors sm:px-3 sm:text-[0.7rem] sm:tracking-kicker ${
+            className={`whitespace-nowrap border px-2.5 py-1.5 font-mono text-kicker uppercase tracking-normal transition-colors sm:px-3.5 sm:text-meta sm:tracking-kicker ${
               t.key === active
                 ? "border-cat-hoops/70 text-cat-hoops"
                 : "border-rule/60 text-cream-dim hover:border-cat-hoops/40 hover:text-cream"

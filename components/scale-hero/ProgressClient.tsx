@@ -163,7 +163,7 @@ function Calendar({ days, tz }: { days: Set<string>; tz: string }) {
           />
         ))}
       </div>
-      <p className="mt-1 font-mono text-[0.6rem] text-cream-dimmer">Last 12 weeks, Monday at the top</p>
+      <p className="mt-1 font-mono text-kicker text-cream-dimmer">Last 12 weeks, Monday at the top</p>
     </div>
   );
 }

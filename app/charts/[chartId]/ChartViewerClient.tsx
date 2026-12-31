@@ -1355,7 +1355,7 @@ export default function ChartViewerClient({
           <div
             role="radiogroup"
             aria-label="Scroll mode"
-            className="flex shrink-0 overflow-hidden rounded-full border border-rule/60 font-mono text-[0.6rem] uppercase tracking-kicker"
+            className="flex shrink-0 overflow-hidden rounded-full border border-rule/60 font-mono text-kicker uppercase tracking-kicker"
           >
             <button
               role="radio"
@@ -1391,7 +1391,7 @@ export default function ChartViewerClient({
 
           {mode === "auto" ? (
             <div className="flex min-w-[140px] flex-1 items-center gap-2">
-              <span className="font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+              <span className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
                 Speed
               </span>
               {/* Seven discrete notches (1 = slowest) instead of a free

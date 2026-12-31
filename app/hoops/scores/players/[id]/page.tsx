@@ -63,7 +63,7 @@ export default async function HoopsScoresPlayerPage({ params }: { params: { id: 
   return (
     <article className="mx-auto max-w-[720px] px-4 pb-24 pt-6 sm:px-6 lg:max-w-[960px]">
       <HoopsNav area="scores" active="teams" />
-      <p className="mb-3 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+      <p className="mb-3 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
         {bio?.team ? (
           <Link href={`/hoops/scores/teams/${bio.team.tri.toLowerCase()}`} className="text-cat-hoops hover:text-cream">
             ‹ {bio.team.name}
@@ -76,17 +76,17 @@ export default async function HoopsScoresPlayerPage({ params }: { params: { id: 
       </p>
 
       {!bio ? (
-        <p className="font-display text-sm text-cream-dim">Player unavailable right now.</p>
+        <p className="font-display text-body text-cream-dim">Player unavailable right now.</p>
       ) : (
         <header>
-          <h2 className="font-display text-lg text-cream">
-            {bio.jersey && <span className="font-mono text-[0.72rem] text-cat-hoops">#{bio.jersey} </span>}
+          <h2 className="font-display text-xl text-cream sm:text-2xl">
+            {bio.jersey && <span className="font-mono text-meta text-cat-hoops">#{bio.jersey} </span>}
             {bio.name}
           </h2>
-          <p className="mt-0.5 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+          <p className="mt-1 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
             {[bio.posName ?? bio.pos, bio.team?.name ?? (bio.active ? "Free agent" : "Inactive")].filter(Boolean).join(" · ")}
           </p>
-          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-[0.68rem] sm:grid-cols-3">
+          <dl className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-meta sm:grid-cols-3">
             {(
               [
                 ["Height", bio.height],
@@ -100,13 +100,13 @@ export default async function HoopsScoresPlayerPage({ params }: { params: { id: 
               .filter(([, v]) => v)
               .map(([k, v]) => (
                 <div key={k} className="min-w-0">
-                  <dt className="text-[0.56rem] uppercase tracking-kicker text-cream-dimmer">{k}</dt>
-                  <dd className="truncate text-cream-dim">{v}</dd>
+                  <dt className="text-kicker uppercase tracking-kicker text-cream-dimmer">{k}</dt>
+                  <dd className="break-words text-cream-dim">{v}</dd>
                 </div>
               ))}
           </dl>
           {inSim(bio.id) && (
-            <p className="mt-3 font-mono text-[0.62rem] uppercase tracking-kicker">
+            <p className="mt-3 font-mono text-kicker uppercase tracking-kicker">
               <Link href={`/hoops/sim/players/${bio.id}`} className="text-cat-hoops hover:text-cream">
                 In the sim →
               </Link>
@@ -116,9 +116,9 @@ export default async function HoopsScoresPlayerPage({ params }: { params: { id: 
       )}
 
       {!logF.data ? (
-        <p className="mt-6 font-display text-sm text-cream-dim">Game log unavailable right now.</p>
+        <p className="mt-6 font-display text-body text-cream-dim">Game log unavailable right now.</p>
       ) : shown.length === 0 ? (
-        <p className="mt-6 font-display text-sm text-cream-dim">No games yet this season.</p>
+        <p className="mt-6 font-display text-body text-cream-dim">No games yet this season.</p>
       ) : (
         <PlayerLogView playerId={params.id} shown={shown} />
       )}

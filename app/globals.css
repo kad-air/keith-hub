@@ -14,7 +14,12 @@
     --rule-strong: 58 51 34;
     --cream: 245 239 225;
     --cream-dim: 172 160 138;
-    --cream-dimmer: 124 114 98;
+    --cream-dimmer: 136 126 109;
+    --text-kicker: 0.72rem;
+    --text-meta: 0.8rem;
+    --text-data: 0.875rem;
+    --text-body: 0.95rem;
+    --text-score: 1.45rem;
     --accent: 212 74 63;
     --accent-soft: 61 26 22;
     --cat-podcasts: 110 188 152;
@@ -131,6 +136,14 @@
     --dw-pct-fg: #17130f;
   }
 
+  [data-text-size="large"] {
+    --text-kicker: 0.8rem;
+    --text-meta: 0.9rem;
+    --text-data: 0.975rem;
+    --text-body: 1.06rem;
+    --text-score: 1.65rem;
+  }
+
   /* ── Light palette ─────────────────────────────────────────── */
   [data-theme="light"] {
     --ink: 246 243 238;
@@ -139,8 +152,8 @@
     --rule: 208 200 186;
     --rule-strong: 184 174 158;
     --cream: 26 23 20;
-    --cream-dim: 107 99 89;
-    --cream-dimmer: 154 145 134;
+    --cream-dim: 92 85 76;
+    --cream-dimmer: 118 110 99;
     --accent: 196 56 50;
     --accent-soft: 252 232 230;
     --cat-podcasts: 61 138 106;
@@ -263,8 +276,8 @@
       --rule: 208 200 186;
       --rule-strong: 184 174 158;
       --cream: 26 23 20;
-      --cream-dim: 107 99 89;
-      --cream-dimmer: 154 145 134;
+      --cream-dim: 92 85 76;
+      --cream-dimmer: 118 110 99;
       --accent: 196 56 50;
       --accent-soft: 252 232 230;
       --cat-podcasts: 61 138 106;

@@ -75,17 +75,17 @@ export default async function HoopsScoresSchedulePage({ params }: { params: { tr
   );
 
   const body = !sched.games.length ? (
-    <p className="font-display text-sm text-cream-dim">Schedule unavailable right now.</p>
+    <p className="font-display text-body text-cream-dim">Schedule unavailable right now.</p>
   ) : (
     <div className="grid gap-8">
       {sections.map((s) => (
         <section key={s.kind}>
-          <h3 className="mb-2 font-mono text-[0.68rem] uppercase tracking-kicker text-cat-hoops">
+          <h3 className="mb-2.5 font-mono text-meta uppercase tracking-kicker text-cat-hoops">
             {KIND_LABEL[s.kind]}
           </h3>
           {s.months.map((m) => (
-            <div key={m.key} className="mb-4">
-              <p className="mb-0.5 font-mono text-[0.58rem] uppercase tracking-kicker text-cream-dimmer">{m.label}</p>
+            <div key={m.key} className="mb-5">
+              <p className="mb-1 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">{m.label}</p>
               <ul>
                 {m.games.map((g) => (
                   <TeamGameRow key={g.id} game={g} tri={tri} guarded={guarded.has(g.id)} />
@@ -101,14 +101,14 @@ export default async function HoopsScoresSchedulePage({ params }: { params: { tr
   return (
     <article className="mx-auto max-w-[720px] px-4 pb-24 pt-6 sm:px-6 lg:max-w-[960px]">
       <HoopsNav area="scores" active="teams" />
-      <p className="mb-3 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+      <p className="mb-3 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
         <Link href={`/hoops/scores/teams/${tri.toLowerCase()}`} className="text-cat-hoops hover:text-cream">
           ‹ {team.name}
         </Link>
       </p>
-      <h2 className="mb-4 font-display text-lg text-cream">
+      <h2 className="mb-4 font-display text-xl text-cream sm:text-2xl">
         Schedule
-        {sched.season && <span className="ml-2 font-mono text-[0.68rem] text-cream-dimmer">{sched.season}</span>}
+        {sched.season && <span className="ml-2 font-mono text-meta text-cream-dimmer">{sched.season}</span>}
       </h2>
       {days.length ? (
         <LiveProvider dates={days} states={states} guarded={days}>

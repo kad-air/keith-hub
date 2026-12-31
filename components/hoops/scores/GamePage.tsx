@@ -72,12 +72,12 @@ export default async function GamePage({
 
   const body = (
     <>
-      <p className="mb-3 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+      <p className="mb-3 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
         <Link href={dayHref} className="text-cat-hoops hover:text-cream">
           ‹ {longDate(date)}
         </Link>
       </p>
-      <h2 className="mb-3 font-display text-lg text-cream">
+      <h2 className="mb-3 font-display text-xl text-cream sm:text-2xl">
         <Link href={`/hoops/scores/teams/${game.away.tri.toLowerCase()}`} className="hover:text-cat-hoops">
           {game.away.name}
         </Link>{" "}
@@ -86,15 +86,15 @@ export default async function GamePage({
           {game.home.name}
         </Link>
       </h2>
-      <GameCard game={guarded ? veilGame(game) : game} date={date} protect={guardDay} />
+      <GameCard game={guarded ? veilGame(game) : game} date={date} protect={guardDay} variant="hero" />
       {tv.length > 0 && (
-        <p className="mt-2 font-mono text-[0.6rem] text-cream-dimmer">TV: {tv.join(", ")}</p>
+        <p className="mt-2 font-mono text-kicker text-cream-dim">TV: {tv.join(", ")}</p>
       )}
 
       <GameTabs base={base} active={tab} />
 
       {game.state === "pre" ? (
-        <p className="mt-6 font-display text-sm text-cream-dim">
+        <p className="mt-6 font-display text-body text-cream-dim">
           The {tab === "box" ? "box score" : "play-by-play"} fills in once the game tips off.
         </p>
       ) : tab === "box" ? (

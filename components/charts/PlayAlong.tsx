@@ -150,7 +150,7 @@ export function PlayAlong({
           </span>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2 font-mono text-[0.6rem] uppercase tracking-kicker">
+      <div className="flex flex-wrap items-center gap-2 font-mono text-kicker uppercase tracking-kicker">
         <span className="text-cream-dimmer">Tempo</span>
         <div role="radiogroup" aria-label="Tempo" className="flex overflow-hidden rounded-full border border-rule/60">
           {SPEEDS.map((p, i) => (
@@ -168,7 +168,7 @@ export function PlayAlong({
         </div>
         <span className="normal-case tracking-normal text-cream-dim">{bpm} BPM{reading.bpm ? "" : " (no tempo read, a guess)"}</span>
       </div>
-      <div className="flex flex-wrap items-center gap-2 font-mono text-[0.6rem] uppercase tracking-kicker">
+      <div className="flex flex-wrap items-center gap-2 font-mono text-kicker uppercase tracking-kicker">
         <div role="radiogroup" aria-label="Backing sound" className="flex overflow-hidden rounded-full border border-rule/60">
           <button type="button" role="radio" aria-checked={style === "strum"} onClick={() => setStyle("strum")} className={`${seg} ${style === "strum" ? on : off}`}>
             Strum

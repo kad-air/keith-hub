@@ -104,7 +104,7 @@ export default function Contents({ open, onClose, currentKey }: Props) {
           <button
             type="button"
             onClick={onClose}
-            className="border border-rule px-3 py-1.5 font-mono text-[0.6rem] uppercase tracking-[0.22em] text-cream-dim transition-colors hover:border-accent hover:text-cream"
+            className="border border-rule px-3 py-1.5 font-mono text-kicker uppercase tracking-[0.22em] text-cream-dim transition-colors hover:border-accent hover:text-cream"
           >
             <span className="max-sm:hidden">Esc · </span>Close
           </button>
@@ -125,7 +125,7 @@ export default function Contents({ open, onClose, currentKey }: Props) {
             spellCheck={false}
             className="flex-1 bg-transparent font-display text-[1.4rem] leading-tight text-cream outline-none placeholder:italic placeholder:text-cream-dimmer sm:text-[1.6rem]"
           />
-          <span className="hidden border border-rule px-2 py-1 font-mono text-[0.6rem] uppercase tracking-[0.22em] text-cream-dimmer sm:inline">
+          <span className="hidden border border-rule px-2 py-1 font-mono text-kicker uppercase tracking-[0.22em] text-cream-dimmer sm:inline">
             ⌘ K
           </span>
         </div>
@@ -137,7 +137,7 @@ export default function Contents({ open, onClose, currentKey }: Props) {
             if (visibleItems.length === 0) return null;
             return (
               <div key={group} className="mt-9">
-                <div className="mb-1 font-mono text-[0.6rem] uppercase tracking-[0.32em] text-cream-dimmer">
+                <div className="mb-1 font-mono text-kicker uppercase tracking-[0.32em] text-cream-dimmer">
                   — {group}
                 </div>
                 {visibleItems.map((s) => (
@@ -155,13 +155,13 @@ export default function Contents({ open, onClose, currentKey }: Props) {
 
         {/* Footer chord legend — hidden on phones (no hardware keyboard);
             kept at sm+ since an iPad may have a keyboard attached. */}
-        <div className="mt-14 flex flex-wrap gap-x-7 gap-y-3 border-t border-rule pt-5 font-mono text-[0.6rem] uppercase tracking-[0.18em] text-cream-dimmer max-sm:hidden">
+        <div className="mt-14 flex flex-wrap gap-x-7 gap-y-3 border-t border-rule pt-5 font-mono text-kicker uppercase tracking-[0.18em] text-cream-dimmer max-sm:hidden">
           {SHORTCUT_HINTS.map(([keys, label]) => (
             <span key={label} className="inline-flex items-center gap-1.5">
               {keys.split(" ").map((k) => (
                 <kbd
                   key={k}
-                  className="border border-rule-strong bg-ink-raised px-1.5 py-0.5 font-mono text-[0.58rem] text-cream-dim"
+                  className="border border-rule-strong bg-ink-raised px-1.5 py-0.5 font-mono text-kicker text-cream-dim"
                 >
                   {k}
                 </kbd>
@@ -226,7 +226,7 @@ function ContentsRow({
           ["g", section.hotkey].map((k) => (
             <kbd
               key={k}
-              className="border border-rule-strong bg-ink-raised px-1.5 py-0.5 font-mono text-[0.58rem] text-cream-dim"
+              className="border border-rule-strong bg-ink-raised px-1.5 py-0.5 font-mono text-kicker text-cream-dim"
             >
               {k}
             </kbd>

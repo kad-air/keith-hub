@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { notFound } from "next/navigation";
 import HoopsNav from "@/components/hoops/HoopsNav";
 import LiveProvider from "@/components/hoops/scores/LiveProvider";
@@ -7,6 +8,7 @@ import { SourceNote } from "@/components/hoops/scores/SourceNote";
 import TeamGameRow from "@/components/hoops/scores/TeamGameRow";
 import TeamRecordLine from "@/components/hoops/scores/TeamRecordLine";
 import { FRANCHISES } from "@/lib/hoops/nba-franchises";
+import { teamChartColor } from "@/lib/hoops/teamColors";
 import { getRoster, getTeamGames, sourceMeta } from "@/lib/hoops/scores/data";
 import { addDays, isGuardedDate, todayIn } from "@/lib/hoops/scores/dates";
 import { viewerTz } from "@/lib/hoops/scores/viewerTz";
@@ -91,10 +93,17 @@ export default async function HoopsScoresTeamPage({ params }: { params: { tri: s
   const body = (
     <>
       <header>
-        <h2 className="font-display text-lg text-cream">
-          <span className="font-mono text-[0.72rem] text-cat-hoops">{tri}</span> {team.name}
+        <h2 className="flex items-center gap-2.5 font-display text-xl text-cream sm:text-2xl">
+          <span
+            aria-hidden
+            className="hoops-team h-5 w-[3px] shrink-0 rounded-full"
+            style={{ "--team": teamChartColor(tri), backgroundColor: "var(--team-c)" } as CSSProperties}
+          />
+          <span>
+            <span className="font-mono text-meta text-cat-hoops">{tri}</span> {team.name}
+          </span>
         </h2>
-        <p className="mt-0.5 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+        <p className="mt-1 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
           {team.conference} · {team.division}
           {sched.season && ` · ${sched.season}`}
         </p>
@@ -107,7 +116,7 @@ export default async function HoopsScoresTeamPage({ params }: { params: { tri: s
             recentN={RECENT_N}
           />
         )}
-        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[0.62rem] uppercase tracking-kicker">
+        <p className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-kicker uppercase tracking-kicker">
           <Link href={`/hoops/scores/teams/${slug}/schedule`} className="text-cat-hoops hover:text-cream">
             Schedule
           </Link>
@@ -121,20 +130,20 @@ export default async function HoopsScoresTeamPage({ params }: { params: { tri: s
       </header>
 
       <section className="mt-6">
-        <h3 className="mb-1 font-mono text-[0.68rem] uppercase tracking-kicker text-cat-hoops">Next</h3>
+        <h3 className="mb-1.5 font-mono text-meta uppercase tracking-kicker text-cat-hoops">Next</h3>
         {upcoming.length ? (
           <ul>{upcoming.map(row)}</ul>
         ) : (
-          <p className="font-display text-sm text-cream-dim">Nothing scheduled.</p>
+          <p className="font-display text-body text-cream-dim">Nothing scheduled.</p>
         )}
       </section>
       {recent.length > 0 && (
         <section className="mt-6">
-          <h3 className="mb-1 font-mono text-[0.68rem] uppercase tracking-kicker text-cat-hoops">Recent</h3>
+          <h3 className="mb-1.5 font-mono text-meta uppercase tracking-kicker text-cat-hoops">Recent</h3>
           <ul>{recent.map(row)}</ul>
         </section>
       )}
-      <p className="mt-2 font-mono text-[0.62rem] uppercase tracking-kicker">
+      <p className="mt-2.5 font-mono text-kicker uppercase tracking-kicker">
         <Link href={`/hoops/scores/teams/${slug}/schedule`} className="text-cat-hoops hover:text-cream">
           Full schedule →
         </Link>
@@ -145,7 +154,7 @@ export default async function HoopsScoresTeamPage({ params }: { params: { tri: s
   return (
     <article className="mx-auto max-w-[720px] px-4 pb-24 pt-6 sm:px-6 lg:max-w-[1180px] 2xl:max-w-[1400px]">
       <HoopsNav area="scores" active="teams" />
-      <p className="mb-3 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+      <p className="mb-3 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
         <Link href="/hoops/scores/teams" className="text-cat-hoops hover:text-cream">
           ‹ Teams
         </Link>
@@ -166,45 +175,45 @@ export default async function HoopsScoresTeamPage({ params }: { params: { tri: s
       </div>
 
       <section className="mt-8 min-w-0 xl:mt-0">
-        <h3 className="mb-1 font-mono text-[0.68rem] uppercase tracking-kicker text-cat-hoops">Roster</h3>
+        <h3 className="mb-1.5 font-mono text-meta uppercase tracking-kicker text-cat-hoops">Roster</h3>
         {!roster ? (
-          <p className="font-display text-sm text-cream-dim">Roster unavailable right now.</p>
+          <p className="font-display text-body text-cream-dim">Roster unavailable right now.</p>
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full whitespace-nowrap font-mono text-[0.72rem] tabular-nums">
+              <table className="w-full whitespace-nowrap font-mono text-data tabular-nums">
                 <thead>
-                  <tr className="border-b border-rule/60 text-[0.58rem] uppercase tracking-kicker text-cream-dimmer">
-                    <th className="w-7 pb-1 text-right font-normal">#</th>
-                    <th className="pb-1 pl-2 text-left font-normal">Player</th>
-                    <th className="px-1.5 pb-1 text-left font-normal">Pos</th>
-                    <th className="px-1.5 pb-1 text-right font-normal">Ht</th>
-                    <th className="px-1.5 pb-1 text-right font-normal max-sm:hidden">Wt</th>
-                    <th className="px-1.5 pb-1 text-right font-normal">Age</th>
-                    <th className="px-1.5 pb-1 text-right font-normal max-sm:hidden">Exp</th>
+                  <tr className="border-b border-rule/60 text-kicker uppercase tracking-kicker text-cream-dimmer">
+                    <th className="w-8 pb-2 text-right font-normal">#</th>
+                    <th className="pb-2 pl-2.5 text-left font-normal">Player</th>
+                    <th className="px-2 pb-2 text-left font-normal">Pos</th>
+                    <th className="px-2 pb-2 text-right font-normal">Ht</th>
+                    <th className="px-2 pb-2 text-right font-normal max-sm:hidden">Wt</th>
+                    <th className="px-2 pb-2 text-right font-normal">Age</th>
+                    <th className="px-2 pb-2 text-right font-normal max-sm:hidden">Exp</th>
                   </tr>
                 </thead>
                 <tbody>
                   {roster.roster.players.map((p) => (
                     <tr key={p.id} className="border-b border-rule/30">
-                      <td className="py-1.5 text-right text-cream-dimmer">{p.jersey ?? ""}</td>
-                      <td className="pl-2 text-left">
+                      <td className="py-2 text-right text-cream-dimmer">{p.jersey ?? ""}</td>
+                      <td className="py-2 pl-2.5 text-left">
                         <Link
                           href={`/hoops/scores/players/${p.id}`}
-                          className="font-display text-sm text-cream hover:text-cat-hoops"
+                          className="font-display text-body text-cream hover:text-cat-hoops"
                           data-kb-item
                         >
                           {p.name}
                         </Link>
                         {p.injury && (
-                          <span className="ml-1.5 text-[0.6rem] uppercase text-cat-hoops">{p.injury.status}</span>
+                          <span className="ml-1.5 text-kicker uppercase text-cat-hoops">{p.injury.status}</span>
                         )}
                       </td>
-                      <td className="px-1.5 text-left text-cream-dim">{p.pos ?? ""}</td>
-                      <td className="px-1.5 text-right text-cream-dim">{p.height ?? ""}</td>
-                      <td className="px-1.5 text-right text-cream-dim max-sm:hidden">{p.weight ?? ""}</td>
-                      <td className="px-1.5 text-right text-cream-dim">{p.age ?? ""}</td>
-                      <td className="px-1.5 text-right text-cream-dim max-sm:hidden">
+                      <td className="px-2 py-2 text-left text-cream-dim">{p.pos ?? ""}</td>
+                      <td className="px-2 py-2 text-right text-cream-dim">{p.height ?? ""}</td>
+                      <td className="px-2 py-2 text-right text-cream-dim max-sm:hidden">{p.weight ?? ""}</td>
+                      <td className="px-2 py-2 text-right text-cream-dim">{p.age ?? ""}</td>
+                      <td className="px-2 py-2 text-right text-cream-dim max-sm:hidden">
                         {p.experience === null ? "" : p.experience === 0 ? "R" : p.experience}
                       </td>
                     </tr>
@@ -213,10 +222,10 @@ export default async function HoopsScoresTeamPage({ params }: { params: { tri: s
               </table>
             </div>
             {roster.roster.coach && (
-              <p className="mt-2 font-mono text-[0.62rem] text-cream-dimmer">Head coach: {roster.roster.coach}</p>
+              <p className="mt-2 font-mono text-kicker text-cream-dimmer">Head coach: {roster.roster.coach}</p>
             )}
             {roster.heldInjuries > 0 && (
-              <p className="mt-1 font-mono text-[0.62rem] text-cream-dimmer">
+              <p className="mt-1 font-mono text-kicker text-cream-dimmer">
                 {roster.heldInjuries === 1 ? "One injury update" : `${roster.heldInjuries} injury updates`} since the
                 guarded tip {roster.heldInjuries === 1 ? "is" : "are"} hidden until the 3 AM spoiler window ends.
               </p>

@@ -38,7 +38,7 @@ export default function LiveBoxScores({
   return (
     <>
       {m && held && (
-        <p className="mt-4 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+        <p className="mt-4 font-mono text-kicker uppercase tracking-kicker text-cream-dim">
           As of {m.clock ?? ""} {periodWord(m.period)} · rebuilt from the play-by-play · minutes and +/- appear once
           you&rsquo;re caught up
         </p>
@@ -51,5 +51,5 @@ export default function LiveBoxScores({
 }
 
 function Note({ children }: { children: ReactNode }) {
-  return <p className="mt-6 font-display text-sm text-cream-dim">{children}</p>;
+  return <p className="mt-6 font-display text-body text-cream-dim">{children}</p>;
 }

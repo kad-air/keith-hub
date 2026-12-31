@@ -222,7 +222,7 @@ export function ChartInsights({
           )}
 
           {written && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
               <span className="flex items-center gap-1">
                 Key
                 <button type="button" aria-label="Down a semitone" onClick={() => onKey(transpose - 1, capo)} className="h-7 w-7 border border-rule/60 text-cream hover:bg-cat-practice/20">
@@ -278,7 +278,7 @@ export function ChartInsights({
                     </span>
                   </li>
                 ))}
-              <li className="font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">Strums are a suggestion by ear, not from the recording</li>
+              <li className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">Strums are a suggestion by ear, not from the recording</li>
             </ul>
           )}
 
@@ -309,7 +309,7 @@ export function ChartInsights({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
             {reading ? (
               <span>Reading this chart…</span>
             ) : r ? (

@@ -40,10 +40,10 @@ export default function TeamRecordLine({
   const rec = tally([...results, ...opened], held.length - opened.length, recentN);
   const split = (s: [number, number]) => `${s[0]}-${s[1]}`;
   return (
-    <div className="mt-2 font-mono text-[0.72rem] tabular-nums text-cream-dim">
+    <div className="mt-2 font-mono text-data tabular-nums text-cream-dim">
       <p>
         {label && <span className="text-cream-dimmer">{label} </span>}
-        <span className="text-base text-cream">
+        <span className="text-lg font-medium text-cream">
           {rec.wins}-{rec.losses}
         </span>
         <span className="text-cream-dimmer"> · home </span>
@@ -67,7 +67,7 @@ export default function TeamRecordLine({
         )}
       </p>
       {rec.held > 0 && (
-        <p className="mt-0.5 text-[0.62rem] text-cream-dimmer">
+        <p className="mt-1 text-kicker text-cream-dimmer">
           Leaves out {rec.held === 1 ? "a game" : `${rec.held} games`} you haven&apos;t unlocked yet.
         </p>
       )}

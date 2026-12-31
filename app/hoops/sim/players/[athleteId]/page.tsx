@@ -79,39 +79,31 @@ export default function HoopsPlayerPage({ params }: { params: { athleteId: strin
 
       <Link
         href={`/hoops/sim/players?team=${p.tri}`}
-        className="font-mono text-[0.68rem] uppercase tracking-kicker text-cream-dimmer transition-colors hover:text-cream-dim"
+        className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer transition-colors hover:text-cream-dim"
       >
         ← Players
       </Link>
 
       <header className="mt-3">
-        <p className="font-mono text-[0.7rem] uppercase tracking-kicker text-cat-hoops">
+        <p className="font-mono text-meta uppercase tracking-kicker text-cat-hoops">
           <Link href={`/hoops/sim/teams/${p.tri}`} className="hover:underline">
             {p.tri} · {teamName(p.tri)}
           </Link>
         </p>
         <h2 className="mt-1 font-display text-3xl text-cream">{p.name}</h2>
-        <p className="mt-1 font-mono text-[0.65rem] uppercase tracking-kicker text-cream-dimmer">
+        <p className="mt-1 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
           {rValue.rank > 0 ? `#${rValue.rank} of ${rValue.of} by value a game` : "unranked"}
           {rOff.rank > 0 && ` · offence #${rOff.rank}`}
           {rDef.rank > 0 && ` · defence #${rDef.rank}`}
         </p>
-        {/* Sim ids are ESPN athlete ids: the real bio and game log are under Scores. */}
-        <p className="mt-2 font-mono text-[0.62rem] uppercase tracking-kicker">
+        <p className="mt-2 font-mono text-kicker uppercase tracking-kicker">
           <Link href={`/hoops/scores/players/${id}`} className="text-cat-hoops hover:text-cream">
             Game log →
           </Link>
         </p>
-        {/* The comparison is a link, so this is only a shortcut into it. */}
         <CompareWithPicker options={compareOptions} self={id} />
       </header>
 
-      {/* Issue #70 F5 round 2, owner decision 2026-09-04: ONE scale, not two
-          — Value/game, Rate/36, AND the off/def split all read 0.00 for a
-          replacement-level player, the last man a team could realistically
-          find. Falls back to the old "vs average" rendering whenever the
-          bundle carries no replacement tilt at all (an older bundle, or a
-          no-history player with no stack rating). */}
       <dl className="mt-5 grid grid-cols-3 gap-2 border-y border-rule/60 py-3">
         <Stat
           label="Value / game"
@@ -129,16 +121,15 @@ export default function HoopsPlayerPage({ params }: { params: { athleteId: strin
           sub={p.evidence ?? ""}
         />
       </dl>
-      {/* The ONE caption — printed once, here. */}
       {levels && (
-        <p className="mt-2 text-xs text-cream-dimmer">
+        <p className="mt-2 text-meta text-cream-dimmer">
           0 = a replacement-level player ({fmtSigned(levels.net, 2)} per 36 below the league
           average this season), everywhere on this page.
         </p>
       )}
 
       {gr && (
-        <p className="mt-3 text-sm text-cream-dim">
+        <p className="mt-3 text-body text-cream-dim">
           This season: <span className="font-mono">{gr.pts.toFixed(1)}</span> points,{" "}
           <span className="font-mono">{gr.reb.toFixed(1)}</span> rebounds,{" "}
           <span className="font-mono">{gr.ast.toFixed(1)}</span> assists a game in{" "}
@@ -156,7 +147,7 @@ export default function HoopsPlayerPage({ params }: { params: { athleteId: strin
         </p>
       )}
       {!gr && (
-        <p className="mt-3 text-sm text-cream-dimmer">No games this season.</p>
+        <p className="mt-3 text-body text-cream-dimmer">No games this season.</p>
       )}
 
       {p.explain && net != null ? (
@@ -168,14 +159,14 @@ export default function HoopsPlayerPage({ params }: { params: { athleteId: strin
           levels={levels}
         />
       ) : (
-        <p className="mt-6 border-l-2 border-cat-hoops pl-3 text-sm text-cream-dim">
+        <p className="mt-6 border-l-2 border-cat-hoops pl-3 text-body text-cream-dim">
           {p.stack_net_per36 == null
             ? "The model has no rating for him — nothing to explain yet."
             : "This bundle carries the rating but not the ingredients behind it. Push a fresh bundle from the Mini (after `hoops tape-refresh`) and the breakdown appears."}
         </p>
       )}
 
-      <dl className="mt-8 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-rule/60 pt-3 font-mono text-[0.65rem] text-cream-dimmer">
+      <dl className="mt-8 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-rule/60 pt-3 font-mono text-kicker text-cream-dimmer">
         <dt>Value as of</dt>
         <dd className="text-right text-cream-dim">{meta.valueAsOf.slice(0, 10)}</dd>
         <dt>Fit</dt>
@@ -189,12 +180,12 @@ export default function HoopsPlayerPage({ params }: { params: { athleteId: strin
 
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div>
-      <dt className="font-mono text-[0.58rem] uppercase tracking-kicker text-cream-dimmer">
+    <div className="min-w-0">
+      <dt className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
         {label}
       </dt>
       <dd className="mt-0.5 font-display text-lg text-cream">{value}</dd>
-      <dd className="truncate font-mono text-[0.58rem] text-cream-dimmer">{sub}</dd>
+      <dd className="break-words font-mono text-kicker text-cream-dimmer">{sub}</dd>
     </div>
   );
 }

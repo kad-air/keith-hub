@@ -27,21 +27,21 @@ export default function GamesSection({
   const started = list.filter((g) => g.state !== "pre").length;
   return (
     <section className="mt-6 first:mt-0">
-      <h3 className="mb-2 font-mono text-[0.68rem] uppercase tracking-kicker text-cat-hoops">
+      <h3 className="mb-3 font-mono text-meta uppercase tracking-kicker text-cat-hoops">
         {title}
         {list.length > 0 && <span className="text-cream-dimmer"> · {list.length}</span>}
       </h3>
       {protect && started > 0 && (
-        <p className="mb-2 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+        <p className="mb-3 font-mono text-kicker uppercase tracking-kicker text-cream-dim">
           Scores hidden · hold a game to reveal it · tap to sync to where you are
         </p>
       )}
       {!games ? (
-        <p className="font-display text-sm text-cream-dim">Scores unavailable right now.</p>
+        <p className="font-display text-body text-cream-dim">Scores unavailable right now.</p>
       ) : list.length === 0 ? (
-        <p className="font-display text-sm text-cream-dim">No NBA games.</p>
+        <p className="font-display text-body text-cream-dim">No NBA games.</p>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((g) => (
             <GameCard
               key={g.id}

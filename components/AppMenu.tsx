@@ -2,12 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useTheme, type ThemeMode } from "@/components/ThemeProvider";
+import { useTheme, type TextSize, type ThemeMode } from "@/components/ThemeProvider";
 
 const THEME_OPTIONS: Array<{ value: ThemeMode; label: string }> = [
   { value: "auto", label: "Auto" },
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
+];
+
+const TEXT_SIZE_OPTIONS: Array<{ value: TextSize; label: string }> = [
+  { value: "default", label: "Default" },
+  { value: "large", label: "Large" },
 ];
 
 function formatMergeDate(iso: string): string {
@@ -25,7 +30,7 @@ function formatMergeDate(iso: string): string {
 
 export default function AppMenu() {
   const [open, setOpen] = useState(false);
-  const { mode, setMode } = useTheme();
+  const { mode, setMode, textSize, setTextSize } = useTheme();
   const menuRef = useRef<HTMLDivElement>(null);
   const [pushState, setPushState] = useState<"loading" | "unsupported" | "denied" | "off" | "on">("loading");
 
@@ -125,7 +130,7 @@ export default function AppMenu() {
         <div className="absolute right-0 top-full mt-2 z-50 w-64 border border-rule-strong bg-ink-raised shadow-2xl shadow-black/40 animate-fade-in">
           {/* Theme section */}
           <div className="px-4 pt-4 pb-3">
-            <h3 className="mb-2.5 font-mono text-[0.68rem] uppercase tracking-kicker text-cream-dim">
+            <h3 className="mb-2.5 font-mono text-kicker uppercase tracking-kicker text-cream-dim">
               Appearance
             </h3>
             <div className="flex gap-1">
@@ -135,8 +140,29 @@ export default function AppMenu() {
                   type="button"
                   onClick={() => setMode(opt.value)}
                   className={[
-                    "flex-1 rounded-sm px-2 py-1.5 font-mono text-[0.7rem] uppercase tracking-kicker transition-colors",
+                    "flex-1 rounded-sm px-2 py-1.5 font-mono text-kicker uppercase tracking-kicker transition-colors",
                     mode === opt.value
+                      ? "bg-accent-soft text-accent border border-accent/30"
+                      : "text-cream-dim border border-rule hover:border-rule-strong hover:text-cream",
+                  ].join(" ")}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <h4 className="mt-3 mb-2 font-mono text-kicker uppercase tracking-kicker text-cream-dim">
+              Text size
+            </h4>
+            <div className="flex gap-1">
+              {TEXT_SIZE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={textSize === opt.value}
+                  onClick={() => setTextSize(opt.value)}
+                  className={[
+                    "flex-1 rounded-sm px-2 py-1.5 font-mono text-kicker uppercase tracking-kicker transition-colors",
+                    textSize === opt.value
                       ? "bg-accent-soft text-accent border border-accent/30"
                       : "text-cream-dim border border-rule hover:border-rule-strong hover:text-cream",
                   ].join(" ")}
@@ -157,11 +183,11 @@ export default function AppMenu() {
           {pushState !== "unsupported" && (
             <>
               <div className="px-4 py-3">
-                <h3 className="mb-2.5 font-mono text-[0.68rem] uppercase tracking-kicker text-cream-dim">
+                <h3 className="mb-2.5 font-mono text-kicker uppercase tracking-kicker text-cream-dim">
                   Notifications
                 </h3>
                 {pushState === "denied" ? (
-                  <p className="font-mono text-[0.7rem] text-cream-dim">
+                  <p className="font-mono text-kicker text-cream-dim">
                     Blocked in system settings
                   </p>
                 ) : (
@@ -170,7 +196,7 @@ export default function AppMenu() {
                     onClick={togglePush}
                     disabled={pushState === "loading"}
                     className={[
-                      "w-full rounded-sm px-2 py-1.5 font-mono text-[0.7rem] uppercase tracking-kicker transition-colors border",
+                      "w-full rounded-sm px-2 py-1.5 font-mono text-kicker uppercase tracking-kicker transition-colors border",
                       pushState === "on"
                         ? "bg-accent-soft text-accent border-accent/30"
                         : "text-cream-dim border-rule hover:border-rule-strong hover:text-cream",
@@ -190,13 +216,13 @@ export default function AppMenu() {
 
           {/* Feed section */}
           <div className="px-4 py-3">
-            <h3 className="mb-2.5 font-mono text-[0.68rem] uppercase tracking-kicker text-cream-dim">
+            <h3 className="mb-2.5 font-mono text-kicker uppercase tracking-kicker text-cream-dim">
               Feed
             </h3>
             <Link
               href="/tune"
               onClick={() => setOpen(false)}
-              className="block w-full rounded-sm border border-rule px-2 py-1.5 text-center font-mono text-[0.7rem] uppercase tracking-kicker text-cream-dim transition-colors hover:border-rule-strong hover:text-cream"
+              className="block w-full rounded-sm border border-rule px-2 py-1.5 text-center font-mono text-kicker uppercase tracking-kicker text-cream-dim transition-colors hover:border-rule-strong hover:text-cream"
             >
               Tune sources &amp; algorithm
             </Link>
@@ -207,23 +233,23 @@ export default function AppMenu() {
 
           {/* Version section */}
           <div className="px-4 py-3">
-            <h3 className="mb-2 font-mono text-[0.68rem] uppercase tracking-kicker text-cream-dim">
+            <h3 className="mb-2 font-mono text-kicker uppercase tracking-kicker text-cream-dim">
               Version
             </h3>
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[0.68rem] uppercase tracking-kicker text-cream-dim">
+                <span className="font-mono text-kicker uppercase tracking-kicker text-cream-dim">
                   Commit
                 </span>
-                <span className="font-mono text-[0.72rem] text-cream tabular-nums">
+                <span className="font-mono text-meta text-cream tabular-nums">
                   {commit}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[0.68rem] uppercase tracking-kicker text-cream-dim">
+                <span className="font-mono text-kicker uppercase tracking-kicker text-cream-dim">
                   Updated
                 </span>
-                <span className="font-mono text-[0.68rem] text-cream-dim tabular-nums">
+                <span className="font-mono text-kicker text-cream-dim tabular-nums">
                   {formatMergeDate(mergeTs)}
                 </span>
               </div>
@@ -238,7 +264,7 @@ export default function AppMenu() {
             <form action="/api/auth/logout" method="POST">
               <button
                 type="submit"
-                className="w-full rounded-sm px-2 py-1.5 font-mono text-[0.7rem] uppercase tracking-kicker text-cream-dim border border-rule transition-colors hover:border-rule-strong hover:text-cream"
+                className="w-full rounded-sm px-2 py-1.5 font-mono text-kicker uppercase tracking-kicker text-cream-dim border border-rule transition-colors hover:border-rule-strong hover:text-cream"
               >
                 Log out
               </button>

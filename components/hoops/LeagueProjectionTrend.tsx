@@ -243,8 +243,8 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
   if (!chart) {
     return (
       <section className="mb-8" aria-label="Projection trend, all teams">
-        <h3 className="mb-1 font-mono text-[0.68rem] uppercase tracking-kicker text-cat-hoops">The season so far</h3>
-        <p className="text-xs text-cream-dimmer">The league&rsquo;s line starts once two nights of projections are stored.</p>
+        <h3 className="mb-1 font-mono text-meta uppercase tracking-kicker text-cat-hoops">The season so far</h3>
+        <p className="text-meta text-cream-dimmer">The league&rsquo;s line starts once two nights of projections are stored.</p>
       </section>
     );
   }
@@ -306,8 +306,8 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
   return (
     <section className="mb-10" aria-label="Projection trend, all teams">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="font-mono text-[0.68rem] uppercase tracking-kicker text-cat-hoops">The season so far</h3>
-        <p className="font-mono text-[0.58rem] uppercase tracking-kicker text-cream-dimmer">
+        <h3 className="font-mono text-meta uppercase tracking-kicker text-cat-hoops">The season so far</h3>
+        <p className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
           {fmtAsOf(chart.dates[0])} – {fmtAsOf(chart.dates[chart.dates.length - 1])} · {chart.dates.length} nights
         </p>
       </div>
@@ -334,11 +334,11 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
 
       {/* chart */}
       <div className="flex gap-1.5" role="img" aria-label={`${metricLong} by night, ${scope === "all" ? "every team" : `the ${scope}`}`}>
-        <div className="relative h-64 w-7 shrink-0 sm:h-80 lg:h-[26rem]">
+        <div className="relative h-64 w-9 shrink-0 sm:h-80 lg:h-[26rem]">
           {chart.yTicks.map((t) => (
             <span
               key={t.label}
-              className="absolute right-0 -translate-y-1/2 font-mono text-[0.58rem] tabular-nums text-cream-dimmer"
+              className="absolute right-0 -translate-y-1/2 font-mono text-kicker tabular-nums text-cream-dimmer"
               style={{ top: `${t.y}%`, ...glide }}
             >
               {t.label}
@@ -496,7 +496,7 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
             {labels.map((lb) => (
               <span
                 key={lb.tri}
-                className="hoops-team pointer-events-none absolute left-full ml-3 -translate-y-1/2 font-mono text-[0.6rem] font-semibold leading-none transition-opacity duration-150"
+                className="hoops-team pointer-events-none absolute left-full ml-3 -translate-y-1/2 font-mono text-kicker font-medium leading-none transition-opacity duration-150"
                 style={
                   {
                     "--team": colorOf(lb.tri),
@@ -513,7 +513,7 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
 
             {chart.evenY != null && !anyFocus && (
               <span
-                className="pointer-events-none absolute left-full ml-1.5 -translate-y-1/2 font-mono text-[0.55rem] text-cream-dimmer"
+                className="pointer-events-none absolute left-full ml-1.5 -translate-y-1/2 font-mono text-kicker text-cream-dimmer"
                 style={{ top: `${chart.evenY}%`, ...glide }}
               >
                 .500
@@ -523,30 +523,30 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
             {/* tooltip */}
             {cursor != null && cursorX != null && readout && readout.length > 0 && (
               <div
-                className={`pointer-events-none absolute top-1 z-10 min-w-[8.5rem] border border-rule-strong bg-ink-raised/95 px-2 py-1.5 shadow-lg ${
+                className={`pointer-events-none absolute top-1 z-10 min-w-[9.5rem] border border-rule-strong bg-ink-raised/95 px-2.5 py-1.5 shadow-lg ${
                   cursorX > 55 ? "-translate-x-full" : ""
                 }`}
                 style={{ left: `calc(${cursorX}% ${cursorX > 55 ? "- 8px" : "+ 8px"})` }}
               >
-                <p className="mb-1 font-mono text-[0.58rem] uppercase tracking-kicker text-cream-dimmer">
+                <p className="mb-1 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
                   {fmtAsOf(chart.dates[cursor])}
                 </p>
                 {readout.slice(0, 8).map((r) => (
-                  <p key={r.tri} className="flex items-baseline gap-1.5 font-mono text-[0.68rem] tabular-nums">
+                  <p key={r.tri} className="flex items-baseline gap-1.5 font-mono text-meta tabular-nums">
                     <span
                       className="hoops-team inline-block h-2 w-2 shrink-0 rounded-full"
                       style={{ "--team": colorOf(r.tri), background: "var(--team-c)" } as CSSProperties}
                     />
                     <span className={r.tri === hover ? "text-cream" : "text-cream-dim"}>{r.tri}</span>
                     <span className="ml-auto text-cream">{fmtMetric(r.value, metric)}</span>
-                    <span className="w-9 text-right text-cream-dimmer">{r.record}</span>
+                    <span className="w-10 text-right text-cream-dimmer">{r.record}</span>
                   </p>
                 ))}
                 {readout.length > 8 && (
-                  <p className="font-mono text-[0.58rem] text-cream-dimmer">+{readout.length - 8} more pinned</p>
+                  <p className="font-mono text-kicker text-cream-dimmer">+{readout.length - 8} more pinned</p>
                 )}
                 {readout.length === 1 && (
-                  <p className="mt-0.5 font-display text-[0.7rem] text-cream-dimmer">
+                  <p className="mt-0.5 font-display text-meta text-cream-dimmer">
                     {FRANCHISES[readout[0].tri]?.name ?? readout[0].tri}
                   </p>
                 )}
@@ -554,11 +554,11 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
             )}
           </div>
 
-          <div className="relative h-4">
+          <div className="relative h-5">
             {chart.xTicks.map((t) => (
               <span
                 key={`${t.label}-${t.x}`}
-                className={`absolute top-0.5 ${t.x === 0 ? "" : "-translate-x-1/2"} font-mono text-[0.58rem] uppercase text-cream-dimmer`}
+                className={`absolute top-1 ${t.x === 0 ? "" : "-translate-x-1/2"} font-mono text-kicker uppercase text-cream-dimmer`}
                 style={{ left: `${t.x}%` }}
               >
                 {t.label}
@@ -567,11 +567,11 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
           </div>
         </div>
         {/* room for the end labels */}
-        <div className="w-10 shrink-0" aria-hidden />
+        <div className="w-11 shrink-0" aria-hidden />
       </div>
 
       <div className="mt-1 flex items-center justify-between gap-3">
-        <p className="font-mono text-[0.58rem] text-cream-dimmer">
+        <p className="font-mono text-kicker text-cream-dimmer">
           {pinnedInView.length > 0
             ? `${pinnedInView.length} pinned · tap a line or team to add or drop it`
             : "Drag across to read a night · tap a line or team to pin it"}
@@ -585,7 +585,7 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
               setHoverLive(false);
               setCursor(null);
             }}
-            className="shrink-0 border border-rule/60 px-2 py-1 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dim hover:border-cat-hoops/40 hover:text-cream"
+            className="shrink-0 border border-rule/60 px-2.5 py-1 font-mono text-kicker uppercase tracking-kicker text-cream-dim hover:border-cat-hoops/40 hover:text-cream"
           >
             Clear
           </button>
@@ -597,7 +597,7 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
         {conferences.map((conf) => (
           <div key={conf}>
             {scope === "all" && (
-              <p className="mb-1.5 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">{conf}</p>
+              <p className="mb-1.5 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">{conf}</p>
             )}
             <div className="grid gap-2">
               {DIVISIONS[conf].map((div) => {
@@ -609,12 +609,12 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
                 const tris = teams.map((t) => t.tri);
                 const allPinned = tris.every((t) => pinned.includes(t));
                 return (
-                  <div key={div} className="flex flex-wrap items-center gap-1">
+                  <div key={div} className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => toggleDivision(tris)}
                       aria-pressed={allPinned}
-                      className={`w-[4.6rem] shrink-0 text-left font-mono text-[0.58rem] uppercase tracking-kicker transition-colors ${
+                      className={`w-[5.75rem] shrink-0 text-left font-mono text-kicker uppercase tracking-kicker transition-colors ${
                         allPinned ? "text-cat-hoops" : "text-cream-dimmer hover:text-cream-dim"
                       }`}
                       title={`${allPinned ? "Unpin" : "Pin"} the ${div}`}
@@ -638,7 +638,7 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
                           }}
                           aria-pressed={on}
                           title={FRANCHISES[t.tri]?.name ?? t.tri}
-                          className={`hoops-team flex items-center gap-1 border px-1.5 py-1 font-mono text-[0.64rem] tabular-nums transition-colors ${
+                          className={`hoops-team flex items-center gap-1 border px-2 py-1 font-mono text-kicker tabular-nums transition-colors ${
                             on ? "bg-ink-raised text-cream" : "border-rule/60 text-cream-dim hover:text-cream"
                           }`}
                           style={
@@ -662,7 +662,7 @@ export default function LeagueProjectionTrend({ series }: { series: TeamSeries[]
         ))}
       </div>
 
-      <p className="mt-3 max-w-[80ch] text-xs text-cream-dimmer">
+      <p className="mt-3 max-w-[80ch] text-meta text-cream-dimmer">
         {metricLong} after each night&rsquo;s games, one line per team
         {metric === "wins" ? "; the dashed line is a .500 season (41 wins)" : ""}. The step each line takes in late
         October lands on that team&rsquo;s third game, when the model first lets this season&rsquo;s results count. Each
@@ -692,14 +692,14 @@ function Segmented({
   onPick: (key: string) => void;
 }) {
   return (
-    <div className="flex" role="group" aria-label={label}>
+    <div className="flex flex-wrap" role="group" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.key}
           type="button"
           onClick={() => onPick(o.key)}
           aria-pressed={o.key === value}
-          className={`-ml-px flex-1 whitespace-nowrap border px-1.5 py-1.5 font-mono text-[0.66rem] uppercase tracking-kicker transition-colors first:ml-0 ${
+          className={`-ml-px flex-1 whitespace-nowrap border px-2 py-1.5 font-mono text-kicker uppercase tracking-kicker transition-colors first:ml-0 ${
             o.key === value
               ? "relative border-cat-hoops/70 bg-cat-hoops/10 text-cat-hoops"
               : "border-rule/60 text-cream-dim hover:border-cat-hoops/40 hover:text-cream"

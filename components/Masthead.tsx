@@ -80,7 +80,7 @@ export default function Masthead() {
             aria-controls="hub-contents"
             className="group inline-flex items-baseline gap-2 border-b border-rule px-2 py-1 font-display italic text-cream transition-colors hover:border-accent sm:gap-2.5 sm:px-3.5 sm:py-1.5"
           >
-            <span className="hidden font-mono text-[0.6rem] not-italic uppercase tracking-[0.18em] text-cream-dimmer sm:inline -translate-y-[2px]">
+            <span className="hidden font-mono text-kicker not-italic uppercase tracking-[0.18em] text-cream-dimmer sm:inline -translate-y-[2px]">
               {section.num}
             </span>
             <span className="text-[1.05rem] font-normal leading-none sm:text-[1.35rem]">

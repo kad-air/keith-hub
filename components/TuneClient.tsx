@@ -460,7 +460,7 @@ export default function TuneClient() {
               <div className="mb-1 flex items-center gap-2">
                 <span className={`h-2 w-2 rounded-full ${catDot(category)}`} />
                 <Kicker>{category.replace("_", " ")}</Kicker>
-                <span className="font-mono text-[0.62rem] text-cream-dimmer tabular-nums">
+                <span className="font-mono text-kicker text-cream-dimmer tabular-nums">
                   · {sources.length} {sources.length === 1 ? "source" : "sources"}
                 </span>
               </div>
@@ -485,7 +485,7 @@ export default function TuneClient() {
                     />
                     <div className={`min-w-0 flex-1 ${s.paused ? "opacity-50" : ""}`}>
                       <div className="text-[0.95rem] font-semibold text-cream">{s.name}</div>
-                      <div className="truncate font-mono text-[0.64rem] text-cream-dimmer">
+                      <div className="truncate font-mono text-kicker text-cream-dimmer">
                         {domainOf(s)} · {s.type}
                         {h ? ` · ${h.itemsPerWeek}/wk · ${h.unread} unread` : ""}
                         {h?.lastError
@@ -603,7 +603,7 @@ export default function TuneClient() {
                   </ul>
                 )}
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+                  <span className="mr-1 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
                     category
                   </span>
                   {categoryOptions.map((cat) => (
@@ -816,7 +816,7 @@ export default function TuneClient() {
                 {Object.entries(preview.counts).map(([cat, n]) => (
                   <span
                     key={cat}
-                    className="inline-flex items-center gap-1.5 font-mono text-[0.62rem] text-cream-dim tabular-nums"
+                    className="inline-flex items-center gap-1.5 font-mono text-kicker text-cream-dim tabular-nums"
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${catDot(cat)}`} />
                     {cat.replace("_", " ")} {n}

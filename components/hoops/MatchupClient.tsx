@@ -237,7 +237,7 @@ export default function MatchupClient({
           onClick={swap}
           title="Swap home and away (x)"
           aria-label="Swap home and away"
-          className="mb-0.5 border border-rule/60 px-2 py-1.5 font-mono text-[0.72rem] text-cream-dim transition-colors hover:border-cat-hoops/60 hover:text-cat-hoops"
+          className="mb-0.5 border border-rule/60 px-2.5 py-2 font-mono text-meta text-cream-dim transition-colors hover:border-cat-hoops/60 hover:text-cat-hoops"
         >
           {neutral ? "vs" : "@"} ⇄
         </button>
@@ -253,10 +253,8 @@ export default function MatchupClient({
       </div>
 
       {/* One row at every width: the toggle on the left with what it costs the
-          home side underneath it, Surprise me on the right. These three used to
-          wrap into two ragged rows on a phone, with the advantage text stranded
-          between two buttons. */}
-      <div className="mt-3 flex items-start justify-between gap-3">
+          home side underneath it, Surprise me on the right. */}
+      <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <button
             type="button"
@@ -266,7 +264,7 @@ export default function MatchupClient({
               setSeries(null);
             }}
             aria-pressed={neutral}
-            className={`whitespace-nowrap border px-3 py-1.5 font-mono text-[0.65rem] uppercase tracking-kicker transition-colors ${
+            className={`whitespace-nowrap border px-3 py-1.5 font-mono text-kicker uppercase tracking-kicker transition-colors ${
               neutral
                 ? "border-cat-hoops/70 bg-cat-hoops/10 text-cat-hoops"
                 : "border-rule/60 text-cream-dim hover:border-cat-hoops/40"
@@ -274,7 +272,7 @@ export default function MatchupClient({
           >
             Neutral court
           </button>
-          <span className="mt-1 block font-mono text-[0.62rem] text-cream-dimmer">
+          <span className="mt-1 block font-mono text-kicker text-cream-dimmer">
             {neutral ? "no home advantage" : `home advantage ${meta.hcaPts.toFixed(2)} pts`}
           </span>
         </div>
@@ -282,7 +280,7 @@ export default function MatchupClient({
           type="button"
           onClick={surprise}
           title="A random matchup (r)"
-          className="shrink-0 whitespace-nowrap border border-rule/60 px-3 py-1.5 font-mono text-[0.65rem] uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-hoops/40 hover:text-cream"
+          className="shrink-0 whitespace-nowrap border border-rule/60 px-3 py-1.5 font-mono text-kicker uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-hoops/40 hover:text-cream"
         >
           Surprise me
         </button>
@@ -290,7 +288,7 @@ export default function MatchupClient({
 
       {/* Rating mode is a CHOICE with a caveat, never a hidden default. The
           list is whatever this bundle can offer, same as /hoops/sim/teams. */}
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         {modes.map((m) => (
           <button
             key={m}
@@ -301,7 +299,7 @@ export default function MatchupClient({
               setSeries(null);
             }}
             aria-pressed={m === mode}
-            className={`flex-1 whitespace-nowrap border px-1 py-1.5 font-mono text-[0.65rem] uppercase tracking-kicker transition-colors sm:px-2 ${
+            className={`flex-1 whitespace-nowrap border px-2 py-1.5 font-mono text-kicker uppercase tracking-kicker transition-colors sm:px-3 ${
               m === mode
                 ? "border-cat-hoops/70 bg-cat-hoops/10 text-cat-hoops"
                 : "border-rule/60 text-cream-dim hover:border-cat-hoops/40"
@@ -311,7 +309,7 @@ export default function MatchupClient({
           </button>
         ))}
       </div>
-      <p className="mt-2 border-l-2 border-cat-hoops/50 pl-3 text-sm text-cream-dim">
+      <p className="mt-2 border-l-2 border-cat-hoops/50 pl-3 text-body text-cream-dim">
         {MODE_COPY[mode].blurb}
       </p>
 
@@ -319,7 +317,7 @@ export default function MatchupClient({
         type="button"
         onClick={sim}
         disabled={sameTeam || busy}
-        className="mt-5 w-full border-2 border-accent bg-accent/10 px-4 py-3 font-mono text-sm uppercase tracking-kicker text-accent transition-colors hover:bg-accent/20 disabled:cursor-not-allowed disabled:border-rule/60 disabled:bg-transparent disabled:text-cream-dimmer"
+        className="mt-5 w-full border-2 border-accent bg-accent/10 px-4 py-3 font-mono text-data uppercase tracking-kicker text-accent transition-colors hover:bg-accent/20 disabled:cursor-not-allowed disabled:border-rule/60 disabled:bg-transparent disabled:text-cream-dimmer"
       >
         {busy
           ? "Simulating…"
@@ -329,12 +327,12 @@ export default function MatchupClient({
               ? `Sim again · ${N_SIMS.toLocaleString()} new games`
               : `Sim ${N_SIMS.toLocaleString()} games`}
       </button>
-      <p className="mt-1.5 hidden text-center font-mono text-[0.58rem] uppercase tracking-kicker text-cream-dimmer sm:block">
+      <p className="mt-1.5 hidden text-center font-mono text-kicker uppercase tracking-kicker text-cream-dimmer sm:block">
         s sim · x swap · r surprise
       </p>
 
       {error && (
-        <p className="mt-3 border-l-2 border-accent pl-3 text-sm text-cream-dim">{error}</p>
+        <p className="mt-3 border-l-2 border-accent pl-3 text-body text-cream-dim">{error}</p>
       )}
 
       {/* ── Head to head this season ─────────────────────────────────── */}
@@ -344,11 +342,11 @@ export default function MatchupClient({
           window, never hardcoded — even when it would otherwise be empty. */}
       {!sameTeam && (meetings.length > 0 || scheduleNote) && (
         <section className="mt-6">
-          <h2 className="font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+          <h2 className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
             Head to head this season
           </h2>
           {scheduleNote && (
-            <p className="mt-1 font-mono text-[0.65rem] text-cream-dimmer">
+            <p className="mt-1 font-mono text-kicker text-cream-dimmer">
               {scheduleNote}, so a meeting between these two may be missing here.
             </p>
           )}
@@ -356,9 +354,9 @@ export default function MatchupClient({
             {meetings.map((m) => (
               <li
                 key={m.gameId}
-                className="flex flex-wrap items-baseline gap-x-2 border-b border-rule/30 py-1 font-mono text-[0.68rem]"
+                className="flex flex-wrap items-baseline gap-x-2 border-b border-rule/30 py-1.5 font-mono text-meta"
               >
-                <span className="w-12 text-cream-dimmer">{fmtDate(m.date)}</span>
+                <span className="w-14 text-cream-dimmer">{fmtDate(m.date)}</span>
                 <span className="text-cream-dim">
                   {m.away} {m.neutral ? "vs" : "at"} <span className="text-cat-hoops">{m.home}</span>
                 </span>
@@ -383,31 +381,24 @@ export default function MatchupClient({
         <>
           {/* ── The answer ─────────────────────────────────────────── */}
           <section ref={resultRef} className="mt-8 scroll-mt-20 border-t border-rule pt-5">
-            <p className="font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+            <p className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
               {teamName(summary.away)} {summary.neutralSite ? "vs" : "at"}{" "}
               {teamName(summary.home)}
             </p>
 
             {/* 🔴 The FAVOURITE leads — big name, accent percentage — and the
                 underdog sits small and grey on the right, whichever of them is
-                at home. The home team used to be hard-wired into this slot, so
-                a 38% home side got the headline and the accent. On a coin flip
-                (both print the same at one decimal) the home team leads, as
-                before. */}
+                at home. */}
             <div className="mt-2 flex items-baseline justify-between gap-4">
               <h2 className="font-display text-3xl text-cream" data-fav={view.fav}>
                 {view.fav}{" "}
                 <span className="text-cat-hoops">{fmtWinProb(view.favWinProb)}</span>
               </h2>
-              <p className="font-mono text-sm text-cream-dim">
+              <p className="font-mono text-data text-cream-dim">
                 {view.dog} {fmtWinProb(view.dogWinProb)}
               </p>
             </div>
 
-            {/* The same number as a length: the accent fill is the favourite's
-                share, filling from the left under its name. The tick is the
-                coin-flip line, so lopsidedness reads at a glance. The
-                favourite is the accented side, matching the histogram. */}
             <div className="relative mt-2" aria-hidden>
               <div className="flex h-2 gap-0.5">
                 <div
@@ -420,7 +411,6 @@ export default function MatchupClient({
             </div>
 
             <dl className="mt-4 grid grid-cols-3 gap-2 border-y border-rule/60 py-3">
-              {/* Market convention from the favourite's side: "ORL -4.5". */}
               <Stat
                 label="Line"
                 value={`${view.fav} ${fmtSigned(view.favSpread)}`}
@@ -431,12 +421,6 @@ export default function MatchupClient({
                 value={summary.meanTotal.toFixed(1)}
                 sub={`${summary.total.p25.toFixed(0)}–${summary.total.p75.toFixed(0)} mid half`}
               />
-              {/* Favourite first, and NAMED: a bare "109–117" under an
-                  ORL-led headline used to be home–away with nothing saying
-                  so. The names ARE the label ("ORL–BKN" over "117–109"): a
-                  sub-line "ORL–BKN · OT 4.0%" wrapped in this third column
-                  at 375px, and the label row is the one line short enough
-                  to hold at every width. */}
               <Stat
                 label={`${view.fav}–${view.dog}`}
                 value={`${view.favScore.toFixed(0)}–${view.dogScore.toFixed(0)}`}
@@ -451,10 +435,7 @@ export default function MatchupClient({
               meanMargin={view.meanMargin}
             />
 
-            {/* The whole reason the histogram is here, said out loud. Every
-                margin is in words ("ORL by 13", "BKN by 6") rather than a
-                signed number, so nobody has to know which way the sign runs. */}
-            <p className="mt-3 border-l-2 border-rule/60 pl-3 text-sm text-cream-dim">
+            <p className="mt-3 border-l-2 border-rule/60 pl-3 text-body text-cream-dim">
               The answer is a <em>distribution</em>, not a number.{" "}
               <span className="font-mono">{marginLabel(view.meanMargin, view.fav, view.dog, 1)}</span>{" "}
               is the middle of a cloud about{" "}
@@ -471,12 +452,8 @@ export default function MatchupClient({
               .
             </p>
 
-            {/* The sim's read next to the market's — a curiosity, never an
-                edge (HOOPS_PLAN.md §8). Different night, different roster,
-                and the market misses by less than we do. Both lines are quoted
-                from the favourite's side, the same as the Line stat above. */}
             {lastLined && lastLineFromFav != null && (
-              <p className="mt-3 border-l-2 border-rule/60 pl-3 text-sm text-cream-dimmer">
+              <p className="mt-3 border-l-2 border-rule/60 pl-3 text-meta text-cream-dimmer">
                 We make it{" "}
                 <span className="font-mono text-cream-dim">
                   {view.fav} {fmtSigned(view.favSpread)}
@@ -502,7 +479,7 @@ export default function MatchupClient({
                   type="button"
                   onClick={runSeries}
                   disabled={seriesBusy}
-                  className="border border-rule/60 px-3 py-1.5 font-mono text-[0.65rem] uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-hoops/40 hover:text-cream disabled:text-cream-dimmer"
+                  className="border border-rule/60 px-3 py-2 font-mono text-kicker uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-hoops/40 hover:text-cream disabled:text-cream-dimmer"
                 >
                   {seriesBusy ? "Simulating the other floor…" : "What about a best of seven?"}
                 </button>
@@ -513,7 +490,7 @@ export default function MatchupClient({
           {/* ── Expected box score ─────────────────────────────────── */}
           <section className="mt-8">
             <h2 className="font-display text-xl text-cream">Expected box score</h2>
-            <p className="mt-1 text-sm text-cream-dim">
+            <p className="mt-1 text-body text-cream-dim">
               What a <em>typical</em> night looks like — every line is a mean over{" "}
               {summary.nSims.toLocaleString()} simulated games, so the numbers are fractional on
               purpose. For one specific night with a real final score, sim a single game below.
@@ -536,13 +513,9 @@ export default function MatchupClient({
               }
             />
 
-            {/* A DIFFERENT question, reached deliberately. The link carries a
-                fresh nonce so the sampled game is its own draw — reusing this
-                run's replicates would produce a game its run_id cannot
-                reproduce (see lib/hoops/boxscore.ts on batch size). */}
             <Link
               href={`/hoops/sim/game/new?home=${summary.home}&away=${summary.away}&mode=${summary.ratingMode}${summary.neutralSite ? "&neutral=1" : ""}`}
-              className="mt-6 block border border-cat-hoops/60 px-4 py-3 text-center font-mono text-[0.68rem] uppercase tracking-kicker text-cat-hoops transition-colors hover:bg-cat-hoops/10"
+              className="mt-6 block border border-cat-hoops/60 px-4 py-3 text-center font-mono text-meta uppercase tracking-kicker text-cat-hoops transition-colors hover:bg-cat-hoops/10"
             >
               Sim one specific night →
             </Link>
@@ -573,19 +546,19 @@ function SeriesBlock({
   const favP = p >= 0.5 ? p : 1 - p;
   return (
     <div className="border-t border-rule/60 pt-3">
-      <p className="font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+      <p className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
         Best of seven{neutral ? " · neutral floors" : ` · ${home} holds home court`}
       </p>
       <p className="mt-1 font-display text-xl text-cream">
         {fav} <span className="text-cat-hoops">{(favP * 100).toFixed(0)}%</span>{" "}
-        <span className="font-mono text-sm text-cream-dim">
+        <span className="font-mono text-data text-cream-dim">
           · {fav === home ? away : home} {((1 - favP) * 100).toFixed(0)}%
         </span>
       </p>
-      <p className="mt-1 font-mono text-[0.62rem] text-cream-dimmer">
+      <p className="mt-1 font-mono text-kicker text-cream-dimmer">
         {lengths.map((l) => `${l.games === 4 ? "sweep" : `in ${l.games}`} ${(l.prob * 100).toFixed(0)}%`).join(" · ")}
       </p>
-      <p className="mt-2 text-xs text-cream-dimmer">
+      <p className="mt-2 text-meta text-cream-dimmer">
         {neutral
           ? `Seven games at ${(s.pHome * 100).toFixed(0)}% each, no home floor.`
           : `${home} wins ${(s.pHome * 100).toFixed(0)}% at home and ${(s.pAway * 100).toFixed(0)}% at ${away}, in the 2-2-1-1-1 pattern.`}{" "}
@@ -609,19 +582,14 @@ function TeamPicker({
 }) {
   return (
     <label className="block min-w-0">
-      <span className="font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+      <span className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
         {label}
       </span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1 w-full min-w-0 appearance-none border border-rule/60 bg-ink-raised px-2 py-2 font-display text-[0.8rem] text-cream focus:border-cat-hoops focus:outline-none sm:text-base"
+        className="mt-1 w-full min-w-0 appearance-none border border-rule/60 bg-ink-raised px-2 py-2 font-display text-meta text-cream focus:border-cat-hoops focus:outline-none sm:text-base"
       >
-        {/* "OKC — Thunder". A select half a phone wide has room for about 126
-            pixels of text and "OKC — Oklahoma City Thunder" wanted well over
-            twice that, so it clipped to "OKC — Oklahoma Ci". The nickname is
-            unique across the league and the tri keeps the list's own order
-            readable. */}
         {options.map((t) => (
           <option key={t} value={t}>
             {t} — {teamNickname(t)}
@@ -632,15 +600,6 @@ function TeamPicker({
   );
 }
 
-/**
- * Who did I just pick — tri, rank, strength and recent form.
- *
- * The tri lives here now that the picker shows the team name alone, so it is
- * still on screen for anyone reading a run_id or a head-to-head row. On a
- * phone it drops the words "net" and "last" and breaks deliberately after the
- * strength ("OKC · #1 · +10.6" / "7-3 L10") rather than truncating: this line
- * used to end in an ellipsis exactly where the recent form was.
- */
 function TeamContext({
   team,
   form,
@@ -653,7 +612,7 @@ function TeamContext({
   if (!team) return <span />;
   return (
     <p
-      className={`font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer ${
+      className={`font-mono text-kicker uppercase tracking-kicker text-cream-dimmer ${
         align === "right" ? "text-right" : ""
       }`}
     >
@@ -677,11 +636,11 @@ function TeamContext({
 function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
     <div>
-      <dt className="font-mono text-[0.58rem] uppercase tracking-kicker text-cream-dimmer">
+      <dt className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
         {label}
       </dt>
       <dd className="mt-0.5 font-display text-lg text-cream">{value}</dd>
-      <dd className="font-mono text-[0.58rem] text-cream-dimmer">{sub}</dd>
+      <dd className="font-mono text-kicker text-cream-dimmer">{sub}</dd>
     </div>
   );
 }

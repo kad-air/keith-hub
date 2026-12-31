@@ -66,37 +66,39 @@ export default function LivePlays({
   return (
     <section className="mt-5">
       {m && (
-        <p className="mb-2 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+        <p className="mb-2 font-mono text-kicker uppercase tracking-kicker text-cream-dim">
           Through {m.clock ?? ""} {periodWord(m.period)} · follows along as you watch
         </p>
       )}
       {periods.length > 1 && (
-        <nav className="mb-3 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[0.62rem] uppercase tracking-kicker">
+        <nav className="mb-3 flex flex-wrap gap-x-3 gap-y-1 font-mono text-kicker uppercase tracking-kicker">
           {[...periods].reverse().map((q) => (
-            <a key={q.period} href={`#q${q.period}`} className="text-cream-dimmer hover:text-cream">
+            <a key={q.period} href={`#q${q.period}`} className="text-cream-dim hover:text-cream">
               {periodWord(q.period)}
             </a>
           ))}
         </nav>
       )}
       {periods.map((q) => (
-        <div key={q.period} id={`q${q.period}`} className="mb-4 scroll-mt-4">
-          <h3 className="border-b border-rule/60 pb-1 font-mono text-[0.66rem] uppercase tracking-kicker text-cat-hoops">
+        <div key={q.period} id={`q${q.period}`} className="mb-5 scroll-mt-4">
+          <h3 className="border-b border-rule/60 pb-1.5 font-mono text-meta uppercase tracking-kicker text-cat-hoops">
             {q.period <= 4 ? `${periodWord(q.period)} quarter` : periodWord(q.period)}
             <span className="float-right text-cream-dimmer">
               {away.tri}–{home.tri}
             </span>
           </h3>
-          <ol className="font-mono text-[0.7rem] tabular-nums">
+          <ol className="font-mono text-meta tabular-nums">
             {q.plays.map((p, i) => (
               <li
                 key={p.id || `${q.period}-${i}`}
-                className={`flex items-baseline gap-2 border-b border-rule/30 py-1 ${p.scoring ? "text-cream" : "text-cream-dim"}`}
+                className={`flex items-baseline gap-1.5 border-b border-rule/30 px-1.5 py-2 sm:gap-2 ${
+                  p.scoring ? "bg-ink-raised/45 text-cream" : "text-cream-dim"
+                }`}
               >
-                <span className="w-9 shrink-0 text-right text-cream-dimmer">{p.clock ?? ""}</span>
-                <span className="w-8 shrink-0 text-cream-dimmer">{tri(p.teamId)}</span>
-                <span className="min-w-0 flex-1 font-display text-[0.8rem] leading-snug">{p.text}</span>
-                <span className={`shrink-0 text-right ${p.scoring ? "font-semibold" : "text-cream-dimmer"}`}>
+                <span className="w-11 shrink-0 text-right text-cream-dimmer">{p.clock ?? ""}</span>
+                <span className="w-9 shrink-0 text-cream-dim">{tri(p.teamId)}</span>
+                <span className="min-w-0 flex-1 font-display text-body leading-snug">{p.text}</span>
+                <span className={`shrink-0 text-right ${p.scoring ? "font-medium text-cream" : "text-cream-dimmer"}`}>
                   {p.awayScore}–{p.homeScore}
                 </span>
               </li>
@@ -109,5 +111,5 @@ export default function LivePlays({
 }
 
 function Note({ children }: { children: ReactNode }) {
-  return <p className="mt-6 font-display text-sm text-cream-dim">{children}</p>;
+  return <p className="mt-6 font-display text-body text-cream-dim">{children}</p>;
 }

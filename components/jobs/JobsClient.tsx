@@ -77,7 +77,7 @@ function ActionButton({ label, active, onClick, title }: { label: string; active
       title={title}
       aria-pressed={active}
       className={[
-        "border px-2.5 py-1.5 font-mono text-[0.64rem] uppercase tracking-kicker transition-colors",
+        "border px-2.5 py-1.5 font-mono text-kicker uppercase tracking-kicker transition-colors",
         active ? "border-accent/50 bg-accent-soft text-accent" : "border-rule/70 text-cream-dim hover:border-rule-strong hover:text-cream",
       ].join(" ")}
     >
@@ -98,7 +98,7 @@ function JobCard({ job, onAction }: { job: JobView; onAction: (job: JobView, act
           {job.utah && <span className="text-cream-dimmer"> · Utah</span>}
           {job.isNew && <span className="ml-2 text-accent">New</span>}
         </p>
-        <span className={`shrink-0 whitespace-nowrap border px-1.5 py-0.5 font-mono text-[0.6rem] uppercase tracking-kicker ${FIT_CHIP[job.fit]}`}>
+        <span className={`shrink-0 whitespace-nowrap border px-1.5 py-0.5 font-mono text-kicker uppercase tracking-kicker ${FIT_CHIP[job.fit]}`}>
           {FIT_LABEL[job.fit]}
         </span>
       </div>
@@ -307,7 +307,7 @@ function StatusSection({ status }: { status: JobsStatus }) {
         </p>
       )}
 
-      <p className="mt-4 font-mono text-[0.64rem] text-cream-dimmer">
+      <p className="mt-4 font-mono text-kicker text-cream-dimmer">
         Likely ≥ {dollars(status.thresholds.likelyMin)} · Possible ≥ {dollars(status.thresholds.possibleMin)} posted base · match ≥ {status.thresholds.minScore} · watchlist and
         thresholds: config/jobs.yml
       </p>
@@ -419,7 +419,7 @@ export default function JobsClient({ initial, view }: { initial: JobsPageData; v
             <Link
               key={v.key}
               href={v.href}
-              className={`whitespace-nowrap border px-2 py-1 font-mono text-[0.64rem] uppercase tracking-normal transition-colors sm:px-3 sm:text-[0.7rem] sm:tracking-kicker ${
+              className={`whitespace-nowrap border px-2 py-1 font-mono text-kicker uppercase tracking-normal transition-colors sm:px-3 sm:tracking-kicker ${
                 v.key === view ? "border-accent/70 text-accent" : "border-rule/60 text-cream-dim hover:border-accent/40 hover:text-cream"
               }`}
             >

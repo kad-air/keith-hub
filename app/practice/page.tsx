@@ -121,7 +121,7 @@ export default function PracticeLandingPage() {
               <div className="flex items-baseline justify-between gap-3">
                 <h2 className="font-display text-lg text-cream">{t.title}</h2>
                 {!t.available && (
-                  <span className="font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+                  <span className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
                     Soon
                   </span>
                 )}

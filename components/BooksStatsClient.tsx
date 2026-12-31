@@ -312,11 +312,11 @@ function Heatmap({ calendar }: { calendar: DayCell[] }) {
           )}
         </p>
         <div className="flex shrink-0 items-center gap-1">
-          <span className="font-mono text-[0.6rem] text-cream-dimmer">less</span>
+          <span className="font-mono text-kicker text-cream-dimmer">less</span>
           {SHADES.map((s, i) => (
             <span key={i} className={`h-[9px] w-[9px] ${s}`} />
           ))}
-          <span className="font-mono text-[0.6rem] text-cream-dimmer">more</span>
+          <span className="font-mono text-kicker text-cream-dimmer">more</span>
         </div>
       </div>
     </section>
@@ -389,7 +389,7 @@ function NowReadingRow({ item }: { item: NowReading }) {
             loading="lazy"
           />
         ) : (
-          <div className="flex h-full items-center justify-center font-mono text-[0.55rem] text-cream-dimmer">
+          <div className="flex h-full items-center justify-center font-mono text-kicker text-cream-dimmer">
             {pct}%
           </div>
         )}
@@ -470,7 +470,7 @@ function FinishedShelf({ stats }: { stats: ReadingStats }) {
                   </div>
                 )}
               </div>
-              <p className="mt-1 truncate font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+              <p className="mt-1 truncate font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
                 {fmtDay(f.day)}
                 {f.daysTaken != null && ` · ${f.daysTaken}d`}
               </p>
@@ -528,7 +528,7 @@ function Badges({ stats }: { stats: ReadingStats }) {
             </p>
             <p className="mt-0.5 text-[0.72rem] leading-snug text-cream-dimmer">{b.blurb}</p>
             {b.earnedAt != null ? (
-              <p className="mt-1 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+              <p className="mt-1 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
                 Earned
               </p>
             ) : b.progress > 0 ? (
@@ -539,7 +539,7 @@ function Badges({ stats }: { stats: ReadingStats }) {
                 />
               </div>
             ) : (
-              <p className="mt-1 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+              <p className="mt-1 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
                 Locked
               </p>
             )}

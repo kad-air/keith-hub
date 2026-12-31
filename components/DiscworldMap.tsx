@@ -1347,7 +1347,7 @@ function NodeSheet({
             />
             <div className="min-w-0">
               <p
-                className="font-mono text-[0.62rem] uppercase tracking-kicker"
+                className="font-mono text-kicker uppercase tracking-kicker"
                 style={{ color: "var(--dw-sheet-meta)" }}
               >
                 {KIND_LABEL[node.kind]}

@@ -548,7 +548,7 @@ export default function SetlistDetailClient({
                   }}
                   disabled={!online}
                   title={!online ? "Connect to rename" : undefined}
-                  className="border border-rule/60 px-2.5 py-1 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-practice/60 hover:text-cream disabled:cursor-not-allowed disabled:opacity-40"
+                  className="border border-rule/60 px-2.5 py-1 font-mono text-kicker uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-practice/60 hover:text-cream disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Rename
                 </button>
@@ -556,7 +556,7 @@ export default function SetlistDetailClient({
                   onClick={duplicateSetlist}
                   disabled={!online}
                   title={!online ? "Connect to duplicate" : undefined}
-                  className="border border-rule/60 px-2.5 py-1 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-practice/60 hover:text-cream disabled:cursor-not-allowed disabled:opacity-40"
+                  className="border border-rule/60 px-2.5 py-1 font-mono text-kicker uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-practice/60 hover:text-cream disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Duplicate
                 </button>
@@ -564,7 +564,7 @@ export default function SetlistDetailClient({
                   onClick={deleteSetlist}
                   disabled={!online}
                   title={!online ? "Connect to delete" : undefined}
-                  className="border border-rule/60 px-2.5 py-1 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-music/60 hover:text-cream disabled:cursor-not-allowed disabled:opacity-40"
+                  className="border border-rule/60 px-2.5 py-1 font-mono text-kicker uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-music/60 hover:text-cream disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Delete
                 </button>
@@ -595,7 +595,7 @@ export default function SetlistDetailClient({
         )}
         {!readOnly && offlineStatus && (
           <p
-            className={`mt-1 font-mono text-[0.6rem] uppercase tracking-kicker ${
+            className={`mt-1 font-mono text-kicker uppercase tracking-kicker ${
               online ? "text-cream-dimmer" : "text-cat-practice"
             }`}
           >
@@ -663,7 +663,7 @@ export default function SetlistDetailClient({
                     <span className="block truncate text-[0.9rem] text-cream">
                       {c.title}
                     </span>
-                    <span className="block truncate font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+                    <span className="block truncate font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
                       {c.artist ? `${c.artist} · ` : ""}
                       {lineCount(c.content)} lines
                     </span>

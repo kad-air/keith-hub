@@ -470,7 +470,7 @@ export function NoteQuizClient() {
 
             {q.kind === "find" && !feedback && (
               <div className="mt-3 sm:hidden">
-                <p className="mb-1 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+                <p className="mb-1 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
                   Or pick the fret
                 </p>
                 <div className="grid grid-cols-7 gap-1.5">

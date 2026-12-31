@@ -56,7 +56,6 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  userScalable: false,
 };
 
 export default function RootLayout({
@@ -66,6 +65,7 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="auto"
+      data-text-size="default"
       suppressHydrationWarning
     >
       <head>
@@ -82,11 +82,11 @@ export default function RootLayout({
         {/* Manual manifest link — see comment on metadata above for why this
             is hand-rolled instead of using metadata.manifest. */}
         <link rel="manifest" href="/manifest.webmanifest" />
-        {/* Blocking script: apply saved theme before first paint to avoid
-            a flash of the wrong theme. Must run before React hydrates. */}
+        {/* Blocking script: apply saved theme and text size before first paint
+            to avoid a flash. Must run before React hydrates. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("hub-theme");if(t&&["light","dark","auto"].indexOf(t)!==-1){document.documentElement.setAttribute("data-theme",t)}}catch(e){}})()`,
+            __html: `(function(){try{var t=localStorage.getItem("hub-theme");if(t&&["light","dark","auto"].indexOf(t)!==-1){document.documentElement.setAttribute("data-theme",t)}var s=localStorage.getItem("hub-text-size");if(s==="default"||s==="large"){document.documentElement.setAttribute("data-text-size",s)}}catch(e){}})()`,
           }}
         />
       </head>

@@ -73,21 +73,21 @@ export default function SpoilerPanel({
   };
 
   const btn =
-    "border border-rule px-2.5 py-1.5 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-hoops hover:text-cream disabled:opacity-50";
+    "border border-rule px-3 py-2 font-mono text-kicker uppercase tracking-kicker text-cream-dim transition-colors hover:border-cat-hoops hover:text-cream disabled:opacity-50";
   const field =
-    "min-w-0 border border-rule/60 bg-ink-raised px-2 py-1.5 font-mono text-[0.78rem] text-cream focus:border-cat-hoops focus:outline-none";
+    "min-w-0 border border-rule/60 bg-ink-raised px-2.5 py-2 font-mono text-data text-cream focus:border-cat-hoops focus:outline-none";
 
   return (
     // Stop every pointer event here: the card above holds-to-reveal on its own
     // surface, and a press inside the clock field must not start that hold.
     <div
-      className="mt-2 border-t border-rule/60 pt-2"
+      className="mt-3 border-t border-rule/60 pt-3"
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
     >
       {mode === "synced" && (
-        <p className="mb-2 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+        <p className="mb-2 font-mono text-kicker uppercase tracking-kicker text-cream-dim">
           synced · {behindLabel(offsetMs)}
         </p>
       )}
@@ -96,23 +96,23 @@ export default function SpoilerPanel({
         type="button"
         {...hold.handlers}
         style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }}
-        className="relative block w-full border border-cat-hoops/60 px-2.5 py-2 text-left font-mono text-[0.66rem] uppercase tracking-kicker text-cream transition-colors hover:bg-ink-raised/60"
+        className="relative block w-full border border-cat-hoops/60 px-3 py-2.5 text-left font-mono text-meta uppercase tracking-kicker text-cream transition-colors hover:bg-ink-raised/60"
       >
         <HoldBar holding={hold.holding} />
         Hold to reveal the score
       </button>
 
       <form
-        className="mt-2"
+        className="mt-3"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
       >
-        <p className="font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+        <p className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
           {mode === "synced" ? "Or move to where you are" : "Or I'm at…"}
         </p>
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+        <div className="mt-1.5 flex flex-wrap items-center gap-2">
           <select
             value={period}
             onChange={(e) => setPeriod(Number(e.target.value))}
@@ -131,10 +131,10 @@ export default function SpoilerPanel({
             inputMode="decimal"
             placeholder="732"
             aria-label="Time remaining"
-            className={`${field} w-[4.5rem] tabular-nums placeholder:text-cream-dimmer`}
+            className={`${field} w-[4.75rem] tabular-nums placeholder:text-cream-dimmer`}
           />
           {clock.trim() !== "" && (
-            <span aria-live="polite" className="font-mono text-[0.72rem] tabular-nums text-cream-dim">
+            <span aria-live="polite" className="font-mono text-data tabular-nums text-cream-dim">
               {typed === null ? "?" : `= ${clockLabel(typed)}`}
             </span>
           )}
@@ -142,15 +142,15 @@ export default function SpoilerPanel({
             {busy ? "…" : mode === "synced" ? "Move" : "Sync"}
           </button>
         </div>
-        <p className="mt-1.5 font-mono text-[0.58rem] text-cream-dimmer">
+        <p className="mt-2 font-display text-meta text-cream-dim">
           Shows the score as of that moment and follows the play-by-play from there — a few seconds behind
           you, never ahead.
         </p>
-        {note && <p className="mt-1.5 font-mono text-[0.64rem] text-cat-hoops">{note}</p>}
+        {note && <p className="mt-1.5 font-display text-meta text-cat-hoops">{note}</p>}
         {ahead && (
           <button
             type="button"
-            className={`${btn} mt-1.5`}
+            className={`${btn} mt-2`}
             onClick={() => {
               sp.reveal(game.id, date);
               onDone();
@@ -162,7 +162,7 @@ export default function SpoilerPanel({
       </form>
 
       {mode === "synced" && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-rule/40 pt-2 font-mono text-[0.6rem] uppercase tracking-kicker">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-rule/40 pt-3 font-mono text-kicker uppercase tracking-kicker">
           <button
             type="button"
             className={btn}
@@ -174,10 +174,10 @@ export default function SpoilerPanel({
             Hide again
           </button>
           {/* Both hold to the synced moment (GamePage) — neither spoils. */}
-          <Link href={`/hoops/scores/${date}/${gameSlug(game)}`} className="text-cream-dimmer hover:text-cream">
+          <Link href={`/hoops/scores/${date}/${gameSlug(game)}`} className="text-cream-dim hover:text-cream">
             Box score ›
           </Link>
-          <Link href={`/hoops/scores/${date}/${gameSlug(game)}/plays`} className="text-cream-dimmer hover:text-cream">
+          <Link href={`/hoops/scores/${date}/${gameSlug(game)}/plays`} className="text-cream-dim hover:text-cream">
             Play-by-play ›
           </Link>
         </div>

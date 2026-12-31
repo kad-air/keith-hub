@@ -439,13 +439,13 @@ export default function BookDetailClient({ book, sync, history, health }: Props)
               measured how often sync was tapped. */}
           <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2">
             <div>
-              <dt className="font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+              <dt className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
                 Days with progress
               </dt>
               <dd className="font-display text-xl tabular-nums text-cream">{history.daysRead}</dd>
             </div>
             <div>
-              <dt className="font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+              <dt className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
                 Pages here
               </dt>
               <dd className="font-display text-xl tabular-nums text-cream">
@@ -524,7 +524,7 @@ export default function BookDetailClient({ book, sync, history, health }: Props)
                   <li key={f.code}>
                     <p className="text-[0.8rem] leading-relaxed text-cream-dim">
                       <span
-                        className={`mr-2 font-mono text-[0.6rem] uppercase tracking-kicker ${SEVERITY_STYLE[f.severity].className}`}
+                        className={`mr-2 font-mono text-kicker uppercase tracking-kicker ${SEVERITY_STYLE[f.severity].className}`}
                       >
                         {SEVERITY_STYLE[f.severity].label}
                       </span>

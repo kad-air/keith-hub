@@ -144,7 +144,7 @@ export function ChordDiagram({
           })}
         </svg>
       </button>
-      <span className="mt-0.5 font-mono text-[0.6rem] text-cream-dimmer">
+      <span className="mt-0.5 font-mono text-kicker text-cream-dimmer">
         {fretsToString(v.frets)}
         {fromChart && at === 0 ? " · tab's" : voicings.length > 1 ? ` · ${at + 1}/${voicings.length}` : ""}
       </span>

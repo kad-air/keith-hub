@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import HoopsNav from "@/components/hoops/HoopsNav";
 import { FRANCHISES } from "@/lib/hoops/nba-franchises";
+import { teamChartColor } from "@/lib/hoops/teamColors";
 
 export const metadata: Metadata = { title: "Hoops · Teams — hub" };
 
@@ -24,10 +26,10 @@ export default function HoopsScoresTeamsPage() {
           const divisions = [...new Set(tris.map((t) => FRANCHISES[t].division))].sort();
           return (
             <section key={conf}>
-              <h3 className="mb-3 font-mono text-[0.68rem] uppercase tracking-kicker text-cat-hoops">{conf}</h3>
+              <h3 className="mb-3 font-mono text-meta uppercase tracking-kicker text-cat-hoops">{conf}</h3>
               {divisions.map((d) => (
-                <div key={d} className="mb-4">
-                  <p className="mb-1 font-mono text-[0.58rem] uppercase tracking-kicker text-cream-dimmer">{d}</p>
+                <div key={d} className="mb-5">
+                  <p className="mb-1.5 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">{d}</p>
                   <ul>
                     {tris
                       .filter((t) => FRANCHISES[t].division === d)
@@ -36,11 +38,16 @@ export default function HoopsScoresTeamsPage() {
                         <li key={t} className="border-b border-rule/40">
                           <Link
                             href={`/hoops/scores/teams/${t.toLowerCase()}`}
-                            className="flex items-baseline gap-2 py-1.5 hover:text-cat-hoops"
+                            className="flex items-center gap-2.5 py-2 hover:text-cat-hoops"
                             data-kb-item
                           >
-                            <span className="w-9 font-mono text-[0.72rem] text-cream">{t}</span>
-                            <span className="font-display text-sm text-cream-dim">{FRANCHISES[t].name}</span>
+                            <span
+                              aria-hidden
+                              className="hoops-team h-2 w-2 shrink-0 rounded-full"
+                              style={{ "--team": teamChartColor(t), backgroundColor: "var(--team-c)" } as CSSProperties}
+                            />
+                            <span className="w-10 font-mono text-data text-cream">{t}</span>
+                            <span className="font-display text-body text-cream-dim">{FRANCHISES[t].name}</span>
                           </Link>
                         </li>
                       ))}

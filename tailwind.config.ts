@@ -80,6 +80,13 @@ const config: Config = {
       letterSpacing: {
         kicker: "0.14em",
       },
+      fontSize: {
+        kicker: ["var(--text-kicker)", { lineHeight: "1.35" }],
+        meta: ["var(--text-meta)", { lineHeight: "1.4" }],
+        data: ["var(--text-data)", { lineHeight: "1.4" }],
+        body: ["var(--text-body)", { lineHeight: "1.45" }],
+        score: ["var(--text-score)", { lineHeight: "1.1" }],
+      },
       animation: {
         "fade-in-up": "fadeInUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards",
         "fade-in": "fadeIn 0.2s ease-out",

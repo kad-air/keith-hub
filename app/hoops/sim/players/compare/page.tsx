@@ -84,19 +84,19 @@ export default function HoopsComparePage({
 
       <Link
         href="/hoops/sim/players"
-        className="font-mono text-[0.68rem] uppercase tracking-kicker text-cream-dimmer transition-colors hover:text-cream-dim"
+        className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer transition-colors hover:text-cream-dim"
       >
         ← Players
       </Link>
 
       <header className="mt-3">
         <h2 className="font-display text-2xl text-cream">Side by side</h2>
-        <p className="mt-1 text-sm text-cream-dim">
+        <p className="mt-1 text-body text-cream-dim">
           Two players&rsquo; ratings with the working shown — where each man&rsquo;s number came
           from, and which part of it puts one above the other.
         </p>
         {levels && (
-          <p className="mt-2 font-mono text-[0.6rem] uppercase tracking-kicker text-cream-dimmer">
+          <p className="mt-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
             0 = a replacement-level player ({fmtSigned(levels.net, 2)} per 36 below the league
             average this season)
           </p>
@@ -108,7 +108,7 @@ export default function HoopsComparePage({
       </div>
 
       {same && (
-        <p className="mt-6 border-l-2 border-cat-hoops pl-3 text-sm text-cream-dim">
+        <p className="mt-6 border-l-2 border-cat-hoops pl-3 text-body text-cream-dim">
           That is the same man on both sides — pick two different players.
         </p>
       )}
@@ -116,14 +116,14 @@ export default function HoopsComparePage({
       {!same && a && b && <PlayerCompare a={a} b={b} model={model} levels={levels} />}
 
       {!same && !(a && b) && (
-        <p className="mt-6 text-sm text-cream-dimmer">
+        <p className="mt-6 text-body text-cream-dimmer">
           {a || b
             ? "Pick the second player and the two ledgers appear side by side."
             : "Pick two players and their ledgers appear side by side."}
         </p>
       )}
 
-      <dl className="mt-8 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-rule/60 pt-3 font-mono text-[0.65rem] text-cream-dimmer">
+      <dl className="mt-8 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-rule/60 pt-3 font-mono text-kicker text-cream-dimmer">
         <dt>Value as of</dt>
         <dd className="text-right text-cream-dim">{meta.valueAsOf.slice(0, 10)}</dd>
         <dt>Fit</dt>

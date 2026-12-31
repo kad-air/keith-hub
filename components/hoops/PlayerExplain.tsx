@@ -79,15 +79,15 @@ function LedgerRow({
         emphasis === "result" ? "border-t border-rule/60 pt-2" : "border-b border-rule/30"
       }`}
     >
-      <span className="font-mono text-[0.7rem] text-cream-dimmer">{op ?? ""}</span>
+      <span className="font-mono text-kicker text-cream-dimmer">{op ?? ""}</span>
       <span className="min-w-0">
-        <span className={`block ${emphasis === "result" ? "font-display text-cream" : "text-sm text-cream-dim"}`}>
+        <span className={`block ${emphasis === "result" ? "font-display text-body text-cream" : "text-body text-cream-dim"}`}>
           {label}
         </span>
-        {sub && <span className="block text-xs text-cream-dimmer">{sub}</span>}
+        {sub && <span className="block text-meta text-cream-dimmer">{sub}</span>}
       </span>
-      <span className={`text-right font-mono text-sm ${tone}`}>{num(off)}</span>
-      <span className={`text-right font-mono text-sm ${tone}`}>{num(def)}</span>
+      <span className={`text-right font-mono text-data ${tone}`}>{num(off)}</span>
+      <span className={`text-right font-mono text-data ${tone}`}>{num(def)}</span>
     </li>
   );
 }
@@ -98,21 +98,18 @@ function ItemRow({ item, maxAbs }: { item: ExplainItem; maxAbs: number }) {
   const w = maxAbs > 0 ? Math.min(1, Math.abs(item.contrib) / maxAbs) : 0;
   const pos = item.contrib >= 0;
   const isInteraction = item.stat === "load_x_eff";
-  // 🔴 THE ITEM'S OWN coef, not the pooled model's (wing-defence.md §9e) — on
-  // a group-interacted wage sheet this is what HE was actually priced at,
-  // which can differ from what the league-wide reference sheet below pays.
   const coefSuffix = item.coef != null ? ` · ×${item.coef.toFixed(2)}` : "";
   return (
-    <li className="border-b border-rule/30 py-1.5">
-      <div className="flex items-baseline gap-2">
-        <span className="min-w-0 flex-1 truncate text-sm text-cream-dim">{copy.label}</span>
-        <span className="shrink-0 font-mono text-[0.62rem] text-cream-dimmer">
+    <li className="border-b border-rule/30 py-2">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="min-w-0 flex-1 text-body leading-snug text-cream-dim">{copy.label}</span>
+        <span className="shrink-0 font-mono text-kicker text-cream-dimmer">
           {isInteraction
             ? `${item.rate.toFixed(2)}${coefSuffix}`
             : `${item.rate.toFixed(1)} vs ${item.league.toFixed(1)} lg${coefSuffix}`}
         </span>
         <span
-          className={`w-14 shrink-0 text-right font-mono text-sm ${
+          className={`w-14 shrink-0 text-right font-mono text-data ${
             pos ? "text-cream" : "text-cream-dim"
           }`}
         >
@@ -146,15 +143,6 @@ export function PlayerExplainBlock({
   e: RawPlayerExplain;
   model: ExplainModel | null;
   expectedMinutes: number | null;
-  /**
-   * The bundle's replacement levels (issue #70 F5 round 2, owner decision
-   * 2026-09-04: "one scale on every player surface" — a replacement-level
-   * player must read 0.00 everywhere, off/def included, not just the
-   * headline round 1 shipped). Null on a bundle that predates
-   * `replacement_tilt_per36`: every row below then reads exactly as it did
-   * before issue #70 F5 existed at all (average-zero, "against an average
-   * NBA player"), never a half-shifted page.
-   */
   levels: ReplacementLevels | null;
 }) {
   const first = model ? seasonLabel(model.seasons.first) : "the tape window";
@@ -162,12 +150,6 @@ export function PlayerExplainBlock({
   const lam = model?.lam ?? null;
   const hasReplacementScale = levels != null;
 
-  // 🔴 ONE shift, here, and everything below — the ledger rows, the
-  // headline, the box baseline — reads off `e` (the shifted copy), never the
-  // raw `rawE`. ledgerLines/additiveTerms/compareVerdict/netOfExplain need NO
-  // changes of their own: they just consume RawPlayerExplain fields, and `e`
-  // is one. See lib/hoops/compare.ts's shiftExplainToReplacement for why the
-  // whole ledger still adds down correctly after this.
   const e = shiftExplainToReplacement(rawE, levels);
   const net = e.final.off + e.final.def;
   const valuePg = expectedMinutes != null ? (net * expectedMinutes) / 36 : null;
@@ -177,23 +159,14 @@ export function PlayerExplainBlock({
   const maxAbs = items.reduce((m, it) => Math.max(m, Math.abs(it.contrib)), 0);
   const offItems = items.filter((it) => it.side === "off");
   const defItems = items.filter((it) => it.side === "def");
-  // 🔴 A group-interacted wage sheet (positional_arm2/3) prices the items
-  // above at HIS OWN position group's rates, which can differ from the
-  // league-wide reference sheet in section 4 — say so once, here, rather
-  // than implying every player reads the same price for the same stat.
   const groupPriced = model?.positional_arm != null && model.positional_arm !== "arm1";
 
   return (
     <>
-      {/* No caption here — the ONE caption for the page lives once, near the
-          top, in app/hoops/players/[athleteId]/page.tsx, so it appears even
-          when this block itself is the "no ingredients yet" fallback and
-          doesn't render. Never re-declare a second copy here. */}
-
       {/* ── 1. The number ─────────────────────────────────────────────── */}
       <section className="mt-6">
         <h3 className="font-display text-lg text-cream">The number</h3>
-        <p className="mt-1 text-sm text-cream-dim">
+        <p className="mt-1 text-body text-cream-dim">
           {name} is worth <span className="font-mono text-cream">{fmtSigned(net, 2)}</span> points
           per 36 minutes {hasReplacementScale ? (
             <>above a REPLACEMENT-level player — the last man a team could find</>
@@ -217,7 +190,7 @@ export function PlayerExplainBlock({
       {/* ── 2. The ledger ─────────────────────────────────────────────── */}
       <section className="mt-6">
         <h3 className="font-display text-lg text-cream">How we got there</h3>
-        <p className="mt-1 text-sm text-cream-dim">
+        <p className="mt-1 text-body text-cream-dim">
           Two things make the rating: a <em>scouting report</em> written before the tape is
           watched, and the <em>tape</em> — every possession he has played since {first}
           {last && ` through ${last}`}, which pulls him away from the report in proportion to how
@@ -225,7 +198,7 @@ export function PlayerExplainBlock({
         </p>
 
         <ol className="mt-3">
-          <li className="grid grid-cols-[1.2rem_1fr_4rem_4rem] gap-x-2 border-b border-rule/60 pb-1 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+          <li className="grid grid-cols-[1.2rem_1fr_4rem_4rem] gap-x-2 border-b border-rule/60 pb-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
             <span />
             <span>per 36 minutes</span>
             <span className="text-right">Off</span>
@@ -245,7 +218,7 @@ export function PlayerExplainBlock({
           ))}
         </ol>
 
-        <p className="mt-3 text-xs leading-relaxed text-cream-dimmer">
+        <p className="mt-3 text-meta leading-relaxed text-cream-dimmer">
           A positive defence is <em>good</em> defence — points he stops. Offence and defence add
           to his net. Every row above is read off the model&rsquo;s own fit, and the build checks
           that the rows add up to the rating on every player.
@@ -265,14 +238,14 @@ export function PlayerExplainBlock({
       {e.box && items.length > 0 && (
         <section className="mt-8">
           <h3 className="font-display text-lg text-cream">What his line is paid for</h3>
-          <p className="mt-1 text-sm text-cream-dim">
+          <p className="mt-1 text-body text-cream-dim">
             His box score, rate by rate, against the league — and what each one earns on the wage
             sheet. Rates are per 36 minutes, shrunk toward the league&rsquo;s the fewer minutes
             they rest on.
             {groupPriced &&
               " Prices are HIS OWN position group's — a rebound or an assist is not worth the same at every position, so the ×-figure beside each rate can differ from the league-wide sheet below."}
           </p>
-          <p className="mt-2 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+          <p className="mt-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
             Offence · earns {fmtSigned(e.box.off, 2)} a game per 36
           </p>
           <ol className="mt-1">
@@ -280,7 +253,7 @@ export function PlayerExplainBlock({
               <ItemRow key={it.stat} item={it} maxAbs={maxAbs} />
             ))}
           </ol>
-          <p className="mt-3 font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+          <p className="mt-3 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
             Defence · earns {fmtSigned(e.box.def, 2)} a game per 36
           </p>
           <ol className="mt-1">
@@ -288,7 +261,7 @@ export function PlayerExplainBlock({
               <ItemRow key={it.stat} item={it} maxAbs={maxAbs} />
             ))}
           </ol>
-          <p className="mt-3 text-xs leading-relaxed text-cream-dimmer">
+          <p className="mt-3 text-meta leading-relaxed text-cream-dimmer">
             {hasReplacementScale ? (
               <>
                 A perfectly REPLACEMENT-level line earns{" "}
@@ -315,16 +288,16 @@ export function PlayerExplainBlock({
       {model && Object.keys(model.wage_sheet).length > 0 && (
         <section className="mt-8">
           <h3 className="font-display text-lg text-cream">The wage sheet</h3>
-          <p className="mt-1 text-sm text-cream-dim">
+          <p className="mt-1 text-body text-cream-dim">
             What this model pays a full-season starter for each event, in points. A made shot
             earns its points back on top of the possession it cost; a turnover costs the
             possession and then some.
             {groupPriced &&
               " This is the LEAGUE-WIDE reference — the reading above is priced at his own position group's rates instead, which is what he actually earned."}
           </p>
-          <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-[0.72rem] sm:grid-cols-3">
+          <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-data sm:grid-cols-3">
             {WAGE_COPY.filter(([k]) => model.wage_sheet[k] != null).map(([k, label]) => (
-              <div key={k} className="flex items-baseline justify-between border-b border-rule/30 py-1">
+              <div key={k} className="flex items-baseline justify-between border-b border-rule/30 py-1.5">
                 <dt className="text-cream-dimmer">{label}</dt>
                 <dd className={(model.wage_sheet[k] ?? 0) >= 0 ? "text-cream" : "text-cream-dim"}>
                   {fmtSigned(model.wage_sheet[k] ?? 0, 2)}
@@ -339,7 +312,7 @@ export function PlayerExplainBlock({
       {model && (
         <section className="mt-8">
           <h3 className="font-display text-lg text-cream">The tape</h3>
-          <p className="mt-1 text-sm leading-relaxed text-cream-dim">
+          <p className="mt-1 text-body leading-relaxed text-cream-dim">
             Every possession from {first} through {last}, with all ten men on the floor named,
             solved together so a player is credited for what happened with him out there against
             who he was out there with and against. Recent seasons weigh most.
@@ -360,7 +333,7 @@ export function PlayerExplainBlock({
         </section>
       )}
 
-      <p className="mt-6 text-xs text-cream-dimmer">
+      <p className="mt-6 text-meta text-cream-dimmer">
         Compare him on the{" "}
         <Link href="/hoops/sim/players" className="underline hover:text-cream-dim">
           league ranking

@@ -303,7 +303,7 @@ export default function TrackerItemClient({
               p.value.length > 120;
             return (
               <div key={p.key}>
-                <dt className="font-mono text-[0.62rem] uppercase tracking-kicker text-cream-dimmer">
+                <dt className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
                   {p.name}
                 </dt>
                 <dd
