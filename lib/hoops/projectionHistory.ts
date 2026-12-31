@@ -22,7 +22,7 @@
 //
 // Imports nothing with side effects — the build gate drives it under plain node.
 
-import { ProjectionRejection, isCalendarDate, paceProjection, validateProjections } from "./projections.ts";
+import { GAMES_PER_TEAM, ProjectionRejection, isCalendarDate, paceProjection, validateProjections } from "./projections.ts";
 import type {
   ProjectionSource,
   RawProjectionHistoryFile,
@@ -228,6 +228,16 @@ export interface TrendChart {
   line: string;
   /** Raw record pace (wins / played × 82) on the same scale, or null with < 2 played nights. */
   paceLine: string | null;
+  /** Banked wins staircase (0 → W), night by night. */
+  winsLine: string;
+  /** Closed polygon under banked wins down to the 0-win baseline. */
+  winsFill: string;
+  /** Max possible wins staircase (82 → 82 − L), night by night. */
+  ceilingLine: string;
+  /** Final banked-wins y coordinate (percentage). */
+  winsEndY: number;
+  /** Final max-possible-wins y coordinate (percentage). */
+  ceilingEndY: number;
   /** The 80% band on wins, a closed polygon. */
   band: string;
   /** Where the line began, as a horizontal reference (y). */
@@ -251,14 +261,12 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /**
  * Lay the trend out in `box`. x is real calendar time (a week without games is
- * a week of width); y is wins, 0 at the bottom, padded to whole fives around
- * the 80% band. Needs ≥ 2 points.
+ * a week of width); y is the full 0–82 season scale so banked wins (0 → W) and
+ * the ceiling (82 → 82 − L) sit cleanly around the projection. Needs ≥ 2 points.
  */
 export function trendChart(points: readonly TrendPoint[], box: ChartBox = CHART_BOX): TrendChart {
-  const lo = Math.min(...points.map((p) => p.p10));
-  const hi = Math.max(...points.map((p) => p.p90));
-  const yMin = Math.max(0, Math.floor((lo - 1) / 5) * 5);
-  const yMax = Math.min(82, Math.ceil((hi + 1) / 5) * 5);
+  const yMin = 0;
+  const yMax = GAMES_PER_TEAM;
   const d0 = dayNumber(points[0].date);
   const d1 = dayNumber(points[points.length - 1].date);
   const span = Math.max(1, d1 - d0);
@@ -267,19 +275,29 @@ export function trendChart(points: readonly TrendPoint[], box: ChartBox = CHART_
   const x = (date: string) => r1(box.left + ((dayNumber(date) - d0) / span) * plotW);
   const y = (wins: number) => r1(box.top + (1 - (wins - yMin) / Math.max(1, yMax - yMin)) * plotH);
 
+  const stairPath = (valFn: (p: TrendPoint) => number) =>
+    points
+      .map((p, i) => (i === 0 ? `M${x(p.date)},${y(valFn(p))}` : `H${x(p.date)} V${y(valFn(p))}`))
+      .join(" ");
+
   const line = points.map((p, i) => `${i === 0 ? "M" : "L"}${x(p.date)},${y(p.projWins)}`).join(" ");
   const pacePts = points.flatMap((p) => {
     const pace = paceProjection(p);
     return pace ? [{ x: x(p.date), y: y(pace.wins) }] : [];
   });
   const paceLine = pacePts.length >= 2 ? pacePts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ") : null;
+  const winsLine = stairPath((p) => p.wins);
+  const winsFill = `${winsLine} V${box.top + plotH} H${x(points[0].date)} Z`;
+  const ceilingLine = stairPath((p) => GAMES_PER_TEAM - p.losses);
+  const last = points[points.length - 1];
   const upper = points.map((p, i) => `${i === 0 ? "M" : "L"}${x(p.date)},${y(p.p90)}`).join(" ");
   const lower = [...points].reverse().map((p) => `L${x(p.date)},${y(p.p10)}`).join(" ");
   const band = `${upper} ${lower} Z`;
 
-  const step = yMax - yMin > 30 ? 10 : 5;
-  const yTicks: TrendChart["yTicks"] = [];
-  for (let w = Math.ceil(yMin / step) * step; w <= yMax; w += step) yTicks.push({ y: y(w), label: String(w) });
+  const yTicks: TrendChart["yTicks"] = [0, 20, 40, 60, GAMES_PER_TEAM].map((w) => ({
+    y: y(w),
+    label: String(w),
+  }));
 
   // The first night, labelled with its date, then a tick on the 1st of every
   // month inside the span, labelled by month — skipping a 1st so close to the
@@ -299,6 +317,11 @@ export function trendChart(points: readonly TrendPoint[], box: ChartBox = CHART_
   return {
     line,
     paceLine,
+    winsLine,
+    winsFill,
+    ceilingLine,
+    winsEndY: y(last.wins),
+    ceilingEndY: y(GAMES_PER_TEAM - last.losses),
     band,
     startY: y(points[0].projWins),
     dots: points.map((p) => ({ x: x(p.date), y: y(p.projWins), date: p.date, source: p.source })),

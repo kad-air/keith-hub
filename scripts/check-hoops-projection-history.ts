@@ -296,7 +296,8 @@ const clone = (): RawProjectionHistoryFile => JSON.parse(JSON.stringify(goodRaw)
   check(Math.abs(b.x - frac * 100) < 0.11, `x is not calendar time (night 2 at ${b.x}, expected ${(frac * 100).toFixed(1)})`);
   check(b.y < a.y && b.y < z.y, "more projected wins are not drawn HIGHER");
   check(c.startY === a.y, "the dashed start line is not at the first night");
-  check(c.yMin <= 33 && c.yMax >= 58 && c.yMin % 5 === 0 && c.yMax % 5 === 0, `y range ${c.yMin}..${c.yMax} does not hold the band on whole fives`);
+  check(c.yMin === 0 && c.yMax === 82, `y range ${c.yMin}..${c.yMax} is not the full 0..82 season scale`);
+  check(c.yTicks.map((t) => t.label).join(",") === "0,20,40,60,82", `y ticks are ${c.yTicks.map((t) => t.label).join(",")}, not 0,20,40,60,82`);
   check(c.yTicks.every((t, i, arr) => i === 0 || t.y < arr[i - 1].y), "y ticks are not ascending wins going up");
   check(c.xTicks.some((t) => t.label === "Nov"), "no month tick for Nov 1");
   check(c.xTicks[0].x === 0 && c.xTicks[0].label === "Oct 21", `the first x label is ${JSON.stringify(c.xTicks[0])}, not the first night`);
@@ -307,16 +308,25 @@ const clone = (): RawProjectionHistoryFile => JSON.parse(JSON.stringify(goodRaw)
   const band = coords(c.band);
   const line = coords(c.line);
   check(band.length === 2 * pts.length && line.length === pts.length, "band/line point counts are wrong");
+  const yOf = (w: number) => (1 - (w - c.yMin) / (c.yMax - c.yMin)) * 100;
   for (let i = 0; i < pts.length; i++) {
     const upper = band[i][1];
     const lower = band[band.length - 1 - i][1];
     check(upper <= line[i][1] && line[i][1] <= lower, `night ${i}: the line is outside its own 80% band`);
     // and the edges ARE the 80% range, on the same wins scale as the axis
-    const yOf = (w: number) => (1 - (w - c.yMin) / (c.yMax - c.yMin)) * 100;
     check(Math.abs(upper - yOf(pts[i].p90)) < 0.11 && Math.abs(lower - yOf(pts[i].p10)) < 0.11, `night ${i}: the band's edges are not p10 / p90`);
     check(Math.abs(line[i][1] - yOf(pts[i].projWins)) < 0.11, `night ${i}: the line is not at projected wins`);
   }
-  notes.push("chart: calendar-time x, more wins drawn higher, band holds the line, month ticks on the chart");
+  // Banked-wins floor (0 → W) and max-possible-wins ceiling (82 → 82 − L) staircases.
+  check(c.winsLine.startsWith("M0,100"), `winsLine should start at M0,100, got ${c.winsLine}`);
+  check(Math.abs(c.winsEndY - yOf(7)) < 0.11, `winsEndY ${c.winsEndY} does not match 7 banked wins (${yOf(7).toFixed(1)})`);
+  check(c.winsLine.endsWith(`V${Math.round(yOf(7) * 10) / 10}`), `winsLine should end at yOf(7), got ${c.winsLine}`);
+  check(c.winsFill.startsWith(c.winsLine) && c.winsFill.endsWith("Z"), `winsFill should close winsLine, got ${c.winsFill}`);
+  check(c.ceilingLine.startsWith("M0,0"), `ceilingLine should start at M0,0, got ${c.ceilingLine}`);
+  check(Math.abs(c.ceilingEndY - yOf(82 - 4)) < 0.11, `ceilingEndY ${c.ceilingEndY} does not match 82−4 (${yOf(78).toFixed(1)})`);
+  check(c.ceilingLine.endsWith(`V${Math.round(yOf(78) * 10) / 10}`), `ceilingLine should end at yOf(78), got ${c.ceilingLine}`);
+  check(c.ceilingEndY <= line[line.length - 1][1] && line[line.length - 1][1] <= c.winsEndY, "projection end does not sit between banked wins floor and ceiling");
+  notes.push("chart: full 0..82 scale, calendar-time x, wins floor and ceiling staircases, band holds the line, month ticks");
 }
 
 // ── 4b. the all-teams chart on /hoops/sim/projections ─────────────────────
@@ -547,6 +557,7 @@ const clone = (): RawProjectionHistoryFile => JSON.parse(JSON.stringify(goodRaw)
   const card = fs.readFileSync(path.join(ROOT, "components/hoops/TeamProjection.tsx"), "utf-8");
   check(/trendChart\(/.test(card) && /trendVerdict\(/.test(card), "the card does not draw from the pure module");
   check(/paceComparisonLine\(/.test(card) && /chart\.paceLine/.test(card), "the team card does not render the record pace summary and dotted line");
+  check(/chart\.winsLine/.test(card) && /chart\.winsFill/.test(card) && /chart\.ceilingLine/.test(card), "the team card does not render the banked-wins floor and 82−L ceiling");
   const projPage = fs.readFileSync(path.join(ROOT, "app/hoops/sim/projections/page.tsx"), "utf-8");
   check(/<LeagueProjectionTrend\b/.test(projPage) && /getLeagueTrend\(/.test(projPage), "the projections page does not render the all-teams trend");
   const league = fs.readFileSync(path.join(ROOT, "components/hoops/LeagueProjectionTrend.tsx"), "utf-8");
