@@ -32,7 +32,7 @@ export default function NotableList({
                     <span className="min-w-0 font-display text-body font-medium text-cream">
                       {n.name}{" "}
                       <span className="font-mono text-kicker font-normal text-cream-dim">
-                        {n.tri} vs {n.opp}
+                        {n.tri} {n.home ? "vs" : "@"} {n.opp}
                       </span>
                     </span>
                     <span className="font-mono text-kicker uppercase tracking-kicker text-cat-hoops">

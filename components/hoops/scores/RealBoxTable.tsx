@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { teamChartColor } from "@/lib/hoops/teamColors";
+import SideBadge from "./SideBadge";
 import type { PlayerBoxLine, TeamBoxScore, TeamTotals } from "@/lib/hoops/scores/types";
 
 /**
@@ -91,7 +92,7 @@ export default function RealBoxTable({ team, held = false }: { team: TeamBoxScor
 
   return (
     <section className="mt-7">
-      <h3 className="flex items-center gap-2 font-display text-xl text-cream">
+      <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 font-display text-xl text-cream">
         <span
           aria-hidden
           className="hoops-team h-4 w-[3px] shrink-0 rounded-full"
@@ -100,6 +101,7 @@ export default function RealBoxTable({ team, held = false }: { team: TeamBoxScor
         <Link href={`/hoops/scores/teams/${team.tri.toLowerCase()}`} className="hover:text-cat-hoops">
           <span className="font-mono text-meta text-cat-hoops">{team.tri}</span> {team.name}
         </Link>
+        <SideBadge side={team.homeAway} />
       </h3>
       <div className="mt-2.5 overflow-x-auto">
         <table className="w-full whitespace-nowrap font-mono tabular-nums">

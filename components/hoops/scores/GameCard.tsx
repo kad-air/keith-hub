@@ -8,6 +8,7 @@ import { behindLabel, protectedStatus } from "@/lib/hoops/scores/spoiler";
 import { teamChartColor } from "@/lib/hoops/teamColors";
 import { useLiveGame, useSpoiler } from "./LiveProvider";
 import { useViewerTz } from "./ViewerTz";
+import SideBadge from "./SideBadge";
 import SpoilerPanel from "./SpoilerPanel";
 import { HoldBar, useLongPress } from "./useLongPress";
 import type { Game, LiveGame, TeamLine } from "@/lib/hoops/scores/types";
@@ -135,7 +136,7 @@ function teamBar(tri: string, faded: boolean) {
   return (
     <span
       aria-hidden
-      className={`hoops-team h-7 w-[3px] shrink-0 rounded-full ${faded ? "opacity-40" : "opacity-90"}`}
+      className={`hoops-team h-8 w-[3px] shrink-0 rounded-full ${faded ? "opacity-40" : "opacity-90"}`}
       style={{ "--team": teamChartColor(tri), backgroundColor: "var(--team-c)" } as CSSProperties}
     />
   );
@@ -160,11 +161,11 @@ function CardBody({
   const inProgress = game.state === "in";
   const isFinal = game.state === "post";
 
-  const teamRow = (t: TeamLine) => {
+  const teamRow = (t: TeamLine, side: "away" | "home") => {
     const won = isFinal && t.winner;
     const lost = isFinal && !t.winner;
     return (
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0">
         <div className="flex min-w-0 items-center gap-2.5">
           {teamBar(t.tri, lost)}
           <div className="min-w-0">
@@ -182,9 +183,12 @@ function CardBody({
                 t.nickname || t.name
               )}
             </p>
-            <p className="font-mono text-kicker tabular-nums text-cream-dim">
-              {t.tri}
-              {t.record && <span className="text-cream-dimmer"> · {t.record}</span>}
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-kicker tabular-nums text-cream-dim">
+              <SideBadge side={side} />
+              <span>
+                {t.tri}
+                {t.record && <span className="text-cream-dimmer"> · {t.record}</span>}
+              </span>
             </p>
           </div>
         </div>
@@ -216,9 +220,9 @@ function CardBody({
           {[game.note, game.series].filter(Boolean).join(" · ")}
         </p>
       )}
-      <div className="mt-2.5 space-y-2">
-        {teamRow(game.away)}
-        {teamRow(game.home)}
+      <div className="mt-2.5 divide-y divide-rule/25">
+        {teamRow(game.away, "away")}
+        {teamRow(game.home, "home")}
       </div>
       {/* The play's text only: its clock is the clock in the status line
           above (the status and the last play come off the same read), and
@@ -243,11 +247,20 @@ function CardBody({
               </tr>
             </thead>
             <tbody>
-              {[game.away, game.home].map((t) => {
+              {([[game.away, "away"], [game.home, "home"]] as const).map(([t, side]) => {
                 const won = isFinal && t.winner;
                 return (
                   <tr key={t.tri} className={won ? "text-cream" : "text-cream-dim"}>
-                    <td className="py-1 pr-3 text-left font-medium">{t.tri}</td>
+                    <td className="py-1 pr-3 text-left font-medium">
+                      {t.tri}
+                      <span
+                        className={`ml-1.5 text-kicker font-normal uppercase tracking-kicker ${
+                          side === "home" ? "text-cream-dim" : "text-cream-dimmer"
+                        }`}
+                      >
+                        {side}
+                      </span>
+                    </td>
                     {labels.map((_, i) => (
                       <td key={i} className="px-2 py-1 text-right text-cream-dim">
                         {t.linescore[i] ?? ""}
@@ -281,9 +294,9 @@ function VeiledBody({ game, hint, isHero = false }: { game: Game; hint: string; 
         <span className="min-w-0 text-right text-cream-dimmer">{tvLabel(game.tv)}</span>
       </div>
       {game.note && <p className="mt-1 font-mono text-kicker text-cream-dim">{game.note}</p>}
-      <div className="mt-2.5 space-y-2">
-        {[game.away, game.home].map((t) => (
-          <div key={t.tri} className="flex items-center justify-between gap-3">
+      <div className="mt-2.5 divide-y divide-rule/25">
+        {([[game.away, "away"], [game.home, "home"]] as const).map(([t, side]) => (
+          <div key={t.tri} className="flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0">
             <div className="flex min-w-0 items-center gap-2.5">
               {teamBar(t.tri, false)}
               <div className="min-w-0">
@@ -297,7 +310,10 @@ function VeiledBody({ game, hint, isHero = false }: { game: Game; hint: string; 
                     t.nickname || t.name
                   )}
                 </p>
-                <p className="font-mono text-kicker tabular-nums text-cream-dim">{t.tri}</p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-kicker tabular-nums text-cream-dim">
+                  <SideBadge side={side} />
+                  <span>{t.tri}</span>
+                </p>
               </div>
             </div>
             <span className="shrink-0 font-mono text-score text-cream-dimmer" aria-hidden>

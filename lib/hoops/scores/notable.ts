@@ -108,6 +108,7 @@ export function findNotable(boxes: GameBox[], date: string): NotableLine[] {
           href,
           tri: team.tri,
           opp,
+          home: team.homeAway === "home",
           playerId: p.id,
           name: p.name,
           line: p,

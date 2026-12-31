@@ -154,6 +154,7 @@ export interface NotableLine {
   href: string;
   tri: string;
   opp: string;
+  home: boolean;
   playerId: string;
   name: string;
   line: PlayerBoxLine;
