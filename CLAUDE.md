@@ -1574,12 +1574,15 @@ night to the next. The route's same-hash no-op gained `historySettled` (meta sin
 
 **The card** (`components/hoops/TeamProjection.tsx`, on `/hoops/sim/teams/[tri]` between the
 rating lenses and What moved): tonight's projected record, 80% range, playoff and title odds, then
-the line — projected wins by night with the 80% band and a dashed line where it started — and one
-sentence from `trendVerdict` ("Playing above what we expected: +4.2 projected wins since opening
-night", ±`VERDICT_WINS` = 2). The SVG is stretched to its box (`preserveAspectRatio="none"`,
-non-scaling strokes); `trendChart` returns every coordinate as a percentage and the labels are
-HTML at those percentages, so text stays phone-sized. One night is not a trend (the card says the
-line starts at two). The caption names the last rebuilt night when there is one.
+the chart on the full `0–82` season scale — projected wins by night with the 80% band, a banked-wins
+floor staircase (`0 → W`) with a soft fill below it, a dashed max-possible-wins ceiling staircase
+(`82 → 82 − L`), a dashed line where it started, and the dotted raw record pace line — plus a
+compact swatch legend with live figures under the X-axis and one sentence from `trendVerdict`
+("Playing above what we expected: +4.2 projected wins since opening night", ±`VERDICT_WINS` = 2).
+The SVG is stretched to its box (`preserveAspectRatio="none"`, non-scaling strokes); `trendChart`
+returns every coordinate as a percentage and the labels are HTML at those percentages, so text stays
+phone-sized. One night is not a trend (the card says the line starts at two). The caption names the
+last rebuilt night when there is one.
 
 **The league chart** (`components/hoops/LeagueProjectionTrend.tsx`, client, on
 `/hoops/sim/projections` above the tables; added 2026-11-12): one line per team from the same table
