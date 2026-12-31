@@ -9,6 +9,7 @@
 // so text stays a readable size on a phone.
 
 import { dayNumber, type TrendPoint } from "./projectionHistory.ts";
+import { paceProjection, type ProjectionModel } from "./projections.ts";
 
 export type TrendMetric = "wins" | "playoffs" | "title";
 export type TrendScope = "all" | "East" | "West";
@@ -25,6 +26,11 @@ export interface TeamSeries {
   conference: "East" | "West";
   division: string;
   points: TrendPoint[];
+}
+
+/** Raw record-pace wins for one night (wins / played × 82), or null at 0-0. */
+export function paceWinsOf(p: Pick<TrendPoint, "wins" | "losses">): number | null {
+  return paceProjection(p)?.wins ?? null;
 }
 
 /** The number a metric plots for one night: wins as wins, odds as 0..100. */
@@ -142,16 +148,29 @@ export function focusDomain(
 export function leagueTrendChart(
   series: readonly TeamSeries[],
   m: TrendMetric,
-  opts: { zoomTo?: readonly string[] } = {},
+  opts: { zoomTo?: readonly string[]; model?: ProjectionModel } = {},
 ): LeagueTrendChart | null {
+  const model: ProjectionModel = opts.model ?? "sim";
+  const effectiveMetric: TrendMetric = model === "pace" ? "wins" : m;
+  const effectiveSeries: TeamSeries[] =
+    model === "pace"
+      ? series.map((s) => ({
+          ...s,
+          points: s.points.flatMap((p) => {
+            const pw = paceWinsOf(p);
+            return pw == null ? [] : [{ ...p, projWins: pw }];
+          }),
+        }))
+      : [...series];
+
   const dateSet = new Set<string>();
-  for (const s of series) for (const p of s.points) dateSet.add(p.date);
+  for (const s of effectiveSeries) for (const p of s.points) dateSet.add(p.date);
   const dates = [...dateSet].sort();
   if (dates.length < 2) return null;
 
   // Pinned teams in view: fit y to them. Otherwise the whole scope's range.
-  const fit = opts.zoomTo && opts.zoomTo.length > 0 ? focusDomain(series, opts.zoomTo, m) : null;
-  const { min: yMin, max: yMax } = fit ?? metricDomain(series, m);
+  const fit = opts.zoomTo && opts.zoomTo.length > 0 ? focusDomain(effectiveSeries, opts.zoomTo, effectiveMetric) : null;
+  const { min: yMin, max: yMax } = fit ?? metricDomain(effectiveSeries, effectiveMetric);
   const d0 = dayNumber(dates[0]);
   const d1 = dayNumber(dates[dates.length - 1]);
   const span = Math.max(1, d1 - d0);
@@ -162,15 +181,15 @@ export function leagueTrendChart(
 
   const lines: LeagueTrendChart["lines"] = [];
   const bands: Record<string, string> = {};
-  for (const s of series) {
+  for (const s of effectiveSeries) {
     if (s.points.length === 0) continue;
     const pts = s.points.map((p) => {
-      const value = metricValue(p, m);
+      const value = metricValue(p, effectiveMetric);
       return { dateIndex: indexOf.get(p.date)!, x: xOf(p.date), y: yOf(value), value };
     });
     const path = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
     lines.push({ tri: s.tri, path, pts });
-    if (m === "wins") {
+    if (model === "sim" && effectiveMetric === "wins") {
       const upper = s.points.map((p, i) => `${i === 0 ? "M" : "L"}${xOf(p.date)},${yOf(p.p90)}`).join(" ");
       const lower = [...s.points].reverse().map((p) => `L${xOf(p.date)},${yOf(p.p10)}`).join(" ");
       bands[s.tri] = `${upper} ${lower} Z`;
@@ -178,10 +197,10 @@ export function leagueTrendChart(
   }
 
   const range = yMax - yMin;
-  const step = fit ? fit.step : m === "wins" ? (range > 30 ? 10 : 5) : range > 50 ? 25 : range > 20 ? 10 : 5;
+  const step = fit ? fit.step : effectiveMetric === "wins" ? (range > 30 ? 10 : 5) : range > 50 ? 25 : range > 20 ? 10 : 5;
   const yTicks: LeagueTrendChart["yTicks"] = [];
   for (let v = Math.ceil(yMin / step) * step; v <= yMax + 1e-9; v += step) {
-    yTicks.push({ y: yOf(v), label: m === "wins" ? String(v) : `${v}%` });
+    yTicks.push({ y: yOf(v), label: effectiveMetric === "wins" ? String(v) : `${v}%` });
   }
 
   // The first night with its date, then the 1st of each month in the span —
@@ -198,8 +217,37 @@ export function leagueTrendChart(
     if (xOf(iso) >= 14) xTicks.push({ x: xOf(iso), label: MONTHS[mm - 1] });
   }
 
-  const evenY = m === "wins" && yMin < 41 && yMax > 41 ? yOf(41) : null;
+  const evenY = effectiveMetric === "wins" && yMin < 41 && yMax > 41 ? yOf(41) : null;
   return { dates, xs, lines, bands, yMin, yMax, yTicks, xTicks, evenY, zoomed: fit != null };
+}
+
+/**
+ * SVG path for the OTHER model's line for one focused team, laid out in `chart`'s
+ * exact x/y coordinate box (0..100). On Sim it draws raw record pace (skipping
+ * 0-0 nights); on Record pace it draws projected sim wins. Null when fewer than
+ * two plottable points exist.
+ */
+export function comparisonLinePath(
+  chart: Pick<LeagueTrendChart, "dates" | "xs" | "yMin" | "yMax">,
+  series: readonly TeamSeries[],
+  tri: string,
+  model: ProjectionModel,
+): string | null {
+  const s = series.find((x) => x.tri === tri);
+  if (!s || chart.dates.length < 2) return null;
+  const d0 = dayNumber(chart.dates[0]);
+  const d1 = dayNumber(chart.dates[chart.dates.length - 1]);
+  const span = Math.max(1, d1 - d0);
+  const xOf = (date: string) => r1(((dayNumber(date) - d0) / span) * 100);
+  const yOf = (v: number) => r1((1 - (v - chart.yMin) / Math.max(1e-9, chart.yMax - chart.yMin)) * 100);
+  const pts: Array<{ x: number; y: number }> = [];
+  for (const p of s.points) {
+    const val = model === "sim" ? paceWinsOf(p) : p.projWins;
+    if (val == null) continue;
+    pts.push({ x: xOf(p.date), y: yOf(val) });
+  }
+  if (pts.length < 2) return null;
+  return pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
 }
 
 /** The night nearest a horizontal position (percent across the plot). */
