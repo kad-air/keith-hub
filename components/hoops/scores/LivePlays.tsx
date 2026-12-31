@@ -81,10 +81,10 @@ export default function LivePlays({
       )}
       {periods.map((q) => (
         <div key={q.period} id={`q${q.period}`} className="mb-5 scroll-mt-4">
-          <h3 className="border-b border-rule/60 pb-1.5 font-mono text-meta uppercase tracking-kicker text-cat-hoops">
-            {q.period <= 4 ? `${periodWord(q.period)} quarter` : periodWord(q.period)}
-            <span className="float-right text-cream-dimmer">
-              {away.tri}–{home.tri}
+          <h3 className="flex items-baseline justify-between gap-2 border-b border-rule/60 pb-1.5 font-mono text-meta uppercase tracking-kicker text-cat-hoops">
+            <span>{q.period <= 4 ? `${periodWord(q.period)} quarter` : periodWord(q.period)}</span>
+            <span className="shrink-0 text-cream-dimmer">
+              {away.tri} @ {home.tri}
             </span>
           </h3>
           <ol className="font-mono text-meta tabular-nums">
