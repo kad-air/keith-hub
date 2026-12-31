@@ -191,6 +191,21 @@ export const SECTION_SHORTCUTS: Record<string, ShortcutGroup[]> = {
       rows: [{ keys: ["enter"], label: "Next question (after an answer)" }],
     },
   ],
+  money: [
+    {
+      section: "Money",
+      rows: [
+        { keys: ["1"], label: "Overview" },
+        { keys: ["2"], label: "Calendar" },
+        { keys: ["3"], label: "Day by day" },
+        { keys: ["4"], label: "Plan" },
+        { keys: ["5"], label: "Cushion" },
+        { keys: ["6"], label: "NTRA price" },
+        { keys: ["7"], label: "Ahead" },
+        { keys: ["8"], label: "How it works" },
+      ],
+    },
+  ],
   practice: [
     {
       section: "Practice",

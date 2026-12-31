@@ -60,6 +60,7 @@ const config: Config = {
           hoops: "rgb(var(--cat-hoops) / <alpha-value>)",
           xmas: "rgb(var(--cat-xmas) / <alpha-value>)",
           "xmas-gold": "rgb(var(--cat-xmas-gold) / <alpha-value>)",
+          money: "rgb(var(--cat-money) / <alpha-value>)",
           practice: "rgb(var(--cat-practice) / <alpha-value>)",
           "practice-root": "rgb(var(--cat-practice-root) / <alpha-value>)",
           "practice-chord": "rgb(var(--cat-practice-chord) / <alpha-value>)",

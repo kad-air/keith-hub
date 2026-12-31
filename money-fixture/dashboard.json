@@ -1,0 +1,172 @@
+{
+  "v": 1,
+  "as_of": "2026-12-31",
+  "generated": "2026-12-31T06:15:00-07:00",
+  "pulled": "2026-12-31T06:12:00-07:00",
+  "full_pull": "2026-12-07",
+  "horizon": "2029-12",
+  "path_from": "2026-12",
+  "free": "2028-06",
+  "after": "2028-07",
+  "unlinked": 0,
+  "today": {
+    "debt": 15000,
+    "cards": 10000,
+    "fixed": 5000,
+    "cash": 12000
+  },
+  "checking": {
+    "name": "Primary Checking",
+    "id_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "monarch": 12000,
+    "read": false,
+    "balance": 12000,
+    "synced": "2026-12-31T05:00:00.000Z",
+    "out": 0,
+    "savings": 0
+  },
+  "price": {
+    "price": 200,
+    "date": "2026-12-31"
+  },
+  "rules": {
+    "stale_days": 3,
+    "floor": 10000,
+    "steps": [
+      ["2026-12", 10000],
+      ["2028-04", 20000]
+    ],
+    "dip": 9500,
+    "dip_window": "2027-01 to 2027-03",
+    "order": "year-ahead",
+    "rank_month": "2027-03",
+    "check": 10000
+  },
+  "month": {
+    "label": "December 2026",
+    "day": 31,
+    "days": 31,
+    "everyday": 4200,
+    "target": 4500,
+    "nonroutine": 300,
+    "lump": 0,
+    "lump_label": "",
+    "work": 0,
+    "reimbursed": 0
+  },
+  "months": [
+    ["2026-12", 15000, 12000, 10000, 0, 150, 12000, 0],
+    ["2027-03", 12000, 11000, 7000, 3000, 120, 10200, 0],
+    ["2028-06", 0, 22000, 0, 2500, 0, 20500, 0]
+  ],
+  "days": {
+    "start": "2026-12-31",
+    "kinds": ["pay", "bill", "extra"],
+    "labels": ["Paycheck", "Rent", "Extra payment"],
+    "cash": [12000, 12500, 11000],
+    "debt": [15000, 14900, 14500],
+    "clo": [12000, 12500, 11000],
+    "chi": [12000, 12500, 11000],
+    "dlo": [15000, 14900, 14500],
+    "dhi": [15000, 14900, 14500],
+    "ev": [],
+    "ch": [],
+    "refill": [],
+    "months": [["2026-12", 12000, 0]]
+  },
+  "debts": [
+    {
+      "name": "Card Alpha",
+      "id_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "balance": 6000,
+      "later": 200,
+      "apr": 24.0,
+      "rate_now": 24.0,
+      "source": "statement",
+      "kind": "card",
+      "payment": null,
+      "promo_end": null,
+      "cleared": "2027-06",
+      "synced": "2026-12-30T10:00:00.000Z",
+      "rank": 1,
+      "ranked_at": 24.0,
+      "own": false,
+      "path": [6000, 3000, 0],
+      "hits": [["2027-03", 3000]]
+    },
+    {
+      "name": "Card Beta",
+      "id_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "balance": 4000,
+      "later": 0,
+      "apr": 18.0,
+      "rate_now": 18.0,
+      "source": "statement",
+      "kind": "card",
+      "payment": null,
+      "promo_end": null,
+      "cleared": "2027-12",
+      "synced": "2026-12-31T04:00:00.000Z",
+      "rank": 2,
+      "ranked_at": 18.0,
+      "own": false,
+      "path": [4000, 4000, 0],
+      "hits": [["2027-09", 2000]]
+    },
+    {
+      "name": "Installment Loan",
+      "id_hash": null,
+      "balance": 5000,
+      "later": 0,
+      "apr": 6.5,
+      "rate_now": 6.5,
+      "source": "statement",
+      "kind": "loan",
+      "payment": 250,
+      "promo_end": null,
+      "cleared": "2028-06",
+      "synced": null,
+      "rank": 3,
+      "ranked_at": 6.5,
+      "own": false,
+      "path": [5000, 4500, 0],
+      "hits": []
+    }
+  ],
+  "payments": [],
+  "pending": [],
+  "scenarios": [
+    { "label": "base case", "free": "2028-06", "after": "2028-07", "base": true }
+  ],
+  "years": [
+    {
+      "year": 2027,
+      "label": "2027",
+      "pay": 90000,
+      "bonus": 5000,
+      "stock": 15000,
+      "spend": 65000,
+      "interest": 1200,
+      "kim": 0,
+      "debt": 6000,
+      "cash": 14000,
+      "cards": 2000
+    }
+  ],
+  "events": [
+    { "date": "2027-03-04", "what": "Sample vest", "amount": 5000 }
+  ],
+  "inputs": {},
+  "notes": ["Synthetic fixture for automated checks only."],
+  "check": {
+    "ok": 10,
+    "warn": 0,
+    "fail": 0,
+    "fails": [],
+    "exit": 0
+  },
+  "history": [
+    { "as_of": "2026-12-31", "debt": 15000, "cash": 12000, "free": "2028-06" }
+  ],
+  "first": null
+}

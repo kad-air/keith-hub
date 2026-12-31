@@ -1,0 +1,135 @@
+/**
+ * Pure validator and privacy gate for pushed Money read models.
+ * Zero DB or fs imports so scripts/check-money.ts runs directly on it.
+ */
+import crypto from "node:crypto";
+import type { MoneyReadModel } from "./types.ts";
+
+/** Matches money/dashboard.py ACCOUNT_NUMBER and scripts/push_hub.py. */
+export const ACCOUNT_NUMBER = /\(\.\.\.|\*\*\*|-\d{4}\b/;
+const DATE_LIKE = /^\d{4}-\d{2}(-\d{2})?([T ].*)?$/;
+const LONG_DIGIT_ID = /(?<![\d.])\d{9,}(?!\d)/;
+const HASH_KEYS = new Set(["id_hash", "content_hash", "hash"]);
+const RAW_ID_KEYS = new Set(["id", "account_id", "transaction_id"]);
+const HEX64 = /^[0-9a-f]{64}$/;
+const SHORT_HEX = /^[0-9a-f]{8,64}$/;
+
+/** Walk a parsed JSON value and flag any account-number fragment, raw id key, or 9+ digit run. */
+export function leakProblems(
+  value: unknown,
+  where = "model",
+  key: string | null = null,
+  out: string[] = [],
+): string[] {
+  if (typeof value === "string") {
+    if (key && HASH_KEYS.has(key)) {
+      const ok = HEX64.test(value) || (key === "hash" && SHORT_HEX.test(value));
+      if (!ok) out.push(`${where}: invalid hash value`);
+    } else if (!DATE_LIKE.test(value)) {
+      if (ACCOUNT_NUMBER.test(value)) out.push(`${where}: account-number-like text`);
+      if (LONG_DIGIT_ID.test(value)) out.push(`${where}: 9+ digit run`);
+    }
+  } else if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      leakProblems(value[i], `${where}[${i}]`, key, out);
+    }
+  } else if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (RAW_ID_KEYS.has(k) && v !== null && v !== undefined && v !== "") {
+        if (typeof v === "string" && /\d{4,}/.test(v)) {
+          out.push(`${where}.${k}: raw id key with digits`);
+        } else if (typeof v === "number" && Number.isFinite(v)) {
+          out.push(`${where}.${k}: raw numeric id key`);
+        }
+      }
+      leakProblems(v, `${where}.${k}`, k, out);
+    }
+  }
+  return out;
+}
+
+/** Validate shape, privacy/leak invariants, and core arithmetic consistency. */
+export function validateMoneyModel(model: unknown): string[] {
+  if (!model || typeof model !== "object" || Array.isArray(model)) {
+    return ["not a JSON object"];
+  }
+  const m = model as Record<string, unknown>;
+  const problems: string[] = [];
+
+  if (m.v !== 1) problems.push(`unknown version ${String(m.v)}`);
+  for (const key of ["as_of", "generated", "horizon"]) {
+    if (typeof m[key] !== "string" || !m[key]) problems.push(`missing string ${key}`);
+  }
+  for (const key of ["months", "debts", "scenarios", "years", "events"]) {
+    if (!Array.isArray(m[key])) problems.push(`missing array ${key}`);
+  }
+
+  const days = m.days as Record<string, unknown> | undefined;
+  if (!days || typeof days !== "object" || Array.isArray(days)) {
+    problems.push("missing days object");
+  } else {
+    if (typeof days.start !== "string") problems.push("missing days.start");
+    if (!Array.isArray(days.cash) || !Array.isArray(days.debt)) {
+      problems.push("missing days.cash or days.debt arrays");
+    }
+  }
+
+  const today = m.today as Record<string, unknown> | undefined;
+  if (!today || typeof today !== "object" || Array.isArray(today)) {
+    problems.push("missing today object");
+  } else {
+    for (const k of ["debt", "cards", "fixed", "cash"]) {
+      if (typeof today[k] !== "number" || !Number.isFinite(today[k])) {
+        problems.push(`today.${k} must be a finite number`);
+      }
+    }
+    if (
+      typeof today.debt === "number" &&
+      typeof today.cards === "number" &&
+      typeof today.fixed === "number" &&
+      Math.abs(today.cards + today.fixed - today.debt) > 2
+    ) {
+      problems.push(
+        `today.cards (${today.cards}) + today.fixed (${today.fixed}) != today.debt (${today.debt})`,
+      );
+    }
+    if (Array.isArray(m.debts) && typeof today.debt === "number") {
+      let sum = 0;
+      for (let i = 0; i < m.debts.length; i++) {
+        const d = m.debts[i] as Record<string, unknown>;
+        if (!d || typeof d !== "object" || typeof d.balance !== "number" || !Number.isFinite(d.balance)) {
+          problems.push(`debts[${i}].balance must be a finite number`);
+        } else {
+          sum += d.balance;
+        }
+      }
+      if (Math.abs(sum - today.debt) > 2) {
+        problems.push(`sum(debts.balance) (${sum.toFixed(2)}) != today.debt (${today.debt.toFixed(2)})`);
+      }
+    }
+  }
+
+  const leaks = leakProblems(model);
+  if (leaks.length > 0) {
+    problems.push(`privacy leak detected: ${leaks.slice(0, 6).join("; ")}`);
+  }
+
+  return problems;
+}
+
+/** Deterministic SHA-256 hex digest of a Money read model. */
+export function computeContentHash(model: MoneyReadModel | unknown): string {
+  return crypto.createHash("sha256").update(canonicalJson(model)).digest("hex");
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) {
+    return "[" + value.map(canonicalJson).join(",") + "]";
+  }
+  if (value && typeof value === "object") {
+    const obj = value as Record<string, unknown>;
+    const keys = Object.keys(obj).sort();
+    return "{" + keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}

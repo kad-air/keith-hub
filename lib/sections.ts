@@ -1,6 +1,6 @@
 import { TRACKER_CONFIGS, TRACKERS_ENABLED } from "@/lib/tracker-config";
 
-export type SectionGroup = "Reading" | "Tracking" | "Library" | "Hoops" | "Guitar" | "Home" | "Work" | "System";
+export type SectionGroup = "Reading" | "Tracking" | "Library" | "Hoops" | "Finance" | "Guitar" | "Home" | "Work" | "System";
 
 /** The order groups appear in, in both Contents and the desktop SideNav. */
 export const GROUP_ORDER: SectionGroup[] = [
@@ -8,6 +8,7 @@ export const GROUP_ORDER: SectionGroup[] = [
   "Tracking",
   "Library",
   "Hoops",
+  "Finance",
   "Guitar",
   "Home",
   "Work",
@@ -185,6 +186,17 @@ const NOTES_SECTION: Section = {
   match: (p) => p === "/practice/notes" || p.startsWith("/practice/notes/"),
 };
 
+const MONEY_SECTION: Section = {
+  key: "money",
+  num: "",
+  name: "Money",
+  href: "/money",
+  group: "Finance",
+  desc: "Debt forecast · calendar · pay order · NTRA",
+  hotkey: "y",
+  match: (p) => p.startsWith("/money"),
+};
+
 const PRACTICE_SECTION: Section = {
   key: "practice",
   num: "",
@@ -275,6 +287,7 @@ export const SECTIONS: Section[] = (() => {
     COMICS_SECTION,
     HOOPS_SCORES_SECTION,
     HOOPS_SIM_SECTION,
+    MONEY_SECTION,
     SCALE_HERO_SECTION,
     TRIADS_SECTION,
     SKA_SECTION,

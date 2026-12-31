@@ -36,6 +36,12 @@
     /* Christmas list (/christmas): pine and gold beside the hub's red accent. */
     --cat-xmas: 116 186 138;
     --cat-xmas-gold: 228 186 96;
+    --cat-money: 72 178 168;
+    --money-debt: #e85a86;
+    --money-cash: #1f9aa6;
+    --money-warn: #f0a43c;
+    --money-tide: #17383b;
+    --money-tide2: #1d4a4f;
     --cat-practice: 222 176 104;
     --cat-practice-root: 236 162 72;
     --cat-practice-chord: 214 136 108;
@@ -169,6 +175,12 @@
     --cat-hoops: 178 88 26;
     --cat-xmas: 34 112 70;
     --cat-xmas-gold: 156 112 20;
+    --cat-money: 0 137 157;
+    --money-debt: #990f3d;
+    --money-cash: #00899d;
+    --money-warn: #a35c00;
+    --money-tide: #cfeceb;
+    --money-tide2: #b2e2e3;
     --cat-practice: 172 122 58;
     --cat-practice-root: 188 116 44;
     --cat-practice-chord: 164 92 68;
@@ -293,6 +305,12 @@
       --cat-hoops: 178 88 26;
       --cat-xmas: 34 112 70;
       --cat-xmas-gold: 156 112 20;
+      --cat-money: 0 137 157;
+      --money-debt: #990f3d;
+      --money-cash: #00899d;
+      --money-warn: #a35c00;
+      --money-tide: #cfeceb;
+      --money-tide2: #b2e2e3;
       --cat-practice: 172 122 58;
       --cat-practice-root: 188 116 44;
       --cat-practice-chord: 164 92 68;

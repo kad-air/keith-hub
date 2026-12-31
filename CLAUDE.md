@@ -51,6 +51,9 @@ npm run check:hoops:partial-schedule  # Partial-schedule gate: a 1,200-game slat
                                  #   (`partial_schedule`) is accepted, 20 damage patterns refused for their named reason,
                                  #   the exact-1,230 rule still holds without the token, the real importer stores the
                                  #   status and ignores the fields without the token (same)
+npm run check:money              # Money read-model, privacy, live-merge, Monarch pure allowlist, and client-purity gate (same)
+npm run check:money:mobile       # Money fits on a phone: all 8 /money/* pages at 375px and 430px in installed Chrome
+                                 #   (needs a running server; NOT in prebuild)
 npm run check:tracking-hidden    # Tracking section stays hidden (needs a running server; NOT in prebuild)
 npm run check:hoops:mobile       # Hoops still fits on a phone: every hoops page at 375px and 430px in the
                                  #   installed Chrome (needs a running server; NOT in prebuild)
@@ -2512,6 +2515,7 @@ The login/logout `POST` handlers (`app/api/auth/{login,logout}/route.ts`) must r
 - `JOBS_INGEST_SECRET` — shared secret the Mac Mini job collector signs its requests with (see "Jobs";
   the Mini's copy is `~/.config/keith-hub-jobs/env`). Generate with `openssl rand -hex 32`.
   **Unset = `/api/jobs/ingest` and `/api/jobs/collector/config` refuse every request** (fail CLOSED).
+- `MONEY_IMPORT_TOKEN` — bearer token the Mac Mini uses to `POST /api/money/import` (gzipped, sanitized `dashboard.json` with raw Monarch account IDs replaced by SHA-256 `id_hash`). Generate with `openssl rand -hex 32`. **Unset = the route refuses every request** (fail CLOSED, same convention as `HOOPS_IMPORT_TOKEN`). Never behind `op` on the Mini side.
 - `HOOPS_IMPORT_TOKEN` — bearer token the Mac Mini uses to `POST /api/hoops/import` (kad-air/keith-hub#73). Generate with `openssl rand -hex 32`. **Unset = the route refuses every request** — the opposite of `FEED_PASSWORD`'s unset behavior, deliberately (see "Hoops" above). Never behind `op` on the Mini side.
 - `BOOKS_API_KEY` — device credential for `/opds/{key}/…` and `/kosync/{key}/…` (Books section).
   Generate with `openssl rand -hex 32`. **Unset = both endpoint families refuse every request**
@@ -2544,6 +2548,16 @@ The login/logout `POST` handlers (`app/api/auth/{login,logout}/route.ts`) must r
 - `VAPID_PUBLIC_KEY` — Web Push VAPID public key (also exposed client-side as `NEXT_PUBLIC_VAPID_PUBLIC_KEY`)
 - `VAPID_PRIVATE_KEY` — Web Push VAPID private key
 - `VAPID_SUBJECT` — `mailto:` URI for VAPID identification
+
+## Money section (`/money/*`)
+
+Native Next.js port of the `~/Code/money` household debt-paydown dashboard (8 pages: Overview, Calendar, Days, Plan, Cushion, Stock, Ahead, How).
+
+- **Storage & auth:** Single row (`id = 1`) in SQLite table `money_model`. `POST /api/money/import` is exempted from cookie auth in `middleware.ts` and protected by fail-closed timing-safe `MONEY_IMPORT_TOKEN`. All other `/api/money/*` routes sit behind `FEED_PASSWORD` (`hub-auth`).
+- **Privacy boundary:** Only derived nicknames and dollar figures are stored on Railway; raw transactions, statements, account numbers, and raw Monarch account IDs stay on the Mac. `scripts/push_hub.py` hashes Monarch IDs to SHA-256 `id_hash` before upload, and `lib/money/validate.ts` rejects payloads containing account-number patterns or raw ID keys.
+- **Live Monarch balances:** Server-side OAuth 2.0 DCR + PKCE (`S256`) + `mcp:read` only against `https://api.monarch.com/mcp`, stored in the `kv` table. `lib/money/monarchPure.ts` enforces a 2-tool allowlist (`GetAccounts`, `GetConnectionHealth`). `lib/money/liveMerge.ts` hashes live account IDs on the fly to join by `id_hash` and caches responses for 5 minutes.
+- **NTRA quote:** `GET /api/money/quote` (`lib/money/quote.ts`) fetches Yahoo Finance (fallback Stooq) with a 60s cache for the Stock page Reset button.
+- **Purity & gates:** `lib/money/view.ts` imports only `./types.ts` (client-safe). `npm run check:money` (in `prebuild`) checks schema, leak guards, live merge, pure Monarch allowlist, and synthetic `money-fixture/dashboard.json`.
 
 ## Git auth
 The repo pushes via HTTPS with a PAT stored in `~/.git-credentials`. Check the `<old>..<new>  main -> main` line to confirm the push actually happened — macOS Keychain helpers may print a benign `failed to store: -25308` warning that is NOT a push failure.

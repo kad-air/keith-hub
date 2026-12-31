@@ -99,6 +99,18 @@ export function getDb(): Database.Database {
       value TEXT NOT NULL
     );
 
+    -- Money forecast (/money): latest validated read model pushed from the Mac
+    -- Mini via POST /api/money/import. Holds derived figures only — raw Monarch
+    -- account ids are replaced with SHA-256 id_hash before push. See lib/money/.
+    CREATE TABLE IF NOT EXISTS money_model (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      as_of TEXT NOT NULL,
+      generated_at TEXT NOT NULL,
+      content_hash TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      pushed_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS comic_state (
       issue_id TEXT PRIMARY KEY,
       read_at TEXT NOT NULL
