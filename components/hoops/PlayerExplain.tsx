@@ -37,6 +37,13 @@ export const STAT_COPY: Record<string, { label: string; unit: string }> = {
   dreb_uncontest: { label: "Uncontested def. boards", unit: "dreb / 36" },
   rim_fga: { label: "Rim shots defended", unit: "dfga / 36" },
   rim_stop: { label: "Rim stops", unit: "stops / 36" },
+  defl_extra: { label: "Extra deflections", unit: "defl vs avg / 36" },
+  charges_drawn: { label: "Charges drawn", unit: "chg vs avg / 36" },
+  def_boxouts: { label: "Defensive box-outs", unit: "box-outs vs avg / 36" },
+  contested_3pt: { label: "Contested threes", unit: "3PA cont. vs avg / 36" },
+  nonrim_2pt_stop: { label: "Paint & mid stops", unit: "stops vs avg / 36" },
+  rim_deterred: { label: "Rim attempts deterred", unit: "rim FGA saved / 36" },
+  matchup_diff: { label: "Matchup difficulty", unit: "opp load vs avg" },
   // Arrived with the group-interacted wage sheet (issue #70 round 2).
   mpg: { label: "Playing time", unit: "min / game" },
   ast_potential_extra: { label: "Potential assists", unit: "extra ast / 36" },
