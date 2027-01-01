@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import HoopsNav from "@/components/hoops/HoopsNav";
 import PlayersClient from "@/components/hoops/PlayersClient";
-import { defaultSortFor, isPlayerSort } from "@/lib/hoops/playervalue";
+import { defaultSortFor, normalizePlayerSort } from "@/lib/hoops/playervalue";
 import { getAllPlayers, getHoopsMeta, getResultsWindow, getTeamRows } from "@/lib/hoops/queries";
 
 export const dynamic = "force-dynamic";
@@ -18,12 +18,7 @@ export default function HoopsPlayersPage({
   const meta = getHoopsMeta();
   const tris = getTeamRows().map((t) => t.tri);
 
-  // An explicit ?sort= always wins; absent one, default to "value" when the
-  // bundle actually carries value_pg reads, "net" otherwise — see
-  // defaultSortFor's own docstring.
-  const initialSort = isPlayerSort(searchParams.sort) ? searchParams.sort : defaultSortFor(rows);
-  // A ?team= naming a franchise this bundle doesn't carry falls back to the
-  // whole league rather than rendering an empty ranking.
+  const initialSort = normalizePlayerSort(searchParams.sort) ?? defaultSortFor(rows);
   const wanted = searchParams.team?.toUpperCase();
   const initialTeam = wanted && tris.includes(wanted) ? wanted : null;
 

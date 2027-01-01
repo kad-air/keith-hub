@@ -37,7 +37,7 @@ export const SUPPORTED_PRICING_VERSION = 3;
  * Bump whenever a new column is added to the hoops read-model tables so a
  * same-hash re-import/re-push runs once to backfill the new column.
  */
-export const RECEIVER_SCHEMA_VERSION = 11;
+export const RECEIVER_SCHEMA_VERSION = 12;
 
 /**
  * Every feature token this receiver implements. 🔴 The spelling is a

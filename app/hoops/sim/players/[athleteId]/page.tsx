@@ -6,7 +6,12 @@ import type { PickOption } from "@/components/hoops/ComparePicker";
 import HoopsNav from "@/components/hoops/HoopsNav";
 import NotesDrawer from "@/components/hoops/NotesDrawer";
 import { PlayerExplainBlock } from "@/components/hoops/PlayerExplain";
-import { rankPlayers, replacementLevelsOf, stackDisplay } from "@/lib/hoops/playervalue";
+import {
+  rankPlayers,
+  replacementLevelsOf,
+  seasonLabelFromStartYear,
+  stackDisplay,
+} from "@/lib/hoops/playervalue";
 import {
   getAllPlayers,
   getExplainModel,
@@ -23,11 +28,6 @@ export function generateMetadata({ params }: { params: { athleteId: string } }):
   return { title: p ? `${p.name} — Hoops` : "Hoops · Player — hub" };
 }
 
-/**
- * One player: his rating, and HOW the model came to it. The ledger and the
- * itemised wage sheet come straight off the bundle's explain block; the
- * league ranks are computed here over the same rows /hoops/sim/players ranks.
- */
 export default function HoopsPlayerPage({ params }: { params: { athleteId: string } }) {
   const id = Number(params.athleteId);
   if (!Number.isInteger(id)) notFound();
@@ -38,35 +38,27 @@ export default function HoopsPlayerPage({ params }: { params: { athleteId: strin
   const model = getExplainModel();
   const all = getAllPlayers();
   const floor = meta.rotationFloorMinutes;
-  const rankOf = (sort: "value" | "off" | "def" | "net"): { rank: number; of: number } => {
-    const ranked = rankPlayers(all, sort, floor);
+  const levels = replacementLevelsOf(meta.replacementPer36, meta.replacementTiltPer36);
+  const hasReplacementScale = levels != null;
+
+  const rankOf = (sort: "overall" | "off" | "def"): { rank: number; of: number } => {
+    const ranked = rankPlayers(all, sort, floor, levels);
     const me = ranked.find((r) => r.athlete_id === id);
     return { rank: me?.rank ?? 0, of: ranked.filter((r) => r.rank > 0).length };
   };
-  const rValue = rankOf("value");
-  // Offence/defence ranks on the STACK rating's own halves — the rating this
-  // page explains — never on the older flagship split the ranking's Off/Def
-  // sorts use (Jokić reads defence #89 on that one and +1.67 here; the two
-  // are different models, and a page must not rank one by the other).
-  const stackRank = (key: "stack_off_per36" | "stack_def_per36"): { rank: number; of: number } => {
-    const vals = all.filter((r) => r[key] != null).map((r) => r[key] as number);
-    const mine = p[key];
-    if (mine == null) return { rank: 0, of: vals.length };
-    return { rank: 1 + vals.filter((v) => v > mine).length, of: vals.length };
-  };
-  const rOff = stackRank("stack_off_per36");
-  const rDef = stackRank("stack_def_per36");
+  const rOverall = rankOf("overall");
+  const rOff = rankOf("off");
+  const rDef = rankOf("def");
 
-  // Issue #70 F5 round 2 (owner decision 2026-09-04: "one scale on every
-  // player surface" — a replacement-level player reads 0.00 everywhere a
-  // player's LEVEL is shown, off/def included). Null on a bundle that
-  // predates `replacement_tilt_per36`: every value below then falls back to
-  // the OLD average-zero rendering unchanged, never a half-shifted page.
-  const levels = replacementLevelsOf(meta.replacementPer36, meta.replacementTiltPer36);
-  const hasReplacementScale = levels != null;
   const { net, off, def, valuePg } = stackDisplay(p, levels);
+  const m = p.mvp;
   const gr = p.game_rates;
-  // The whole league, three fields each, for the "Compare with…" select.
+  const seasonLabel = meta.mvpMeta
+    ? seasonLabelFromStartYear(meta.mvpMeta.season_start_year)
+    : meta.seasonStartYear
+      ? seasonLabelFromStartYear(meta.seasonStartYear)
+      : "Current";
+
   const compareOptions: PickOption[] = all.map((r) => ({
     athlete_id: r.athlete_id,
     name: r.name,
@@ -93,9 +85,9 @@ export default function HoopsPlayerPage({ params }: { params: { athleteId: strin
         </p>
         <h2 className="mt-1 font-display text-3xl text-cream">{p.name}</h2>
         <p className="mt-1 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
-          {rValue.rank > 0 ? `#${rValue.rank} of ${rValue.of} by Value/G` : "unranked"}
-          {rOff.rank > 0 && ` · offense #${rOff.rank}`}
-          {rDef.rank > 0 && ` · defense #${rDef.rank}`}
+          {rOverall.rank > 0 ? `#${rOverall.rank} of ${rOverall.of} Overall` : "0 GP this season"}
+          {rOff.rank > 0 && ` · Offense #${rOff.rank}`}
+          {rDef.rank > 0 && ` · Defense #${rDef.rank}`}
         </p>
         <p className="mt-2 font-mono text-kicker uppercase tracking-kicker">
           <Link href={`/hoops/scores/players/${id}`} className="text-cat-hoops hover:text-cream">
@@ -105,48 +97,72 @@ export default function HoopsPlayerPage({ params }: { params: { athleteId: strin
         <CompareWithPicker options={compareOptions} self={id} />
       </header>
 
-      <dl className="mt-5 grid grid-cols-3 gap-2 border-y border-rule/60 py-3">
-        <Stat
-          label="Value / game"
-          value={valuePg != null ? fmtSigned(valuePg, 2) : "—"}
-          sub={hasReplacementScale ? "vs replacement" : "margin vs average"}
-        />
-        <Stat
-          label="Rate / 36"
-          value={net != null ? fmtSigned(net, 2) : "—"}
-          sub={off != null && def != null ? `${fmtSigned(off, 1)} off · ${fmtSigned(def, 1)} def` : "no rating"}
-        />
-        <Stat
-          label="Expected min"
-          value={(p.expected_minutes ?? p.minutes).toFixed(1)}
-          sub={p.evidence ?? ""}
-        />
-      </dl>
+      {m && (
+        <section className="mt-5">
+          <p className="font-mono text-kicker uppercase tracking-kicker text-cat-hoops">
+            {seasonLabel} Season Value
+          </p>
+          <dl className="mt-1.5 grid grid-cols-3 gap-2 border-y border-rule/60 py-3">
+            <Stat
+              label="Overall / Team G"
+              value={fmtSigned(m.overall, 2)}
+              sub={`${fmtSigned(m.off, 2)} off · ${fmtSigned(m.def, 2)} def`}
+            />
+            <Stat
+              label="Wins added"
+              value={fmtSigned(m.wins_added, 1)}
+              sub={`${m.gp}/${m.team_gp} GP · ${m.mpg.toFixed(1)} mpg`}
+            />
+            <Stat
+              label="Season line"
+              value={`${m.ppg.toFixed(1)}/${m.rpg.toFixed(1)}/${m.apg.toFixed(1)}`}
+              sub={`${m.ts_pct.toFixed(1)}% TS · ${m.team_w}–${m.team_l}`}
+            />
+          </dl>
+        </section>
+      )}
+
+      <section className="mt-5">
+        <p className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
+          Multi-Year Predictive Rating
+        </p>
+        <dl className="mt-1.5 grid grid-cols-3 gap-2 border-y border-rule/60 py-3">
+          <Stat
+            label="Active val / G"
+            value={valuePg != null ? fmtSigned(valuePg, 2) : "—"}
+            sub={hasReplacementScale ? "vs replacement" : "margin vs average"}
+          />
+          <Stat
+            label="Rate / 36"
+            value={net != null ? fmtSigned(net, 2) : "—"}
+            sub={
+              off != null && def != null
+                ? `${fmtSigned(off, 1)} off · ${fmtSigned(def, 1)} def`
+                : "no rating"
+            }
+          />
+          <Stat
+            label="Expected min"
+            value={(p.expected_minutes ?? p.minutes).toFixed(1)}
+            sub={p.evidence ?? ""}
+          />
+        </dl>
+      </section>
       {levels && (
         <p className="mt-2 font-mono text-kicker text-cream-dimmer">
           0 = replacement ({fmtSigned(levels.net, 2)}/36 vs league avg)
         </p>
       )}
 
-      {gr && (
+      {gr && p.per36 && (
         <p className="mt-3 text-meta text-cream-dim">
-          <span className="font-mono">{gr.pts.toFixed(1)}</span> pts ·{" "}
-          <span className="font-mono">{gr.reb.toFixed(1)}</span> reb ·{" "}
-          <span className="font-mono">{gr.ast.toFixed(1)}</span> ast ({gr.gp} gp)
-          {p.per36 && (
-            <>
-              {" · per 36: "}
-              <span className="font-mono">{p.per36.fg3m.toFixed(1)}</span> 3PM,{" "}
-              <span className="font-mono">{p.per36.stl.toFixed(1)}</span> stl,{" "}
-              <span className="font-mono">{p.per36.blk.toFixed(1)}</span> blk,{" "}
-              <span className="font-mono">{p.per36.tov.toFixed(1)}</span> tov
-            </>
-          )}
+          Per 36: <span className="font-mono">{p.per36.fg3m.toFixed(1)}</span> 3PM ·{" "}
+          <span className="font-mono">{p.per36.stl.toFixed(1)}</span> stl ·{" "}
+          <span className="font-mono">{p.per36.blk.toFixed(1)}</span> blk ·{" "}
+          <span className="font-mono">{p.per36.tov.toFixed(1)}</span> tov
         </p>
       )}
-      {!gr && (
-        <p className="mt-3 text-meta text-cream-dimmer">No games this season.</p>
-      )}
+      {!m && !gr && <p className="mt-3 text-meta text-cream-dimmer">No games this season.</p>}
 
       {p.explain && net != null ? (
         <PlayerExplainBlock

@@ -62,6 +62,7 @@ function PlayerColumn({
   levels: ReplacementLevels | null;
 }) {
   const r = p.row;
+  const m = r.mvp;
   const { net, off, def, valuePg } = stackDisplay(r, levels);
   return (
     <div className="min-w-0">
@@ -79,14 +80,23 @@ function PlayerColumn({
         {p.rank.rank > 0 ? (
           <>
             #{p.rank.rank} of {p.rank.of}
-            <span className="block">by Value/G</span>
+            <span className="block">Overall</span>
           </>
         ) : (
-          "unranked"
+          "0 GP this season"
         )}
       </p>
       <dl className="mt-2 space-y-1.5">
-        <Cell label="Value / game" value={valuePg != null ? fmtSigned(valuePg, 2) : "—"} />
+        <Cell
+          label="Season / Team G"
+          value={m ? fmtSigned(m.overall, 2) : "—"}
+          sub={
+            m
+              ? `${fmtSigned(m.off, 1)} off · ${fmtSigned(m.def, 1)} def · ${fmtSigned(m.wins_added, 1)}W`
+              : undefined
+          }
+        />
+        <Cell label="Active val / G" value={valuePg != null ? fmtSigned(valuePg, 2) : "—"} />
         <Cell
           label="Rate / 36"
           value={net != null ? fmtSigned(net, 2) : "—"}
@@ -268,15 +278,14 @@ export default function PlayerCompare({
   const bRows = ledgerLines(be, model);
   const rows = pairRows(aRows, bRows);
 
-  const aItems = new Map((ae.box?.items ?? []).map((it) => [it.stat, it]));
-  const bItems = new Map((be.box?.items ?? []).map((it) => [it.stat, it]));
+  const aItems = new Map((ae.box?.items ?? []).map((it) => [`${it.side}:${it.stat}`, it]));
+  const bItems = new Map((be.box?.items ?? []).map((it) => [`${it.side}:${it.stat}`, it]));
   const allItems = [...(ae.box?.items ?? []), ...(be.box?.items ?? [])];
   const maxAbs = allItems.reduce((m, it) => Math.max(m, Math.abs(it.contrib)), 0);
   const statsOn = (side: "off" | "def"): string[] =>
-    Object.keys(STAT_COPY).filter((s) => {
-      const it = aItems.get(s) ?? bItems.get(s);
-      return it != null && it.side === side;
-    });
+    Object.keys(STAT_COPY).filter(
+      (s) => aItems.has(`${side}:${s}`) || bItems.has(`${side}:${s}`),
+    );
 
   const v = compareVerdict(
     { name: aShort, e: ae, valuePg: stackDisplay(a.row, levels).valuePg },
@@ -384,7 +393,7 @@ export default function PlayerCompare({
       {/* ── The wage sheet, paired ───────────────────────────────────── */}
       {maxAbs > 0 && (
         <section className="mt-8">
-          <h3 className="font-display text-lg text-cream">Box score breakdown</h3>
+          <h3 className="font-display text-lg text-cream">Box &amp; tracking breakdown</h3>
           <p className="mt-1 text-meta text-cream-dimmer">
             Per-36 rates vs league on a shared bar scale.
           </p>
@@ -403,7 +412,13 @@ export default function PlayerCompare({
           </p>
           <ol className="mt-1">
             {statsOn("off").map((s) => (
-              <ItemPair key={s} stat={s} a={aItems.get(s)} b={bItems.get(s)} maxAbs={maxAbs} />
+              <ItemPair
+                key={`off:${s}`}
+                stat={s}
+                a={aItems.get(`off:${s}`)}
+                b={bItems.get(`off:${s}`)}
+                maxAbs={maxAbs}
+              />
             ))}
           </ol>
           <p className="mt-3 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
@@ -411,7 +426,13 @@ export default function PlayerCompare({
           </p>
           <ol className="mt-1">
             {statsOn("def").map((s) => (
-              <ItemPair key={s} stat={s} a={aItems.get(s)} b={bItems.get(s)} maxAbs={maxAbs} />
+              <ItemPair
+                key={`def:${s}`}
+                stat={s}
+                a={aItems.get(`def:${s}`)}
+                b={bItems.get(`def:${s}`)}
+                maxAbs={maxAbs}
+              />
             ))}
           </ol>
         </section>

@@ -150,8 +150,8 @@ function writeBundle(db: Database.Database, bundle: HoopsBundle, meta: WriteMeta
           explain_model_json, nightly_league_typical_shift, replacement_tilt_per36,
           schedule_complete, schedule_n_pending, schedule_pending_from, schedule_pending_to,
           schedule_pending_why, schedule_season_start_year, nightly_movers_last_season_teams,
-          three_rate_league, receiver_schema_version)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          three_rate_league, mvp_meta_json, receiver_schema_version)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       bundle.params.parameter_set.param_version,
       meta.paramsBlobText,
@@ -200,6 +200,7 @@ function writeBundle(db: Database.Database, bundle: HoopsBundle, meta: WriteMeta
       // NULL on a bundle that predates it.
       bundle.teams.nightly_movers_last_season_teams ?? null,
       bundle.teams.three_rate_league ?? null,
+      bundle.players.mvp_meta ? JSON.stringify(bundle.players.mvp_meta) : null,
       RECEIVER_SCHEMA_VERSION,
     );
 
@@ -269,8 +270,8 @@ function writeBundle(db: Database.Database, bundle: HoopsBundle, meta: WriteMeta
           value_per36, value_off_per36, value_def_per36, game_rates, per36,
           stack_net_per36, stack_off_per36, stack_def_per36, expected_minutes, value_pg, evidence,
           value_per36_above_replacement, value_per_game_above_replacement,
-          explain_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          explain_json, mvp_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const p of playerRowsFromBundle(bundle.players)) {
       insPlayer.run(
@@ -295,6 +296,7 @@ function writeBundle(db: Database.Database, bundle: HoopsBundle, meta: WriteMeta
         p.value_per36_above_replacement,
         p.value_per_game_above_replacement,
         p.explain ? JSON.stringify(p.explain) : null,
+        p.mvp ? JSON.stringify(p.mvp) : null,
       );
     }
 

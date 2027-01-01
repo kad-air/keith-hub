@@ -242,7 +242,7 @@ export function ledgerLines(e: RawPlayerExplain, model: ExplainModel | null): Le
       label: `Mixed ${pct(e.weights.off)} history, ${pct(1 - e.weights.off)} box score`,
       sub:
         e.weights.def !== e.weights.off
-          ? `defence is mixed ${pct(e.weights.def)} / ${pct(1 - e.weights.def)}`
+          ? `defense is mixed ${pct(e.weights.def)} / ${pct(1 - e.weights.def)}`
           : undefined,
       off: mixed.off,
       def: mixed.def,
@@ -473,7 +473,7 @@ export function compareVerdict(a: CompareInput, b: CompareInput): CompareVerdict
   };
 }
 
-const SIDE_WORD: Record<Side, string> = { off: "on offence", def: "on defence" };
+const SIDE_WORD: Record<Side, string> = { off: "on offense", def: "on defense" };
 
 /**
  * The closing sentence, in basketball words. Every number in it comes off the

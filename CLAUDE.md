@@ -1618,6 +1618,21 @@ never pads with placeholders (a placeholder is a lie the matchup page would prin
 a date), so the contract gained a token instead. Receiver first, as always: this shipped before
 hoops-sim added the token to its list.
 
+#### Unified Season MVP ladder (`/hoops/sim/players`, `RECEIVER_SCHEMA_VERSION = 12`) — 2027-01-01
+
+`/hoops/sim/players` collapsed from four mixed-model tabs (`Value/G | Net | Offense | Defense`,
+which mixed multi-year expected-minutes projections with frozen per-36 rates) to **three unified
+tabs (`Overall | Offense | Defense`)** powered by `hoops.valuemodel`'s single-season MVP block
+(`mvp_json` on `hoops_players`, `mvp_meta_json` on `hoops_params`). Values are Points Added per
+Team Game above replacement (`round(off, 2) + round(def, 2) === overall`) plus cumulative
+`wins_added`, with preseason history fading linearly to 0% by 1,750 offensive possessions (~25
+games) and go-to scoring creation credited on Offense. Legacy `?sort=value` and `?sort=net` deep
+links resolve to `overall` via `normalizePlayerSort` (`lib/hoops/playervalue.ts`), while
+`/hoops/sim/teams/[tri]` continues ordering expected active rotations via `rankRosterByPredictive`
+and `/hoops/sim/players/[athleteId]` + `/compare` surface both current-season MVP value and the
+multi-year predictive `/36` breakdown (including tracking `dreb_contest`/`dreb_uncontest`/`rim_fga`/
+`rim_stop` items).
+
 **The contract.** Feature token **`partial_schedule`**, no new file (`feature_files` is unchanged;
 the discovery GET lists the token under `features`). When declared, `hoops_schedule.json` carries
 `complete`, `n_pending`, `pending_per_team` (exactly the 30 franchise keys, each an int ≥ 0) and

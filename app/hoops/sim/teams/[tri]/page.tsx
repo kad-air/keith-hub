@@ -21,7 +21,7 @@ import {
 import type { TeamFormGame, TeamMovers } from "@/lib/hoops/queries";
 import { whatMovedCopy } from "@/lib/hoops/movers";
 import type { Segment } from "@/lib/hoops/movers";
-import { rankPlayers, replacementLevelsOf } from "@/lib/hoops/playervalue";
+import { rankRosterByPredictive, replacementLevelsOf } from "@/lib/hoops/playervalue";
 import { MODE_COPY, fmtSigned, rankTeams, teamName } from "@/lib/hoops/rating";
 import type { RawNightlyMover } from "@/lib/hoops/types";
 
@@ -72,7 +72,7 @@ export default function HoopsTeamPage({
   // keep. rankPlayers applies the shift once, here — every row below just
   // reads its own (already-scaled) fields.
   const levels = replacementLevelsOf(meta.replacementPer36, meta.replacementTiltPer36);
-  const ranked = rankPlayers(roster, "value", null, levels);
+  const ranked = rankRosterByPredictive(roster, null, levels);
   const totalMinutes = roster.reduce((s, p) => s + (p.expected_minutes ?? p.minutes), 0);
   const hasReplacementScale = levels != null;
 
@@ -285,11 +285,11 @@ export default function HoopsTeamPage({
           {hasReplacementScale
             ? `0 = replacement level (${meta.replacementPer36.toFixed(2)}/36).`
             : `Replacement level is ${meta.replacementPer36.toFixed(2)}/36.`}{" "}
-          Same model as{" "}
+          Multi-year predictive value when active; season value to date is on{" "}
           <Link href="/hoops/sim/players" className="underline hover:text-cream-dim">
             Players
           </Link>
-          ; dashes indicate no rating on file.
+          .
         </p>
         {form.games.length > 0 && (
           <p>

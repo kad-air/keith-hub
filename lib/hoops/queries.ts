@@ -24,9 +24,11 @@ import type {
   PlayerRow,
   RankedTeam,
   RatingMode,
+  RawMvpMeta,
   RawParamsFile,
   RawPlayerExplain,
   RawPlayerGameRates,
+  RawPlayerMvp,
   RawPlayerPer36,
   TeamRow,
 } from "./types";
@@ -194,6 +196,7 @@ interface PlayerDbRow {
   value_per36_above_replacement?: number | null;
   value_per_game_above_replacement?: number | null;
   explain_json?: string | null;
+  mvp_json?: string | null;
 }
 
 /** `withExplain` is opt-in: the list reads leave it null on purpose (see
@@ -228,6 +231,7 @@ function hydratePlayer(r: PlayerDbRow, withExplain = false): PlayerRow {
     value_per_game_above_replacement: r.value_per_game_above_replacement ?? null,
     explain:
       withExplain && r.explain_json ? (JSON.parse(r.explain_json) as RawPlayerExplain) : null,
+    mvp: r.mvp_json ? (JSON.parse(r.mvp_json) as RawPlayerMvp) : null,
   };
 }
 
@@ -606,6 +610,8 @@ export interface HoopsMeta {
   /** The schedule file's own season (its `season_start_year`), null on a
    *  row from before it was stored. */
   seasonStartYear: number | null;
+  /** Unified single-season MVP ladder metadata, null on older bundles. */
+  mvpMeta: RawMvpMeta | null;
 }
 
 /**
@@ -629,7 +635,7 @@ export function getHoopsMeta(): HoopsMeta {
               hca_pts, replacement_per36, replacement_tilt_per36, value_as_of,
               schedule_complete, schedule_n_pending, schedule_pending_from,
               schedule_pending_to, schedule_pending_why, schedule_season_start_year,
-              three_rate_league
+              three_rate_league, mvp_meta_json
        FROM hoops_params WHERE id = 1`,
     )
     .get() as
@@ -650,6 +656,7 @@ export function getHoopsMeta(): HoopsMeta {
         schedule_pending_why: string | null;
         schedule_season_start_year: number | null;
         three_rate_league: number | null;
+        mvp_meta_json: string | null;
       }
     | undefined;
   if (!row) throw new Error("hoops_params is empty — the import did not run");
@@ -686,6 +693,7 @@ export function getHoopsMeta(): HoopsMeta {
     lines: count("hoops_lines"),
     schedule: scheduleStatusFromRow(row),
     seasonStartYear: row.schedule_season_start_year ?? null,
+    mvpMeta: row.mvp_meta_json ? (JSON.parse(row.mvp_meta_json) as RawMvpMeta) : null,
   };
 }
 
