@@ -62,7 +62,7 @@ export default function HoopsComparePage({
 
   // League ranks, computed before anything is picked — the same league ranking
   // /hoops/sim/players prints, never a re-rank of the two men on screen.
-  const ranked = rankPlayers(all, "value", meta.rotationFloorMinutes);
+  const ranked = rankPlayers(all, "overall", meta.rotationFloorMinutes, levels);
   const of = ranked.filter((r) => r.rank > 0).length;
   const rankOf = (id: number): { rank: number; of: number } => ({
     rank: ranked.find((r) => r.athlete_id === id)?.rank ?? 0,

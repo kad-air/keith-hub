@@ -347,6 +347,46 @@ export interface RawPlayer {
    * re-adds them on every build.
    */
   explain?: RawPlayerExplain | null;
+  /**
+   * Unified single-season MVP ladder block (`hoops.valuemodel.solve_season_mvp`).
+   * Points added per team game above replacement (`off + def === overall` rounded
+   * to 2 decimals) plus cumulative `wins_added`. Present for players with >= 1 GP
+   * in the current regular season; null/omitted for 0-GP players and older bundles.
+   */
+  mvp?: RawPlayerMvp | null;
+}
+
+export interface RawPlayerMvp {
+  off: number;
+  def: number;
+  overall: number;
+  wins_added: number;
+  gp: number;
+  team_gp: number;
+  mpg: number;
+  ppg: number;
+  rpg: number;
+  apg: number;
+  ts_pct: number;
+  n_poss: number;
+  preseason_wt: number;
+  goto_off: number;
+  off_per36: number;
+  def_per36: number;
+  team_w: number;
+  team_l: number;
+}
+
+export interface RawMvpMeta {
+  season_start_year: number;
+  as_of: string;
+  ramp_possessions: number;
+  lam_off: number;
+  lam_def: number;
+  replacement_off_per36: number;
+  replacement_def_per36: number;
+  replacement_net_per36: number;
+  avg_team_gp: number;
 }
 
 /** One side of the ball, in points per 36 minutes. */
@@ -478,6 +518,8 @@ export interface RawPlayersFile {
   players: RawPlayer[];
   /** Present only when the sender's explain sidecar existed at export time. */
   explain_model?: ExplainModel | null;
+  /** League-level metadata for the unified single-season MVP ladder. */
+  mvp_meta?: RawMvpMeta | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -731,4 +773,6 @@ export interface PlayerRow {
    *  getPlayer does, because ~530 itemised blocks would triple the payload of a
    *  page that shows none of them. */
   explain: RawPlayerExplain | null;
+  /** Unified single-season MVP value block; hydrated on both list and detail reads. */
+  mvp: RawPlayerMvp | null;
 }

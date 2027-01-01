@@ -1042,6 +1042,21 @@ export function getDb(): Database.Database {
     dbInstance.exec(`ALTER TABLE hoops_params ADD COLUMN three_rate_league REAL`);
   }
 
+  // UNIFIED SEASON MVP LADDER (RECEIVER_SCHEMA_VERSION = 12): per-player `mvp_json`
+  // and bundle-level `mvp_meta_json` from `hoops.valuemodel`.
+  const hoopsPlayerMvpCols = (
+    dbInstance.prepare(`PRAGMA table_info(hoops_players)`).all() as Array<{ name: string }>
+  ).map((c) => c.name);
+  if (!hoopsPlayerMvpCols.includes("mvp_json")) {
+    dbInstance.exec(`ALTER TABLE hoops_players ADD COLUMN mvp_json TEXT`);
+  }
+  const hoopsParamsMvpCols = (
+    dbInstance.prepare(`PRAGMA table_info(hoops_params)`).all() as Array<{ name: string }>
+  ).map((c) => c.name);
+  if (!hoopsParamsMvpCols.includes("mvp_meta_json")) {
+    dbInstance.exec(`ALTER TABLE hoops_params ADD COLUMN mvp_meta_json TEXT`);
+  }
+
   return dbInstance;
 }
 

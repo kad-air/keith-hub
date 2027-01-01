@@ -33,6 +33,10 @@ export const STAT_COPY: Record<string, { label: string; unit: string }> = {
   stl: { label: "Steals", unit: "stl / 36" },
   blk: { label: "Blocks", unit: "blk / 36" },
   dreb: { label: "Defensive boards", unit: "dreb / 36" },
+  dreb_contest: { label: "Contested def. boards", unit: "dreb / 36" },
+  dreb_uncontest: { label: "Uncontested def. boards", unit: "dreb / 36" },
+  rim_fga: { label: "Rim shots defended", unit: "dfga / 36" },
+  rim_stop: { label: "Rim stops", unit: "stops / 36" },
   // Arrived with the group-interacted wage sheet (issue #70 round 2).
   mpg: { label: "Playing time", unit: "min / game" },
   ast_potential_extra: { label: "Potential assists", unit: "extra ast / 36" },
@@ -212,10 +216,10 @@ export function PlayerExplainBlock({
         </ol>
       </section>
 
-      {/* ── 3. Box score breakdown ────────────────────────────────────── */}
+      {/* ── 3. Box & tracking breakdown ──────────────────────────────── */}
       {e.box && items.length > 0 && (
         <section className="mt-8">
-          <h3 className="font-display text-lg text-cream">Box score breakdown</h3>
+          <h3 className="font-display text-lg text-cream">Box &amp; tracking breakdown</h3>
           <p className="mt-1 text-meta text-cream-dimmer">
             Per-36 rates vs. league, priced by {groupPriced ? "position group" : "league"} weights.
           </p>
@@ -224,7 +228,7 @@ export function PlayerExplainBlock({
           </p>
           <ol className="mt-1">
             {offItems.map((it) => (
-              <ItemRow key={it.stat} item={it} maxAbs={maxAbs} />
+              <ItemRow key={`${it.side}:${it.stat}`} item={it} maxAbs={maxAbs} />
             ))}
           </ol>
           <p className="mt-3 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
@@ -232,7 +236,7 @@ export function PlayerExplainBlock({
           </p>
           <ol className="mt-1">
             {defItems.map((it) => (
-              <ItemRow key={it.stat} item={it} maxAbs={maxAbs} />
+              <ItemRow key={`${it.side}:${it.stat}`} item={it} maxAbs={maxAbs} />
             ))}
           </ol>
         </section>

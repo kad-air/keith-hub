@@ -1,93 +1,56 @@
 // Pure player-value helpers — no fs, no SQLite, no server-only imports.
 //
-// Separate from queries.ts for exactly the reason rating.ts is: /hoops/sim/players
-// re-sorts and re-filters every rostered player (~530) on a phone, and there is
-// no reason to ask the server for a re-sort of numbers it already sent.
+// Separate from queries.ts for the same reason rating.ts is: /hoops/sim/players
+// re-sorts and re-filters every rostered player (~540) on the client without a
+// server round trip.
 //
 // ───────────────────────────────────────────────────────────────────────────
-// 🔴 THE SIGN CONVENTION HERE IS THE OPPOSITE OF rating.ts's. Read this before
-// touching a plus or a minus in this file.
+// 🔴 PLAYER SIGN CONVENTION (opposite of rating.ts team ratings):
 //
-//   TEAMS   (rating.ts `netOf`):  net = off − def.
-//           A positive `def` means points ALLOWED above league average, so a
-//           good defence reads NEGATIVE.
+//   TEAMS   (rating.ts `netOf`):  net = off − def  (positive def = points allowed)
+//   PLAYERS (`netOf` below):      net = off + def  (positive def = points saved)
 //
-//   PLAYERS (`netOf` below):      net = off + def.
-//           A positive `def` means points PREVENTED, so a good defender reads
-//           POSITIVE.
-//
-// Both come straight from hoops-sim and both are right there. A team rating is
-// one strength split symmetrically (`off = +strength/2, def = −strength/2`),
-// so recombining it subtracts. A player's value is a genuine split RAPM — two
-// separate contributions that ADD to his net value.
-//
-// This is measured, not assumed. Over the committed bundle, `off + def`
-// reconciles to `value_per36` on every player carrying a split, to four
-// decimals; `off − def` reconciles on none of them. Rudy Gobert — four-time
-// Defensive Player of the Year — reads def +4.08 against off −0.77, and Trae
-// Young reads off +4.28 against def −3.00, which is the right way round for
-// both men. scripts/check-hoops-players.ts re-measures all of that every build
-// AND asserts the minus form still fails, so "fixing" this to match the team
-// convention breaks the build instead of silently inverting every defender.
+// On both the single-season MVP ladder (`mvp.off + mvp.def === mvp.overall`,
+// exact to 2 decimals) and the multi-year predictive rating (`value_off_per36 +
+// value_def_per36 === value_per36`), a player's offense and defense ADD.
+// scripts/check-hoops-players.ts verifies the additive identity and falsifies
+// the minus form on every build.
 // ───────────────────────────────────────────────────────────────────────────
-//
-// 🔴 SCOPE. These two numbers are for DISPLAY only. The wire contract this
-// bundle arrives under declares `symmetric_off_def`, and the exporter ships its
-// own note saying so: "value_off_per36/value_def_per36 are UNUSED while
-// contract.features declares symmetric_off_def … Pricing today uses value_per36
-// (net) only: off=net/2, def=-net/2." So lib/hoops/pricing.ts and
-// lib/hoops/boxscore.ts must keep pricing off the NET, and only a v2
-// `split_off_def` feature flip on BOTH sides changes that. The build gate
-// asserts neither module has learned these field names.
 
-import type { PlayerRow, RawPlayer, RawPlayersFile } from "./types.ts";
+import type { PlayerRow, RawPlayer, RawPlayerMvp, RawPlayersFile } from "./types.ts";
 
-export type PlayerSort = "net" | "off" | "def" | "value";
+export type PlayerSort = "overall" | "off" | "def";
 
-export const PLAYER_SORTS: PlayerSort[] = ["value", "net", "off", "def"];
+export const PLAYER_SORTS: PlayerSort[] = ["overall", "off", "def"];
+
+export const DEFAULT_PLAYER_SORT: PlayerSort = "overall";
 
 export function isPlayerSort(v: string | null | undefined): v is PlayerSort {
   return !!v && (PLAYER_SORTS as string[]).includes(v);
 }
 
-/** The ultimate fallback when a bundle carries no `value_pg` at all. See
- *  `defaultSortFor` for the coverage-aware default the page actually uses. */
-export const DEFAULT_PLAYER_SORT: PlayerSort = "net";
-
 /**
- * The sort the page should open on, absent an explicit `?sort=`.
- *
- * `value` (points of team margin per game — the stack rating times expected
- * minutes) is the more useful ranking whenever the bundle carries it, because
- * it is what a roster decision actually turns on; `net` (a rate) stays the
- * fallback for a bundle that predates the stack rating. Coverage-gated the
- * same way `hasSplit` gates the off/def sorts in PlayersClient — an explicit
- * `?sort=` from the URL always wins over this, this only fills in when none
- * was given.
+ * Normalize `?sort=` query parameters, accepting legacy `value` and `net`
+ * bookmarks as aliases for `overall`.
  */
-export function defaultSortFor(rows: PlayerRow[]): PlayerSort {
-  return rows.some((r) => r.value_pg != null) ? "value" : DEFAULT_PLAYER_SORT;
+export function normalizePlayerSort(v: string | null | undefined): PlayerSort | null {
+  if (!v) return null;
+  if (v === "overall" || v === "value" || v === "net") return "overall";
+  if (v === "off" || v === "def") return v;
+  return null;
 }
 
-/** A player's net value per 36 minutes = his offence plus his defence. */
+export function defaultSortFor(_rows: PlayerRow[]): PlayerSort {
+  return DEFAULT_PLAYER_SORT;
+}
+
+/** A player's net value = his offense plus his defense. */
 export function netOf(off: number, def: number): number {
   return off + def;
 }
 
 // ───────────────────────────────────────────────────────────────────────────
-// REPLACEMENT-ZERO, round 2 (issue #70 F5, owner decision 2026-09-04: "one
-// scale on every player surface" — a replacement-level player must read
-// 0.00 everywhere a player's LEVEL is shown, not just the two headline
-// fields the first round added). ONE helper does the shift; every surface
-// that shows a player's level calls it, never a second implementation.
-//
-// A replacement-level player has his OWN off/def split, exactly like any
-// other player's: `hoops-sim`'s own `off = (net + tilt) / 2, def = (net -
-// tilt) / 2` (rosterratings.py, the SPLIT team-pricing section — the same
-// formula that reconstructs any unknown player's off/def from his net and
-// his lean). `replacement_tilt_per36` is that lean for a replacement-level
-// player specifically. off_repl + def_repl == replacement_per36 EXACTLY
-// (proven by the formula, asserted live in check-hoops-explain.ts).
+// REPLACEMENT-ZERO SCALE (multi-year predictive `/36` display helper)
 // ───────────────────────────────────────────────────────────────────────────
 
 export interface ReplacementLevels {
@@ -97,11 +60,9 @@ export interface ReplacementLevels {
 }
 
 /**
- * The three replacement levels this bundle implies, or null when the bundle
- * predates `replacement_tilt_per36` — callers MUST treat null as "cannot
- * shift, render the old way," never guess a tilt of 0 (a real basketball
- * claim: 0 would say a replacement player has no offence/defence lean at
- * all, which is not measured, just unavailable here).
+ * Per-side replacement levels (`off + def === net`) from the bundle's
+ * `replacement_per36` and `replacement_tilt_per36`, or null on an older bundle
+ * that predates `replacement_tilt_per36`.
  */
 export function replacementLevelsOf(
   replacementPer36: number,
@@ -116,17 +77,8 @@ export function replacementLevelsOf(
 }
 
 /**
- * Shift a per-36 LEVEL onto the "0 = replacement player" scale. `side`
- * selects which of the three replacement levels to subtract.
- *
- * 🔴 LEVELS ONLY, NEVER DELTAS. A level is a player's standing rate (his box
- * score's worth, his plus-minus history, his rating) — subtracting a
- * constant from it is the whole point. A delta is a DIFFERENCE that already
- * has no reference point (aging's year-older offset, what the tape moved him
- * by, a wage-sheet item's contrib) — passing one through this function would
- * subtract a level from a difference, a unit error. See
- * `lib/hoops/compare.ts`'s `shiftExplainToReplacement` for which of the
- * explain ledger's rows are which.
+ * Shift a per-36 LEVEL onto the `0 = replacement player` scale. Levels only,
+ * never deltas (see `lib/hoops/compare.ts` `shiftExplainToReplacement`).
  */
 export function toReplacementScale(
   side: "off" | "def" | "net",
@@ -144,17 +96,20 @@ export interface StackDisplay {
 }
 
 /**
- * The stack rating's headline (Rate/36, off/def, Value/game) for ONE player
- * row, on whichever scale is live — used by the player detail page AND the
- * side-by-side comparison, so the two can never quote different numbers for
- * the same man. `levels` null (an older bundle) reproduces the exact
- * pre-issue-#70-F5 numbers, including the exact shipped `value_pg` rather
- * than a re-derived one.
+ * Multi-year predictive rating headline (Rate/36, Off/Def, Value/game when
+ * active) for one player row, shared by `/hoops/sim/players/[athleteId]` and
+ * `/hoops/sim/players/compare`.
  */
 export function stackDisplay(
   r: Pick<
     PlayerRow,
-    "stack_net_per36" | "stack_off_per36" | "stack_def_per36" | "value_per36" | "value_pg" | "expected_minutes" | "minutes"
+    | "stack_net_per36"
+    | "stack_off_per36"
+    | "stack_def_per36"
+    | "value_per36"
+    | "value_pg"
+    | "expected_minutes"
+    | "minutes"
   >,
   levels: ReplacementLevels | null,
 ): StackDisplay {
@@ -178,97 +133,118 @@ export interface RankedPlayer {
   tri: string;
   name: string;
   minutes: number;
-  /** value_per36 — the net. Null for a player with no history to price. */
-  net: number | null;
+  /** Unified season MVP values (Points Added per Team Game above replacement,
+   *  where `overall === off + def` to 2 decimals). Falls back to predictive
+   *  values only on legacy bundles that carry no `mvp` block at all. */
+  overall: number | null;
   off: number | null;
   def: number | null;
+  winsAdded: number | null;
+  hasMvp: boolean;
+  mvp: RawPlayerMvp | null;
+  /** Current-season games & counting stats. */
+  gp: number | null;
+  teamGp: number | null;
+  teamW: number | null;
+  teamL: number | null;
+  mpg: number | null;
   ppg: number | null;
   rpg: number | null;
   apg: number | null;
-  gp: number | null;
-  /**
-   * `value_pg` — points of team margin per game (`stack_net_per36 *
-   * expected_minutes / 36`). Null for a bundle that predates the stack
-   * rating, or a player it has no read on.
-   *
-   * 🔴 The SCALE depends on whether `rankPlayers` was given `levels`: with
-   * levels, this (and `net`/`off`/`def`/`stackNet`/`stackOff`/`stackDef`
-   * below) already read ABOVE REPLACEMENT — a replacement-level player's own
-   * numbers come back exactly 0.00 — because `rankPlayers` shifts them once,
-   * at construction, via the SAME `toReplacementScale` every other surface
-   * uses.
-   *
-   * 🔴 UNLIKE the per-36 rates, the "value" (per-game) ORDER genuinely
-   * changes under the shift, and that is correct, not a bug: `value_pg =
-   * (net − replacement) × minutes / 36`, so subtracting the (negative)
-   * replacement level hands every player a bonus proportional to HIS OWN
-   * minutes — a heavy-minutes average starter gains far more than a
-   * lightly-used bench man with a hot rate. Measured on the real bundle:
-   * 440 of ~500 rankable players change rank once "value" is priced above
-   * replacement. This is exactly why real VORP re-ranks a per-minute rate
-   * stat substantially, and it is the whole point of pricing by MINUTES
-   * PLAYED, not a defect to guard against.
-   */
+  tsPct: number | null;
+  /** Multi-year predictive per-36 rates & active-game value (shifted onto
+   *  replacement scale when `levels` is supplied). */
+  net: number | null;
+  rateOff: number | null;
+  rateDef: number | null;
   valuePg: number | null;
-  /** hoops-sim's own expected-minutes-per-game input to `valuePg`. */
   expectedMinutes: number | null;
-  /** e.g. "27719 poss (7yr)" or "prior only" — what the stack rating rests on. */
   evidence: string | null;
-  /** The promoted 7-season stack rating, per-36 — same additive PLAYER sign
-   *  convention as `off`/`def`/`net`, but a SEPARATE model. See the note on
-   *  `valuePg` above for which scale this reads on. */
   stackNet: number | null;
   stackOff: number | null;
   stackDef: number | null;
-  /**
-   * League rank under the active sort, 1-based. 0 means UNRANKED — either no
-   * value estimate at all, or (under an off/def/value sort) no read to sort
-   * on.
-   *
-   * 🔴 This is a LEAGUE rank and it is computed before any filter runs, so
-   * narrowing to one team shows that team's players at their real league
-   * positions rather than renumbering them 1..15. The page is a league
-   * ranking; a filter is a lens on it, not a different ranking.
-   */
+  /** 1-based league rank under the active sort; 0 = unranked. */
   rank: number;
-  /** Below the bundle's own rotation floor — his rate rests on thin minutes. */
+  /** Below the bundle's rotation floor (`absorption_rotation_floor_minutes`). */
   thinMinutes: boolean;
 }
 
 function sortKey(p: RankedPlayer, sort: PlayerSort): number | null {
   if (sort === "off") return p.off;
   if (sort === "def") return p.def;
-  if (sort === "value") return p.valuePg;
-  return p.net;
+  return p.overall;
+}
+
+function buildRankedPlayer(
+  r: PlayerRow,
+  hasMvpBundle: boolean,
+  rotationFloorMinutes: number | null,
+  levels: ReplacementLevels | null,
+): RankedPlayer {
+  const shift = (side: "off" | "def" | "net", v: number | null): number | null =>
+    v == null || levels == null ? v : toReplacementScale(side, v, levels);
+
+  const stackNet = shift("net", r.stack_net_per36);
+  const stackOff = shift("off", r.stack_off_per36);
+  const stackDef = shift("def", r.stack_def_per36);
+  const rateNet = shift("net", r.value_per36);
+  const rateOff = shift("off", r.value_off_per36);
+  const rateDef = shift("def", r.value_def_per36);
+  const valuePg =
+    levels == null
+      ? r.value_pg
+      : stackNet != null && r.expected_minutes != null
+        ? (stackNet * r.expected_minutes) / 36
+        : null;
+
+  const m = r.mvp;
+  const overall = hasMvpBundle ? (m ? m.overall : null) : (valuePg ?? stackNet ?? rateNet);
+  const off = hasMvpBundle ? (m ? m.off : null) : (stackOff ?? rateOff);
+  const def = hasMvpBundle ? (m ? m.def : null) : (stackDef ?? rateDef);
+
+  return {
+    athlete_id: r.athlete_id,
+    tri: r.tri,
+    name: r.name,
+    minutes: r.minutes,
+    overall,
+    off,
+    def,
+    winsAdded: m ? m.wins_added : null,
+    hasMvp: m != null,
+    mvp: m,
+    gp: m ? m.gp : (r.game_rates?.gp ?? null),
+    teamGp: m ? m.team_gp : null,
+    teamW: m ? m.team_w : null,
+    teamL: m ? m.team_l : null,
+    mpg: m ? m.mpg : null,
+    ppg: m ? m.ppg : (r.game_rates?.pts ?? null),
+    rpg: m ? m.rpg : (r.game_rates?.reb ?? null),
+    apg: m ? m.apg : (r.game_rates?.ast ?? null),
+    tsPct: m ? m.ts_pct : null,
+    net: rateNet,
+    rateOff,
+    rateDef,
+    valuePg,
+    expectedMinutes: r.expected_minutes,
+    evidence: r.evidence,
+    stackNet,
+    stackOff,
+    stackDef,
+    rank: 0,
+    thinMinutes: rotationFloorMinutes != null && r.minutes < rotationFloorMinutes,
+  };
 }
 
 /**
- * Rank every rostered player under one sort.
+ * Rank every rostered player under one of the three unified sorts
+ * (`overall | off | def`).
  *
- * Returns ALL of them: the rankable ones first, in descending order of the
- * sort key with dense ranks 1..n, then the unrankable ones (rank 0) by
- * minutes. Nobody is dropped — a player the model cannot price is a fact about
- * the model, and hiding him would make the roster counts stop matching
- * /hoops/sim/teams.
- *
- * `rotationFloorMinutes` is the bundle's own `absorption_rotation_floor_minutes`
- * constant, passed in rather than hardcoded (null = the bundle didn't carry it,
- * in which case nobody is flagged).
- *
- * `levels` (default null = the pre-issue-#70-F5 behaviour, bit-identical):
- * when supplied, every LEVEL field on the returned `RankedPlayer`s
- * (`net`/`off`/`def`/`stackNet`/`stackOff`/`stackDef`/`valuePg`) is shifted
- * onto the replacement scale ONCE, here, via `toReplacementScale` — so every
- * caller downstream (a sort, a display, a league rank) reads ONE consistent
- * number instead of each re-deriving its own.
- *
- * 🔴 Ordering is unaffected ONLY for the three per-36 RATE sorts
- * (`net`/`off`/`def`): subtracting the same constant from every player's
- * rate can never swap who is ahead of whom. The "value" (per-game) sort is
- * NOT invariant — see `RankedPlayer.valuePg`'s own doc comment for why that
- * is correct, not a bug (minutes-weighted, so a shift changes who benefits
- * most). Either way, `rankPlayers` re-ranks fresh under whichever `sort` is
- * passed, so this never produces a stale order for "value".
+ * When the bundle carries `mvp` blocks, all three tabs rank on the current
+ * season's unified MVP model (Points Added per Team Game above replacement,
+ * `overall === off + def` to 2 decimals); players with 0 GP this season carry
+ * `mvp: null` and sit unranked (`rank = 0`) at the tail. On legacy bundles
+ * without `mvp`, falls back seamlessly to replacement-shifted predictive values.
  */
 export function rankPlayers(
   rows: PlayerRow[],
@@ -276,54 +252,18 @@ export function rankPlayers(
   rotationFloorMinutes: number | null,
   levels: ReplacementLevels | null = null,
 ): RankedPlayer[] {
-  const shift = (side: "off" | "def" | "net", v: number | null): number | null =>
-    v == null || levels == null ? v : toReplacementScale(side, v, levels);
-
-  const all: RankedPlayer[] = rows.map((r) => {
-    const stackNet = shift("net", r.stack_net_per36);
-    return {
-      athlete_id: r.athlete_id,
-      tri: r.tri,
-      name: r.name,
-      minutes: r.minutes,
-      net: shift("net", r.value_per36),
-      off: shift("off", r.value_off_per36),
-      def: shift("def", r.value_def_per36),
-      ppg: r.game_rates?.pts ?? null,
-      rpg: r.game_rates?.reb ?? null,
-      apg: r.game_rates?.ast ?? null,
-      gp: r.game_rates?.gp ?? null,
-      // 🔴 Bit-identical to before when `levels` is null: the exact SHIPPED
-      // `r.value_pg`, never re-derived. Only when actually shifting do we
-      // recompute — from the (just-shifted) stackNet and the same minutes/36
-      // arithmetic value_pg has always used — because there is no shipped
-      // "value_pg above replacement, on this exact scale" field to read for
-      // an arbitrary shift; this keeps it GUARANTEED consistent with
-      // stackNet above rather than inventing a second source for one fact.
-      valuePg:
-        levels == null
-          ? r.value_pg
-          : stackNet != null && r.expected_minutes != null
-            ? (stackNet * r.expected_minutes) / 36
-            : null,
-      expectedMinutes: r.expected_minutes,
-      evidence: r.evidence,
-      stackNet,
-      stackOff: shift("off", r.stack_off_per36),
-      stackDef: shift("def", r.stack_def_per36),
-      rank: 0,
-      thinMinutes: rotationFloorMinutes != null && r.minutes < rotationFloorMinutes,
-    };
-  });
+  const hasMvpBundle = rows.some((r) => r.mvp != null);
+  const all = rows.map((r) => buildRankedPlayer(r, hasMvpBundle, rotationFloorMinutes, levels));
 
   const rankable = all.filter((p) => sortKey(p, sort) != null);
   const unrankable = all.filter((p) => sortKey(p, sort) == null);
 
   rankable.sort((a, b) => {
     const d = (sortKey(b, sort) as number) - (sortKey(a, sort) as number);
-    // Ties broken by minutes then name so the order is total and stable —
-    // two players on the same rounded value must not swap between renders.
     if (d !== 0) return d;
+    if ((b.winsAdded ?? -Infinity) !== (a.winsAdded ?? -Infinity)) {
+      return (b.winsAdded ?? -Infinity) - (a.winsAdded ?? -Infinity);
+    }
     if (b.minutes !== a.minutes) return b.minutes - a.minutes;
     return a.name.localeCompare(b.name);
   });
@@ -336,6 +276,33 @@ export function rankPlayers(
   return [...rankable, ...unrankable];
 }
 
+/**
+ * Order a team's expected active roster by multi-year predictive `valuePg`
+ * (points per game when active above replacement), used on `/hoops/sim/teams/[tri]`.
+ */
+export function rankRosterByPredictive(
+  rows: PlayerRow[],
+  rotationFloorMinutes: number | null,
+  levels: ReplacementLevels | null = null,
+): RankedPlayer[] {
+  const hasMvpBundle = rows.some((r) => r.mvp != null);
+  const all = rows.map((r) => buildRankedPlayer(r, hasMvpBundle, rotationFloorMinutes, levels));
+  const priced = all.filter((p) => p.valuePg != null);
+  const unpriced = all.filter((p) => p.valuePg == null);
+
+  priced.sort((a, b) => {
+    const d = (b.valuePg as number) - (a.valuePg as number);
+    if (d !== 0) return d;
+    if (b.minutes !== a.minutes) return b.minutes - a.minutes;
+    return a.name.localeCompare(b.name);
+  });
+  priced.forEach((p, i) => {
+    p.rank = i + 1;
+  });
+  unpriced.sort((a, b) => b.minutes - a.minutes || a.name.localeCompare(b.name));
+  return [...priced, ...unpriced];
+}
+
 export interface PlayerFilter {
   /** A tri code, or null for the whole league. */
   team?: string | null;
@@ -343,7 +310,7 @@ export interface PlayerFilter {
   rotationOnly?: boolean;
 }
 
-/** Narrow a ranked list. Never re-ranks — see RankedPlayer.rank. */
+/** Narrow a ranked list without renumbering league ranks. */
 export function filterPlayers(ranked: RankedPlayer[], filter: PlayerFilter): RankedPlayer[] {
   const team = filter.team ? filter.team.toUpperCase() : null;
   return ranked.filter((p) => {
@@ -353,15 +320,6 @@ export function filterPlayers(ranked: RankedPlayer[], filter: PlayerFilter): Ran
   });
 }
 
-/**
- * Project the exporter's players file into read-model rows.
- *
- * Lives here, in the pure module, rather than inline in import.ts's insert
- * loop, so the build gate can drive the REAL projection over the REAL bundle
- * instead of asserting against a copy of it. This is the function that decides
- * whether the off/def split survives the trip from JSON into SQLite — which is
- * precisely the thing that was silently NOT happening before this milestone.
- */
 export function playerRowsFromBundle(file: RawPlayersFile): PlayerRow[] {
   return file.players.map(playerRowOf);
 }
@@ -387,79 +345,72 @@ export function playerRowOf(p: RawPlayer): PlayerRow {
     value_per36_above_replacement: p.value_per36_above_replacement ?? null,
     value_per_game_above_replacement: p.value_per_game_above_replacement ?? null,
     explain: p.explain ?? null,
+    mvp: p.mvp ?? null,
   };
 }
 
-/** How much of the league the model could actually price, for the honesty line. */
 export interface ValueCoverage {
   total: number;
   valued: number;
+  mvp: number;
   split: number;
   thin: number;
-  /** Players carrying a `value_pg` read — the stack rating's own coverage,
-   *  independent of `valued`/`split` (the pre-existing flagship model). */
   valuePg: number;
 }
 
 export function valueCoverage(ranked: RankedPlayer[]): ValueCoverage {
   return {
     total: ranked.length,
-    valued: ranked.filter((p) => p.net != null).length,
+    valued: ranked.filter((p) => p.overall != null).length,
+    mvp: ranked.filter((p) => p.hasMvp).length,
     split: ranked.filter((p) => p.off != null && p.def != null).length,
     thin: ranked.filter((p) => p.thinMinutes).length,
     valuePg: ranked.filter((p) => p.valuePg != null).length,
   };
 }
 
-/** The sort control's labels — unaffected by which scale is active. `short`
- *  is the phone-width label — four buttons of "Value/G / Net / Offence /
- *  Defence" run off a 375px screen, and "Off"/"Def" are what a coach would
- *  write on a whiteboard anyway. */
+/** "2026" -> "2026-27". */
+export function seasonLabelFromStartYear(startYear: number): string {
+  return `${startYear}-${String((startYear + 1) % 100).padStart(2, "0")}`;
+}
+
 export const SORT_LABELS: Record<PlayerSort, { label: string; short: string }> = {
-  value: { label: "Value/G", short: "Val/G" },
-  net: { label: "Net", short: "Net" },
+  overall: { label: "Overall", short: "Overall" },
   off: { label: "Offense", short: "Off" },
   def: { label: "Defense", short: "Def" },
 };
 
-/**
- * `SORT_COPY[sort].blurb` — average-zero fallback for bundles without a
- * replacement scale. New callers should use `sortBlurb` below.
- */
 export const SORT_COPY: Record<PlayerSort, { label: string; short: string; blurb: string }> = {
-  value: {
-    ...SORT_LABELS.value,
-    blurb: "Points per game vs. league average (rate × expected minutes / 36).",
-  },
-  net: {
-    ...SORT_LABELS.net,
-    blurb: "Total impact per 36 minutes vs. league average (offense + defense).",
+  overall: {
+    ...SORT_LABELS.overall,
+    blurb: "Points added per team game above replacement this season (Offense + Defense).",
   },
   off: {
     ...SORT_LABELS.off,
-    blurb: "Offensive impact per 36 minutes vs. league average.",
+    blurb: "Offensive points added per team game above replacement this season.",
   },
   def: {
     ...SORT_LABELS.def,
-    blurb: "Defensive impact per 36 minutes vs. league average — positive is better.",
+    blurb: "Defensive points saved per team game above replacement this season — positive is better.",
   },
 };
 
 /**
- * Single-line blurb shown under the active sort tab. Uses replacement-zero
- * wording whenever `hasReplacementScale` is true, falling back to
- * `SORT_COPY[sort].blurb` otherwise.
+ * Single-line summary shown under the active sort tab.
  */
-export function sortBlurb(sort: PlayerSort, hasReplacementScale: boolean): string {
-  if (!hasReplacementScale) return SORT_COPY[sort].blurb;
+export function sortBlurb(
+  sort: PlayerSort,
+  hasMvpBundle: boolean,
+  hasReplacementScale = true,
+): string {
+  if (hasMvpBundle) return SORT_COPY[sort].blurb;
+  const baseline = hasReplacementScale ? "above replacement" : "vs. league average";
   switch (sort) {
-    case "value":
-      return "Points per game above replacement (rate × expected minutes / 36).";
-    case "net":
-      return "Total impact per 36 minutes above replacement (offense + defense).";
+    case "overall":
+      return `Points per game ${baseline} (rate × expected minutes / 36).`;
     case "off":
-      return "Offensive impact per 36 minutes above replacement.";
+      return `Offensive impact per 36 minutes ${baseline}.`;
     case "def":
-      return "Defensive impact per 36 minutes above replacement — positive is better.";
+      return `Defensive impact per 36 minutes ${baseline} — positive is better.`;
   }
 }

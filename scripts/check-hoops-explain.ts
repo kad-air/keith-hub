@@ -117,6 +117,13 @@ for (const r of withs) {
         `${r.name}: w*hist + (1-w)*box + aging = ${rec.toFixed(4)} != mu ${e.mu[side]} on ${side}`,
       );
       blendChecked += 1;
+    } else if (e.prior_kind === "box only" && !e.prior_floored && e.box) {
+      const rec = e.box[side] + e.aging[side];
+      check(
+        Math.abs(rec - e.mu[side]) <= TOL,
+        `${r.name}: box + aging = ${rec.toFixed(4)} != mu ${e.mu[side]} on ${side}`,
+      );
+      blendChecked += 1;
     }
     if (e.box) {
       const items = e.box.items.filter((it) => it.side === side);
@@ -148,7 +155,7 @@ for (const r of withs) {
     }
   }
 }
-check(blendChecked >= 50, `only ${blendChecked} box+history players reconciled the blend`);
+check(blendChecked >= 50, `only ${blendChecked} prior-carrying players reconciled mu`);
 check(itemChecked >= 400, `only ${itemChecked} players reconciled the wage-sheet items`);
 notes.push(
   `${withs.length} carriers: mu + move == final, final == stack fields; blend rebuilt on ` +
@@ -242,6 +249,12 @@ if (levels) {
         check(
           Math.abs(report - se.mu[side]) <= TOL,
           `${r.name}: shifted mixed + aging = ${report.toFixed(4)} != shifted mu ${se.mu[side]} on ${side}`,
+        );
+      } else if (se.prior_kind === "box only" && !se.prior_floored && se.box) {
+        const report = se.box[side] + se.aging[side];
+        check(
+          Math.abs(report - se.mu[side]) <= TOL,
+          `${r.name}: shifted box + aging = ${report.toFixed(4)} != shifted mu ${se.mu[side]} on ${side}`,
         );
       }
       const move = side === "off" ? se.tape.move_off : se.tape.move_def;
@@ -532,6 +545,7 @@ try {
       cols.map((c) => {
         const v = (r as unknown as Record<string, unknown>)[c];
         if (c === "explain_json") return r.explain ? JSON.stringify(r.explain) : null;
+        if (c === "mvp_json") return r.mvp ? JSON.stringify(r.mvp) : null;
         if (c === "game_rates" || c === "per36") return v ? JSON.stringify(v) : null;
         return v ?? null;
       });

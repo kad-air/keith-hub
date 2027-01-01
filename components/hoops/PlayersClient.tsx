@@ -10,6 +10,7 @@ import {
   filterPlayers,
   rankPlayers,
   replacementLevelsOf,
+  seasonLabelFromStartYear,
   sortBlurb,
   valueCoverage,
 } from "@/lib/hoops/playervalue";
@@ -20,67 +21,42 @@ import type { PlayerRow } from "@/lib/hoops/types";
 
 interface Props {
   rows: PlayerRow[];
-  /** Every tri code in the read model, sorted — the team filter's options. */
   tris: string[];
   meta: HoopsMeta;
   initialSort: PlayerSort;
   initialTeam: string | null;
 }
 
-// The whole league ships in the payload (~530 players × a handful of numbers),
-// so sorting and filtering are instant and offline-safe — the same call
-// TeamsClient makes for its three rating modes. ?sort= / ?team= stay in sync
-// for deep links.
 export default function PlayersClient({ rows, tris, meta, initialSort, initialTeam }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [sort, setSort] = useState<PlayerSort>(initialSort);
   const [team, setTeam] = useState<string | null>(initialTeam);
   const [rotationOnly, setRotationOnly] = useState(false);
-  // A name filter over 530 rows — "find Jokic" used to mean scrolling.
   const [query, setQuery] = useState("");
+  const [statusAnnouncement, setStatusAnnouncement] = useState("");
   const searchRef = useRef<HTMLInputElement | null>(null);
 
-  // "/" jumps to the search box: the hub-wide layer (components/GlobalKeys.tsx)
-  // focuses whichever input carries data-kb-search, so nothing is bound here.
-
   const floor = meta.rotationFloorMinutes;
-
-  // 🔴 A read model imported before the off/def split was carried through has
-  // the columns and no values in them — the seed path rewrites itself on the
-  // next boot (lib/hoops/import.ts), but a PUSH-sourced volume is authoritative
-  // over disk by design and can only be refreshed by the Mini pushing again.
-  // So say that plainly and drop the two sorts that would rank nobody, rather
-  // than rendering a column of dashes and calling it a ranking.
+  const hasMvpBundle = useMemo(() => rows.some((r) => r.mvp != null), [rows]);
   const hasSplit = useMemo(
-    () => rows.some((r) => r.value_off_per36 != null && r.value_def_per36 != null),
-    [rows],
+    () =>
+      hasMvpBundle ||
+      rows.some(
+        (r) =>
+          (r.stack_off_per36 != null && r.stack_def_per36 != null) ||
+          (r.value_off_per36 != null && r.value_def_per36 != null),
+      ),
+    [hasMvpBundle, rows],
   );
-  // Same shape, for the promoted stack rating's value_pg field. Independent
-  // of hasSplit — the two milestones shipped separately and a bundle could in
-  // principle carry one without the other.
-  const hasValue = useMemo(() => rows.some((r) => r.value_pg != null), [rows]);
-  // 🔴 Issue #70 F5 round 2 (owner decision 2026-09-04: "one scale on every
-  // player surface" — off/def included, not just the Value/G headline round
-  // 1 shipped). Null on a bundle that predates `replacement_tilt_per36`;
-  // every render below falls back to the OLD average-zero labels in that
-  // case, never a half-shifted page.
   const levels = useMemo(
     () => replacementLevelsOf(meta.replacementPer36, meta.replacementTiltPer36),
     [meta.replacementPer36, meta.replacementTiltPer36],
   );
   const hasReplacementScale = levels != null;
-  const sorts = PLAYER_SORTS.filter((s) => {
-    if (s === "value") return hasValue;
-    if (s === "off" || s === "def") return hasSplit;
-    return true; // "net" is always available
-  });
-  const activeSort: PlayerSort = sorts.includes(sort) ? sort : "net";
+  const sorts = PLAYER_SORTS.filter((s) => (s === "off" || s === "def" ? hasSplit : true));
+  const activeSort: PlayerSort = sorts.includes(sort) ? sort : "overall";
 
-  // rankPlayers shifts net/off/def/stackNet/stackOff/stackDef/valuePg onto
-  // the replacement scale ONCE, here, when `levels` is available — every
-  // render below just reads the fields off `RankedPlayer` directly, on
-  // whichever scale is live, rather than each re-deriving its own.
   const ranked = useMemo(
     () => rankPlayers(rows, activeSort, floor, levels),
     [rows, activeSort, floor, levels],
@@ -89,8 +65,7 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
     const base = filterPlayers(ranked, { team, rotationOnly });
     const q = query.trim().toLowerCase();
     if (!q) return base;
-    // Accent-insensitive so "jokic" finds Jokić and "doncic" finds Dončić.
-    const fold = (s: string): string => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    const fold = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     return base.filter((p) => fold(p.name).includes(fold(q)));
   }, [ranked, team, rotationOnly, query]);
   const coverage = useMemo(() => valueCoverage(ranked), [ranked]);
@@ -112,6 +87,7 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
     (s: PlayerSort) => {
       setSort(s);
       syncUrl({ sort: s });
+      setStatusAnnouncement(`Sorted by ${SORT_COPY[s].label}, descending`);
     },
     [syncUrl],
   );
@@ -125,73 +101,100 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
     [syncUrl],
   );
 
+  const mvpMeta = meta.mvpMeta;
+  const seasonText = mvpMeta
+    ? seasonLabelFromStartYear(mvpMeta.season_start_year)
+    : meta.seasonStartYear
+      ? seasonLabelFromStartYear(meta.seasonStartYear)
+      : "Current";
+  const asOfDate = (mvpMeta?.as_of ?? meta.valueAsOf).slice(0, 10);
+  const unrankedCount = coverage.total - coverage.valued;
+
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        {sorts.map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => pickSort(s)}
-            aria-pressed={s === activeSort}
-            className={`flex-1 whitespace-nowrap border px-2 py-2 font-mono text-kicker uppercase tracking-kicker transition-colors sm:px-3 sm:text-meta ${
-              s === activeSort
-                ? "border-cat-hoops/70 bg-cat-hoops/10 text-cat-hoops"
-                : "border-rule/60 text-cream-dim hover:border-cat-hoops/40 hover:text-cream"
-            }`}
-          >
-            {/* "Off"/"Def"/"Val/G" on a phone — the full words push the fourth
-                button off a 375px screen. Same keys, same blurbs. */}
-            <span className="sm:hidden">{SORT_COPY[s].short}</span>
-            <span className="max-sm:hidden">{SORT_COPY[s].label}</span>
-          </button>
-        ))}
+      <p role="status" className="sr-only">
+        {statusAnnouncement}
+      </p>
+
+      <div className="flex gap-2" role="group" aria-label="Sort players by">
+        {sorts.map((s) => {
+          const selected = s === activeSort;
+          return (
+            <button
+              key={s}
+              type="button"
+              onClick={() => pickSort(s)}
+              aria-pressed={selected}
+              className={`relative flex-1 whitespace-nowrap border px-2.5 py-2 font-mono text-kicker uppercase tracking-kicker transition-colors sm:px-3 sm:text-meta ${
+                selected
+                  ? "border-cat-hoops/80 bg-cat-hoops/10 text-cat-hoops after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-cat-hoops"
+                  : "border-rule/60 text-cream-dim hover:border-cat-hoops/40 hover:text-cream"
+              }`}
+            >
+              {SORT_COPY[s].label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* The honesty carry. What the number means, in one line, on screen. */}
       <p className="mt-3 border-l-2 border-cat-hoops/50 pl-3 text-body text-cream-dim">
-        {sortBlurb(activeSort, hasReplacementScale)}
+        {sortBlurb(activeSort, hasMvpBundle, hasReplacementScale)}
       </p>
-      {!hasSplit && (
-        <p className="mt-2 border-l-2 border-cat-hoops pl-3 text-body text-cream-dim">
-          No offense/defense split in this bundle — showing net only.
-        </p>
-      )}
+
       <NotesDrawer
         className="mt-2 border-l-2 border-rule/60 pl-3"
         label="Notes & method"
-        summaryMeta={`model as of ${meta.valueAsOf.slice(0, 10)}${
-          coverage.valued < coverage.total
-            ? ` · ${coverage.total - coverage.valued} unpriced`
-            : ""
+        summaryMeta={`${seasonText} season as of ${asOfDate}${
+          unrankedCount > 0 ? ` · ${unrankedCount} with 0 GP` : ""
         }`}
       >
-        <p>
-          {hasReplacementScale ? (
-            <>
-              Per-36 model estimates as of{" "}
-              <span className="font-mono text-cream-dim">{meta.valueAsOf.slice(0, 10)}</span>. 0 =
-              replacement level (
-              <span className="font-mono text-cream-dim">{meta.replacementPer36.toFixed(2)}</span>/36
-              this season).
-            </>
-          ) : (
-            <>
-              Per-36 model estimates vs. league average as of{" "}
-              <span className="font-mono text-cream-dim">{meta.valueAsOf.slice(0, 10)}</span>.
-              Replacement level:{" "}
-              <span className="font-mono text-cream-dim">{meta.replacementPer36.toFixed(2)}</span>
-              /36.
-            </>
-          )}
-          {coverage.valued < coverage.total && (
-            <>
-              {" "}
-              {coverage.total - coverage.valued} of {coverage.total} players lack prior data and
-              sit unranked.
-            </>
-          )}
-        </p>
+        {hasMvpBundle ? (
+          <>
+            <p>
+              {seasonText} regular-season value from play-by-play stints shrunk toward box score
+              and tracking priors. Preseason history fades linearly to 0% by{" "}
+              <span className="font-mono text-cream-dim">
+                {(mvpMeta?.ramp_possessions ?? 1750).toLocaleString()}
+              </span>{" "}
+              offensive possessions (~25 games), and go-to scoring creation is credited on Offense.
+            </p>
+            <p>
+              Values are scaled by minutes played per team game above replacement (
+              <span className="font-mono text-cream-dim">
+                {fmtSigned(mvpMeta?.replacement_net_per36 ?? meta.replacementPer36, 2)}
+              </span>
+              /36: <span className="font-mono text-cream-dim">{fmtSigned(mvpMeta?.replacement_off_per36 ?? -1.03, 2)}</span>{" "}
+              off, <span className="font-mono text-cream-dim">{fmtSigned(mvpMeta?.replacement_def_per36 ?? -0.86, 2)}</span>{" "}
+              def), so missed games scale continuously and{" "}
+              <span className="font-mono text-cream-dim">Offense + Defense = Overall</span>.
+              Positive defense means points saved (unlike team ratings on{" "}
+              <Link href="/hoops/sim/teams" className="underline hover:text-cream-dim">
+                Teams
+              </Link>
+              , where positive defense means points allowed).
+            </p>
+          </>
+        ) : (
+          <p>
+            Model estimates as of <span className="font-mono text-cream-dim">{asOfDate}</span>. 0 ={" "}
+            {hasReplacementScale
+              ? `replacement level (${meta.replacementPer36.toFixed(2)}/36)`
+              : "league average"}
+            . Positive defense means points saved, and Offense + Defense = Overall.
+          </p>
+        )}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 border-t border-rule/50 pt-2 font-mono text-kicker text-cream-dimmer">
+          <dt>As of</dt>
+          <dd className="text-right text-cream-dim">{asOfDate}</dd>
+          <dt>Fit</dt>
+          <dd className="text-right text-cream-dim">{meta.paramVersion}</dd>
+          <dt>Exported</dt>
+          <dd className="text-right text-cream-dim">{meta.generatedAt.slice(0, 10)}</dd>
+          <dt>Rostered</dt>
+          <dd className="text-right text-cream-dim">
+            {coverage.valued} ranked of {coverage.total}
+          </dd>
+        </dl>
       </NotesDrawer>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -200,9 +203,6 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
         </label>
         <select
           id="team-filter"
-          // A <select> is as wide as its longest option; on a 280px cover
-          // screen that is wider than the page. Cap it and let the text clip
-          // inside the control rather than push the page sideways.
           style={{ maxWidth: "100%" }}
           value={team ?? ""}
           onChange={(e) => pickTeam(e.target.value)}
@@ -246,32 +246,39 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
         </span>
       </div>
 
-      {/* Mirrors the matchup screen's hint line: a keyboard fact, so it is
-          only drawn where there is a keyboard. */}
       <p className="mt-1.5 hidden font-mono text-kicker uppercase tracking-kicker text-cream-dimmer sm:block">
         / to search
       </p>
-
-      {/* A rate on thin minutes is a noisy rate, and this ranking is sorted by
-          a rate — so say so where it can be seen, and give it a switch. The
-          floor is hoops-sim's own rotation constant, not a number invented
-          here. Same shape as the TeamsClient disagreement flag. */}
-      {floor != null && coverage.thin > 0 && (
-        <p className="mt-3 text-meta text-cream-dimmer">
-          <span className="text-cat-hoops">!</span> = under{" "}
-          <span className="font-mono">{floor.toFixed(0)}</span> expected min/g ({coverage.thin}{" "}
-          players) — use <em>Rotation only</em> to filter.
-        </p>
-      )}
 
       <ol className="mt-5">
         <li className="flex items-baseline gap-1.5 border-b border-rule/60 pb-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer sm:gap-2">
           <span className="w-7 shrink-0 text-right">#</span>
           <span className="flex-1">Player</span>
-          <span className="w-11 text-right sm:w-12">Min</span>
-          <span className="w-14 text-right">
-            <span className="sm:hidden">{SORT_COPY[activeSort].short}</span>
-            <span className="max-sm:hidden">{SORT_COPY[activeSort].label}</span>
+          <span className="w-14 text-right">GP</span>
+          <span
+            className={`w-14 text-right max-sm:hidden ${
+              activeSort === "off" ? "text-cat-hoops" : ""
+            }`}
+          >
+            Off
+          </span>
+          <span
+            className={`w-14 text-right max-sm:hidden ${
+              activeSort === "def" ? "text-cat-hoops" : ""
+            }`}
+          >
+            Def
+          </span>
+          <span
+            className={`w-16 text-right max-sm:hidden ${
+              activeSort === "overall" ? "text-cat-hoops" : ""
+            }`}
+          >
+            Overall
+          </span>
+          <span className="w-14 text-right max-sm:hidden">Wins</span>
+          <span className="w-14 text-right text-cat-hoops sm:hidden">
+            {SORT_COPY[activeSort].short}
           </span>
         </li>
         {shown.map((p) => (
@@ -284,90 +291,36 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
           Nobody matches that. Clear the search or the rotation filter, or pick another team.
         </p>
       )}
-
-      {/* The full caution lives here rather than above the list: it is what you
-          want when a name surprises you, and three explanatory paragraphs
-          before rank 1 is most of a phone screen. */}
-      <p className="mt-5 border-l-2 border-cat-hoops/50 pl-3 text-meta text-cream-dimmer">
-        This is a ranking by a <em>rate</em> — per 36 minutes — so a deep-bench name can out-rank a
-        star it would never out-play over a season.{" "}
-        {floor != null && (
-          <>
-            The <span className="text-cat-hoops">!</span> flag catches one half of that: players
-            hoops-sim&rsquo;s own rotation floor of{" "}
-            <span className="font-mono">{floor.toFixed(0)}</span> minutes says are not really in the
-            rotation.{" "}
-          </>
-        )}
-        The games-played count is the other half. A big number off a three-game season is mostly the
-        model&rsquo;s prior opinion of that player, not something it watched him do — the value
-        model shrinks a thin sample toward what it expected, and at three games there is almost
-        nothing pulling the other way.
-      </p>
-
-      <p className="mt-4 text-meta text-cream-dimmer">
-        Tap any row for that player&rsquo;s team. A player&rsquo;s offence and defence <em>add</em>{" "}
-        to his net, and a positive defence is{" "}
-        <em>good</em> defence — points he stops. That is the opposite of the team ratings on{" "}
-        <Link href="/hoops/sim/teams" className="underline hover:text-cream-dim">
-          Teams
-        </Link>
-        , where a positive defence means points allowed. Both conventions come straight from
-        hoops-sim and both are carried through unchanged. Minutes are the raw expected-minutes
-        estimate before normalisation to a 240-minute team game.
-        {hasValue && (
-          <>
-            {" "}
-            <em>Val/g</em> is a separate model — the stack rating times how many minutes he&rsquo;s
-            expected to play that game, divided by 36 — not derived from the net/off/def figures
-            above it.
-          </>
-        )}
-      </p>
-
-      <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-rule/60 pt-3 font-mono text-kicker text-cream-dimmer">
-        <dt>Fit</dt>
-        <dd className="text-right text-cream-dim">{meta.paramVersion}</dd>
-        <dt>Value as of</dt>
-        <dd className="text-right text-cream-dim">{meta.valueAsOf.slice(0, 10)}</dd>
-        <dt>Exported</dt>
-        <dd className="text-right text-cream-dim">{meta.generatedAt.slice(0, 10)}</dd>
-        <dt>Rows</dt>
-        <dd className="text-right text-cream-dim">
-          {coverage.total} players · {coverage.split} with an off/def split
-          {hasValue && <> · {coverage.valuePg} with a value/g read</>}
-        </dd>
-      </dl>
     </>
   );
 }
 
-/**
- * One ranked player.
- *
- * The scan line is rank / name / minutes / the number this list is sorted by.
- * Under it, in mono, the meta — the offence/defence split is the reason this
- * page exists, so it renders on a phone rather than hiding behind `sm:`.
- *
- * 🔴 The meta spans the WHOLE row, not the name column: squeezed into ~190px
- * beside the minutes and value columns it truncated the half of itself worth
- * reading ("· 27.7/12…"). On a phone it is also re-cut into two short lines
- * that fit — off/def, then the counting line — and drops the two figures the
- * row already shows in its own columns (value/g and expected minutes, which
- * this bundle reports identically to the minutes column on all 532 players).
- * At `sm`+ the original one-line-each form is unchanged.
- */
 function PlayerLine({ p, sort }: { p: RankedPlayer; sort: PlayerSort }) {
-  // 🔴 No wrapper needed: rankPlayers already shifted every field on `p` onto
-  // the live scale (replacement, or the old average-zero when the bundle
-  // doesn't carry replacement_tilt_per36) — this just reads them.
-  const primary = sort === "off" ? p.off : sort === "def" ? p.def : sort === "value" ? p.valuePg : p.net;
-  const counting =
-    p.ppg != null && p.rpg != null && p.apg != null
-      ? `${p.ppg.toFixed(1)} / ${p.rpg.toFixed(1)} / ${p.apg.toFixed(1)} · ${p.gp ?? 0} gp`
-      : null;
-  const evidence = p.evidence == null ? null : shortEvidence(p.evidence);
-  const phoneSecond = [counting, evidence].filter(Boolean).join(" · ");
+  const primary = sort === "off" ? p.off : sort === "def" ? p.def : p.overall;
+  const gpText =
+    p.gp != null && p.teamGp != null
+      ? `${p.gp}/${p.teamGp}`
+      : p.gp != null
+        ? `${p.gp}`
+        : "0";
+  const boxBits: string[] = [];
+  if (p.ppg != null && p.rpg != null && p.apg != null) {
+    boxBits.push(`${p.ppg.toFixed(1)} / ${p.rpg.toFixed(1)} / ${p.apg.toFixed(1)}`);
+  }
+  if (p.tsPct != null) {
+    boxBits.push(`${p.tsPct.toFixed(1)}% TS`);
+  }
+  if (p.mpg != null) {
+    boxBits.push(`${p.mpg.toFixed(1)} mpg`);
+  }
+  const boxSummary = boxBits.length > 0 ? boxBits.join(" · ") : "no games this season";
+
+  const cellClass = (val: number | null, active: boolean): string => {
+    if (val == null) return "text-cream-dimmer";
+    if (active) return "text-cream font-medium";
+    return val >= 0 ? "text-cream-dim" : "text-cream-dimmer";
+  };
+
   return (
     <li>
       <Link
@@ -380,30 +333,51 @@ function PlayerLine({ p, sort }: { p: RankedPlayer; sort: PlayerSort }) {
             {p.rank === 0 ? "—" : p.rank}
           </span>
 
-          {/* The tri sits beside the name; the name wraps instead of clipping
-              with truncate so long names remain legible at narrow phone widths. */}
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
             <span className="font-display text-sm leading-snug text-cream sm:text-body">
               {p.name}
-              {p.thinMinutes && (
-                <span
-                  title="expected to play under hoops-sim's rotation floor — a per-36 rate on thin minutes"
-                  className="ml-1 font-mono text-kicker text-cat-hoops"
-                >
-                  !
-                </span>
-              )}
             </span>
             <span className="shrink-0 font-mono text-kicker uppercase tracking-kicker text-cat-hoops">
               {p.tri}
             </span>
           </span>
 
-          <span className="w-11 shrink-0 text-right font-mono text-meta text-cream-dim sm:w-12">
-            {p.minutes.toFixed(1)}
+          <span className="w-14 shrink-0 text-right font-mono text-meta text-cream-dim">
+            {gpText}
+          </span>
+
+          {/* Desktop columns: Off | Def | Overall | Wins */}
+          <span
+            className={`w-14 shrink-0 text-right font-mono text-data max-sm:hidden ${cellClass(
+              p.off,
+              sort === "off",
+            )}`}
+          >
+            {p.off == null ? "—" : fmtSigned(p.off, 2)}
           </span>
           <span
-            className={`w-14 shrink-0 text-right font-mono text-data ${
+            className={`w-14 shrink-0 text-right font-mono text-data max-sm:hidden ${cellClass(
+              p.def,
+              sort === "def",
+            )}`}
+          >
+            {p.def == null ? "—" : fmtSigned(p.def, 2)}
+          </span>
+          <span
+            className={`w-16 shrink-0 text-right font-mono text-data max-sm:hidden ${cellClass(
+              p.overall,
+              sort === "overall",
+            )}`}
+          >
+            {p.overall == null ? "—" : fmtSigned(p.overall, 2)}
+          </span>
+          <span className="w-14 shrink-0 text-right font-mono text-meta text-cream-dim max-sm:hidden">
+            {p.winsAdded == null ? "—" : `${fmtSigned(p.winsAdded, 1)}W`}
+          </span>
+
+          {/* Phone primary value */}
+          <span
+            className={`w-14 shrink-0 text-right font-mono text-data sm:hidden ${
               primary == null ? "text-cream-dimmer" : primary >= 0 ? "text-cream" : "text-cream-dim"
             }`}
           >
@@ -411,73 +385,34 @@ function PlayerLine({ p, sort }: { p: RankedPlayer; sort: PlayerSort }) {
           </span>
         </span>
 
-        {/* Phone: two short lines under the name, neither of them cut. */}
+        {/* Phone detail lines: Off + Def + Wins, then counting line */}
         <span className="mt-0.5 block pl-9 font-mono text-kicker text-cream-dimmer sm:hidden">
-          <span className="block">
-            {p.off == null || p.def == null ? (
-              "no off/def split"
-            ) : (
-              <>
-                <span className={sort === "off" ? "text-cream-dim" : undefined}>
-                  off {fmtSigned(p.off, 2)}
-                </span>
-                {" · "}
-                <span className={sort === "def" ? "text-cream-dim" : undefined}>
-                  def {fmtSigned(p.def, 2)}
-                </span>
-              </>
-            )}
-          </span>
-          {phoneSecond !== "" && <span className="block">{phoneSecond}</span>}
-        </span>
-
-        {/* sm+: the original shape, one line each, now with the whole row to
-            spread across. */}
-        <span className="mt-0.5 hidden pl-9 font-mono text-kicker text-cream-dimmer sm:block">
-          {p.off == null || p.def == null ? (
-            <span>no off/def split</span>
-          ) : (
-            <>
+          {p.off != null && p.def != null && (
+            <span className="block">
               <span className={sort === "off" ? "text-cream-dim" : undefined}>
-                off {fmtSigned(p.off, 2)}
+                Off {fmtSigned(p.off, 2)}
               </span>
               {" · "}
               <span className={sort === "def" ? "text-cream-dim" : undefined}>
-                def {fmtSigned(p.def, 2)}
+                Def {fmtSigned(p.def, 2)}
               </span>
-            </>
+              {p.overall != null && sort !== "overall" && (
+                <>
+                  {" · "}
+                  <span>Ovr {fmtSigned(p.overall, 2)}</span>
+                </>
+              )}
+              {p.winsAdded != null && ` · ${fmtSigned(p.winsAdded, 1)}W`}
+            </span>
           )}
-          {p.ppg != null &&
-            p.rpg != null &&
-            p.apg != null &&
-            ` · ${p.ppg.toFixed(1)}/${p.rpg.toFixed(1)}/${p.apg.toFixed(1)} in ${p.gp ?? 0} gp`}
+          <span className="block">{boxSummary}</span>
         </span>
-        {(p.valuePg != null || p.evidence != null) && (
-          <span className="mt-0.5 hidden pl-9 font-mono text-kicker text-cream-dimmer sm:block">
-            {p.valuePg != null && (
-              <span className={sort === "value" ? "text-cream-dim" : undefined}>
-                val/g {fmtSigned(p.valuePg, 2)}
-              </span>
-            )}
-            {p.expectedMinutes != null && ` (${p.expectedMinutes.toFixed(1)} exp min)`}
-            {p.evidence != null && ` · ${p.evidence}`}
-          </span>
-        )}
+
+        {/* Desktop subline: PTS / REB / AST · TS% · MPG */}
+        <span className="mt-0.5 hidden pl-9 font-mono text-kicker text-cream-dimmer sm:block">
+          {boxSummary}
+        </span>
       </Link>
     </li>
   );
-}
-
-/**
- * "38789 poss (7yr)" -> "38,789 poss"; "prior only" is already short.
- *
- * The phone line has room for the fact, not for the window it was measured
- * over — which is the same seven seasons for everybody, and is spelled out on
- * the player's own page. Thousands are grouped by hand rather than through
- * toLocaleString, whose answer depends on the reader's locale and would split the
- * server's render from the browser's.
- */
-function shortEvidence(evidence: string): string {
-  const withoutWindow = evidence.replace(/\s*\([^)]*\)\s*$/, "");
-  return withoutWindow.replace(/^\d+/, (n) => n.replace(/\B(?=(\d{3})+(?!\d))/g, ","));
 }
