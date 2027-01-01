@@ -1,92 +1,123 @@
-// Port of hoops-sim's `hoops.rng` — the counter-based RNG that makes every
-// draw a pure function of its coordinates `(run_id, purpose, *coords)`.
+// Deterministic, browser-safe counter-based PRNG for hoops-sim's TS port.
 //
-// Read the Python module's docstring for WHY (it is the better explanation);
-// the short version is that common random numbers only work if two runs that
-// differ in a model parameter consume the same uniforms at the same
-// coordinates. A sequential stream cannot do that and cannot be retrofitted:
-// editing one player changes how many draws are consumed before possession
-// 700, so everything after desyncs, the pairing is silently lost, and nothing
-// crashes to tell you.
-//
-// Two details are load-bearing and are asserted by the shared fixture:
-//
-//   1. Keys come from blake2b, never a language hash. Coordinates are
-//      LENGTH-PREFIXED (8-byte little-endian length before each part) so that
-//      ("ab","c") and ("a","bc") cannot collide into one stream.
-//   2. The replicate index is the position along the stream, never part of
-//      the key — one call returns n draws for one coordinate, so replicate i
-//      of the baseline pairs with replicate i of the counterfactual.
+// Each draw is a pure function of its coordinates (run_id, purpose, ...coords),
+// preserving common random numbers (CRN) across counterfactuals and permanent
+// replayability for /hoops/sim/game/[runId] URLs — without maintaining brittle
+// C-binary bit-parity against NumPy's blake2b/Philox4x64/ziggurat/BTPE internals.
+// Zero Node-only imports so the same module runs identically on server and browser.
 
-import { blake2bHasher } from "./blake2b.ts";
-import { PhiloxGenerator } from "./philox.ts";
-
-const KEY_BYTES = 16; // Philox 128-bit key
-const COUNTER_BYTES = 32; // Philox 256-bit counter
-
-/** Namespace prefix, so a run_id reused elsewhere can't collide. */
-export const RNG_NAMESPACE = "hoops-sim/rng/v1";
+export const RNG_NAMESPACE = "hoops-sim/rng/v2";
 
 export type Coord = string | number | boolean;
 
+const MASK_64 = (1n << 64n) - 1n;
+const INV_2_53 = 1 / 9007199254740992; // 2^-53
+const TWO_PI = 2 * Math.PI;
 const encoder = new TextEncoder();
 
-/** Python: `str(part).encode("utf-8")`. Only the types hoops uses as
- *  coordinates are supported, because Python's str() of anything else is not
- *  something a TS port should be guessing at. */
-function pythonStr(part: Coord): string {
-  if (typeof part === "string") return part;
-  if (typeof part === "boolean") return part ? "True" : "False";
-  if (Number.isInteger(part)) return String(part);
+function partToBytes(part: Coord): Uint8Array {
+  if (typeof part === "string") return encoder.encode(part);
+  if (typeof part === "boolean") return encoder.encode(part ? "True" : "False");
+  if (Number.isInteger(part)) return encoder.encode(String(part));
   throw new Error(
-    `rng: coordinate ${String(part)} is a non-integer number — Python's str() ` +
-      `formatting of floats is not reproduced here on purpose. Use an integer or a string.`,
+    `rng: coordinate ${String(part)} is a non-integer number; use an integer or a string.`,
   );
 }
 
-/** Length-prefixed blake2b over the coordinates → a little-endian integer. */
-export function digestInt(nbytes: number, parts: Coord[]): bigint {
-  const h = blake2bHasher(nbytes);
-  const len = new Uint8Array(8);
-  for (const part of parts) {
-    const b = encoder.encode(pythonStr(part));
-    // 8-byte little-endian length prefix — Python's len(b).to_bytes(8,"little")
-    let n = b.length;
-    for (let i = 0; i < 8; i++) {
-      len[i] = n & 0xff;
-      n >>>= 8;
-    }
-    h.update(len);
-    h.update(b);
-  }
-  const digest = h.digest();
-  let v = 0n;
-  for (let i = digest.length - 1; i >= 0; i--) {
-    v = (v << 8n) | BigInt(digest[i]); // int.from_bytes(..., "little")
-  }
-  return v;
+function splitmix64(x: bigint): bigint {
+  let z = (x + 0x9e3779b97f4a7c15n) & MASK_64;
+  z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK_64;
+  z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK_64;
+  return (z ^ (z >> 31n)) & MASK_64;
 }
 
-/**
- * The digest rendered the way the Python fixture records it: as the hex of
- * the little-endian *integer*, i.e. the digest bytes reversed. Keep this
- * matching `hex(_digest_int(...))` on the hoops-sim side, not the raw digest
- * byte order — they differ, and only one of them is what the fixture pins.
- */
+/** Length-prefixed 64-bit mixing hash over coordinates (no ("ab","c") == ("a","bc") collision). */
+export function digestInt(nbytes: number, parts: Coord[]): bigint {
+  let h = 0xcbf29ce484222325n;
+  for (const part of parts) {
+    const b = partToBytes(part);
+    h = splitmix64(h ^ BigInt(b.length));
+    for (let i = 0; i < b.length; i++) {
+      h = ((h ^ BigInt(b[i])) * 0x100000001b3n) & MASK_64;
+    }
+    h = splitmix64(h ^ 0xd6e8feb86659fd93n);
+  }
+  if (nbytes <= 8) {
+    const mask = (1n << BigInt(nbytes * 8)) - 1n;
+    return h & mask;
+  }
+  let out = 0n;
+  let state = h;
+  let written = 0;
+  while (written < nbytes) {
+    state = splitmix64(state);
+    const take = Math.min(8, nbytes - written);
+    const mask = (1n << BigInt(take * 8)) - 1n;
+    out |= (state & mask) << BigInt(written * 8);
+    written += take;
+  }
+  return out;
+}
+
 export function digestHex(nbytes: number, parts: Coord[]): string {
   return digestInt(nbytes, parts)
     .toString(16)
     .padStart(nbytes * 2, "0");
 }
 
-/** A generator depending ONLY on (run_id, purpose, *coords) — never on call order. */
-export function stream(runId: string, purpose: string, ...coords: Coord[]): PhiloxGenerator {
-  const key = digestInt(KEY_BYTES, [RNG_NAMESPACE, runId]);
-  const counter = digestInt(COUNTER_BYTES, [purpose, ...coords]);
-  return new PhiloxGenerator(key, counter);
+export class SeededGenerator {
+  private state: bigint;
+
+  constructor(seed: bigint) {
+    this.state = seed & MASK_64;
+  }
+
+  private nextUint64(): bigint {
+    this.state = (this.state + 0x9e3779b97f4a7c15n) & MASK_64;
+    let z = this.state;
+    z = ((z ^ (z >> 30n)) * 0xbf58476d1ce4e5b9n) & MASK_64;
+    z = ((z ^ (z >> 27n)) * 0x94d049bb133111ebn) & MASK_64;
+    return (z ^ (z >> 31n)) & MASK_64;
+  }
+
+  nextUniform(): number {
+    return Number(this.nextUint64() >> 11n) * INV_2_53;
+  }
+
+  randomRaw(n: number): BigUint64Array {
+    const out = new BigUint64Array(n);
+    for (let i = 0; i < n; i++) out[i] = this.nextUint64();
+    return out;
+  }
+
+  random(n: number): Float64Array {
+    const out = new Float64Array(n);
+    for (let i = 0; i < n; i++) out[i] = this.nextUniform();
+    return out;
+  }
+
+  standardNormal(n: number): Float64Array {
+    const out = new Float64Array(n);
+    let i = 0;
+    while (i < n) {
+      let u1 = this.nextUniform();
+      if (u1 < 1e-15) u1 = 1e-15;
+      const u2 = this.nextUniform();
+      const r = Math.sqrt(-2 * Math.log(u1));
+      const theta = TWO_PI * u2;
+      out[i++] = r * Math.cos(theta);
+      if (i < n) out[i++] = r * Math.sin(theta);
+    }
+    return out;
+  }
 }
 
-/** `n` uniforms in [0,1) for one draw site. Element i belongs to replicate i. */
+export function stream(runId: string, purpose: string, ...coords: Coord[]): SeededGenerator {
+  const key = digestInt(8, [RNG_NAMESPACE, runId]);
+  const ctr = digestInt(8, [purpose, ...coords]);
+  return new SeededGenerator(splitmix64(key ^ splitmix64(ctr)));
+}
+
 export function uniform(
   n: number,
   runId: string,
@@ -96,7 +127,6 @@ export function uniform(
   return stream(runId, purpose, ...coords).random(n);
 }
 
-/** `n` standard normals for one draw site. Element i belongs to replicate i. */
 export function normal(
   n: number,
   runId: string,
@@ -106,10 +136,8 @@ export function normal(
   return stream(runId, purpose, ...coords).standardNormal(n);
 }
 
-/** A stable run_id from descriptive parts. Deliberately not random. */
 export function spawnRunId(...parts: Coord[]): string {
   const v = digestInt(8, parts);
-  // .to_bytes(8, "little").hex()
   let out = "";
   let x = v;
   for (let i = 0; i < 8; i++) {
@@ -118,5 +146,67 @@ export function spawnRunId(...parts: Coord[]): string {
       .padStart(2, "0");
     x >>= 8n;
   }
+  return out;
+}
+
+function drawBinomialSmall(gen: SeededGenerator, n: number, p: number): number {
+  const q = 1 - p;
+  if (n * p <= 30) {
+    // Inverse CDF from 0 upward
+    const qn = Math.exp(n * Math.log(q));
+    const r = p / q;
+    let g = r * (n + 1);
+    let f = qn;
+    let u = gen.nextUniform();
+    let x = 0;
+    while (u > f && x < n) {
+      u -= f;
+      x += 1;
+      f *= g / x - r;
+      if (f <= 0) break;
+    }
+    return x;
+  }
+  // Exact Bernoulli sum for moderate n, normal approximation for large n
+  if (n <= 250) {
+    let count = 0;
+    for (let i = 0; i < n; i++) {
+      if (gen.nextUniform() < p) count += 1;
+    }
+    return count;
+  }
+  const mean = n * p;
+  const sd = Math.sqrt(n * p * q);
+  const z = gen.standardNormal(1)[0];
+  return Math.max(0, Math.min(n, Math.round(mean + sd * z)));
+}
+
+export function randomBinomial(gen: SeededGenerator, n: number, p: number): number {
+  if (n <= 0 || p <= 0) return 0;
+  if (p >= 1) return n;
+  return p <= 0.5 ? drawBinomialSmall(gen, n, p) : n - drawBinomialSmall(gen, n, 1 - p);
+}
+
+/** Conditional-binomial multinomial draw; always sums to exactly `n`. */
+export function randomMultinomial(
+  gen: SeededGenerator,
+  n: number,
+  pvals: ArrayLike<number>,
+): Int32Array {
+  const k = pvals.length;
+  const out = new Int32Array(k);
+  if (k === 0 || n <= 0) return out;
+  let remN = n;
+  let remP = 1.0;
+  for (let j = 0; j < k - 1; j++) {
+    const pj = pvals[j];
+    if (remN <= 0 || remP <= 0) break;
+    const cond = Math.min(1, Math.max(0, pj / remP));
+    const drawn = randomBinomial(gen, remN, cond);
+    out[j] = drawn;
+    remN -= drawn;
+    remP -= pj;
+  }
+  out[k - 1] = remN;
   return out;
 }

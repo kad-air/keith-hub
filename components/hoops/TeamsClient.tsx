@@ -1,10 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
-  MODE_COPY,
   fmtSigned,
   modeDisagreement,
   rankTeams,
@@ -43,56 +41,23 @@ export default function TeamsClient({
   form,
   resultsWindow,
   meta,
-  modes,
   nightly,
   initialMode,
 }: Props) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [mode, setMode] = useState<RatingMode>(initialMode);
-
-  // Every mode ships in the payload (30 teams x up to 4 lenses), so switching
-  // is instant and offline-safe. ?mode= is kept in sync for deep links.
+  const mode = initialMode;
   const teams = useMemo(() => rankTeams(rows, mode), [rows, mode]);
   const spread = useMemo(() => modeDisagreement(rows), [rows]);
 
-  const pick = useCallback(
-    (m: RatingMode) => {
-      setMode(m);
-      const params = new URLSearchParams(searchParams.toString());
-      params.set("mode", m);
-      router.replace(`/hoops/sim/teams?${params.toString()}`, { scroll: false });
-    },
-    [router, searchParams],
-  );
-
   const flagged = teams.filter((t) => t.modeDisagreement >= DISAGREEMENT_FLAG_PTS);
+  const modelCaption =
+    mode === "nightly"
+      ? `Nightly model · last ${nightly.lastNGames ?? 10} games blended with season ratings`
+      : "Preseason blend · roster ratings mixed with last season's results";
 
   return (
     <>
-      {/* Four lenses in one row on a phone; on a cover screen they wrap two by
-          two rather than push the fourth off the right edge. */}
-      <div className="flex flex-wrap gap-2">
-        {modes.map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => pick(m)}
-            aria-pressed={m === mode}
-            className={`flex-1 whitespace-nowrap border px-2 py-2 font-mono text-kicker uppercase tracking-kicker transition-colors sm:px-3 sm:text-meta ${
-              m === mode
-                ? "border-cat-hoops/70 bg-cat-hoops/10 text-cat-hoops"
-                : "border-rule/60 text-cream-dim hover:border-cat-hoops/40 hover:text-cream"
-            }`}
-          >
-            {MODE_COPY[m].label}
-          </button>
-        ))}
-      </div>
-
-      {/* The honesty carry. Always on screen, never a tooltip. */}
-      <p className="mt-3 border-l-2 border-cat-hoops/50 pl-3 text-body text-cream-dim">
-        {MODE_COPY[mode].blurb}
+      <p className="border-l-2 border-cat-hoops/50 pl-3 text-body text-cream-dim">
+        {modelCaption}
       </p>
 
       {/* The one nightly fact that is correctness, not polish, stays outside

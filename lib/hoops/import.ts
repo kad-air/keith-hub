@@ -150,8 +150,8 @@ function writeBundle(db: Database.Database, bundle: HoopsBundle, meta: WriteMeta
           explain_model_json, nightly_league_typical_shift, replacement_tilt_per36,
           schedule_complete, schedule_n_pending, schedule_pending_from, schedule_pending_to,
           schedule_pending_why, schedule_season_start_year, nightly_movers_last_season_teams,
-          receiver_schema_version)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          three_rate_league, receiver_schema_version)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       bundle.params.parameter_set.param_version,
       meta.paramsBlobText,
@@ -199,6 +199,7 @@ function writeBundle(db: Database.Database, bundle: HoopsBundle, meta: WriteMeta
       // EARLY-SEASON MOVERS: how many teams were read against last season.
       // NULL on a bundle that predates it.
       bundle.teams.nightly_movers_last_season_teams ?? null,
+      bundle.teams.three_rate_league ?? null,
       RECEIVER_SCHEMA_VERSION,
     );
 
@@ -209,8 +210,9 @@ function writeBundle(db: Database.Database, bundle: HoopsBundle, meta: WriteMeta
           nightly_off, nightly_def, nightly_results_w, nightly_n_basis_games, nightly_abstained,
           nightly_movers_json, nightly_delta_pre_mix, nightly_delta_post_mix,
           nightly_n_movers_total, nightly_movers_delta_sum,
-          nightly_movers_baseline, nightly_movers_state, nightly_games_played)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          nightly_movers_baseline, nightly_movers_state, nightly_games_played,
+          three_rate, three_rate_def_allowed, pace_rel, playoff_concentration_delta)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const [tri, t] of Object.entries(bundle.teams.teams)) {
       insTeam.run(
@@ -248,6 +250,10 @@ function writeBundle(db: Database.Database, bundle: HoopsBundle, meta: WriteMeta
         t.nightly?.movers_baseline ?? null,
         t.nightly?.movers_state ?? null,
         t.nightly?.games_played ?? null,
+        t.three_rate ?? null,
+        t.three_rate_def_allowed ?? null,
+        t.pace_rel ?? null,
+        t.playoff_concentration_delta ?? null,
       );
     }
 

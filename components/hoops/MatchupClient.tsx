@@ -19,9 +19,9 @@ import {
   type SimSummary,
 } from "@/lib/hoops/matchup";
 import type { FormSummary, HoopsMeta } from "@/lib/hoops/queries";
-import { MODE_COPY, fmtSigned, rankTeams, teamName, teamNickname } from "@/lib/hoops/rating";
+import { fmtSigned, rankTeams, teamName, teamNickname } from "@/lib/hoops/rating";
 import { pendingNote } from "@/lib/hoops/schedule";
-import { seriesLengthDistribution, seriesWinProb } from "@/lib/hoops/series";
+import { adjustWinProbForPlayoffs, seriesLengthDistribution, seriesWinProb } from "@/lib/hoops/series";
 import type { RankedTeam, RatingMode, TeamRow } from "@/lib/hoops/types";
 import { useKeyboard } from "@/lib/useKeyboard";
 
@@ -72,7 +72,7 @@ export default function MatchupClient({
   const [home, setHome] = useState(defaultHome);
   const [away, setAway] = useState(defaultAway);
   const [neutral, setNeutral] = useState(defaultNeutral);
-  const [mode, setMode] = useState<RatingMode>(defaultMode);
+  const mode = defaultMode;
   const [result, setResult] = useState<SimResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -286,31 +286,11 @@ export default function MatchupClient({
         </button>
       </div>
 
-      {/* Rating mode is a CHOICE with a caveat, never a hidden default. The
-          list is whatever this bundle can offer, same as /hoops/sim/teams. */}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {modes.map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => {
-              setMode(m);
-              setResult(null);
-              setSeries(null);
-            }}
-            aria-pressed={m === mode}
-            className={`flex-1 whitespace-nowrap border px-2 py-1.5 font-mono text-kicker uppercase tracking-kicker transition-colors sm:px-3 ${
-              m === mode
-                ? "border-cat-hoops/70 bg-cat-hoops/10 text-cat-hoops"
-                : "border-rule/60 text-cream-dim hover:border-cat-hoops/40"
-            }`}
-          >
-            {MODE_COPY[m].label}
-          </button>
-        ))}
-      </div>
-      <p className="mt-2 border-l-2 border-cat-hoops/50 pl-3 text-body text-cream-dim">
-        {MODE_COPY[mode].blurb}
+      {/* Single unified rating model (nightly in-season, preseason blend offseason). */}
+      <p className="mt-4 border-l-2 border-cat-hoops/50 pl-3 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
+        {mode === "nightly"
+          ? "Using the nightly model (last 10 games blended with season ratings)"
+          : "Using the preseason blend (roster + last season's results)"}
       </p>
 
       <button
@@ -473,7 +453,14 @@ export default function MatchupClient({
             {/* ── Best of seven ─────────────────────────────────────── */}
             <div className="mt-4">
               {series ? (
-                <SeriesBlock home={summary.home} away={summary.away} neutral={neutral} s={series} />
+                <SeriesBlock
+                  home={summary.home}
+                  away={summary.away}
+                  neutral={neutral}
+                  s={series}
+                  homeConc={teams.find((t) => t.tri === summary.home)?.playoff_concentration_delta ?? 0}
+                  awayConc={teams.find((t) => t.tri === summary.away)?.playoff_concentration_delta ?? 0}
+                />
               ) : (
                 <button
                   type="button"
@@ -534,16 +521,24 @@ function SeriesBlock({
   away,
   neutral,
   s,
+  homeConc = 0,
+  awayConc = 0,
 }: {
   home: string;
   away: string;
   neutral: boolean;
   s: { pHome: number; pAway: number; runId: string };
+  homeConc?: number;
+  awayConc?: number;
 }) {
-  const p = seriesWinProb(s.pHome, s.pAway);
-  const lengths = seriesLengthDistribution(s.pHome, s.pAway);
+  const playoffEdge = homeConc - awayConc;
+  const pHomeEff = adjustWinProbForPlayoffs(s.pHome, playoffEdge);
+  const pAwayEff = adjustWinProbForPlayoffs(s.pAway, playoffEdge);
+  const p = seriesWinProb(pHomeEff, pAwayEff);
+  const lengths = seriesLengthDistribution(pHomeEff, pAwayEff);
   const fav = p >= 0.5 ? home : away;
   const favP = p >= 0.5 ? p : 1 - p;
+  const hasConc = Math.abs(playoffEdge) >= 0.05;
   return (
     <div className="border-t border-rule/60 pt-3">
       <p className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
@@ -560,10 +555,11 @@ function SeriesBlock({
       </p>
       <p className="mt-2 text-meta text-cream-dimmer">
         {neutral
-          ? `Seven games at ${(s.pHome * 100).toFixed(0)}% each, no home floor.`
-          : `${home} wins ${(s.pHome * 100).toFixed(0)}% at home and ${(s.pAway * 100).toFixed(0)}% at ${away}, in the 2-2-1-1-1 pattern.`}{" "}
-        This is regular-season strength on seven floors: a real playoff rotation tightens and a
-        top-heavy team plays above its rating in May, and the sim does not model that here.
+          ? `Seven games at ${(pHomeEff * 100).toFixed(0)}% each, no home floor.`
+          : `${home} wins ${(pHomeEff * 100).toFixed(0)}% at home and ${(pAwayEff * 100).toFixed(0)}% at ${away}, in the 2-2-1-1-1 pattern.`}{" "}
+        {hasConc
+          ? `Includes playoff rotation shortening (${home} ${playoffEdge >= 0 ? "+" : ""}${playoffEdge.toFixed(1)} pts/g vs ${away}).`
+          : "Playoff rotation shortening included (near-even here)."}
       </p>
     </div>
   );

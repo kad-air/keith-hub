@@ -70,6 +70,13 @@ export interface RawParameterSet {
   transition_cumprobs: number[][]; // n_outcome_classes × n_start_types
   margin_feedback_ppp: number[]; // n_margin_buckets
   margin_feedback_n: number[]; // n_margin_buckets
+  /** Optional Wave 4B subsampled 3PA shot-diet grid. */
+  diet_grid?: {
+    diet_rate_grid: number[];
+    diet_base_probs: number[][][];
+    diet_theta_grid: number[][][];
+    diet_league_rate: number;
+  };
 }
 
 /** Non-fitted constants the ratings/roster-edit layer needs. */
@@ -203,12 +210,18 @@ export interface RawTeam {
   blend: RawTeamRatings;
   /** Optional — present only in a bundle carrying the nightly block. */
   nightly?: RawNightlyRating;
+  /** Optional Wave 4B fields: shot diet, live pace, playoff rotation shortening. */
+  three_rate?: number | null;
+  three_rate_def_allowed?: number | null;
+  pace_rel?: number | null;
+  playoff_concentration_delta?: number | null;
 }
 
 export interface RawTeamsFile {
   generated_at: string;
   hca_pts: number;
   avg_poss_per_team_game: number;
+  three_rate_league?: number | null;
   /** Nightly-block provenance, all optional and travelling together. */
   nightly_as_of?: string | null;
   nightly_value_source?: string | null;
@@ -653,6 +666,10 @@ export interface TeamRow {
    *  JSON column may ride along on a `SELECT *`; only getTeamMovers parses it. */
   nightly_movers_json?: string | null;
   nightly_delta_pre_mix?: number | null;
+  three_rate?: number | null;
+  three_rate_def_allowed?: number | null;
+  pace_rel?: number | null;
+  playoff_concentration_delta?: number | null;
   nightly_delta_post_mix?: number | null;
   nightly_n_movers_total?: number | null;
   nightly_movers_delta_sum?: number | null;

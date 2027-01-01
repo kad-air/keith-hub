@@ -565,6 +565,7 @@ export interface HoopsMeta {
   fittedAt: string;
   hcaPts: number;
   avgPossPerTeamGame: number;
+  threeRateLeague: number | null;
   /** Value per 36 of a replacement-level player — the zero line for value. */
   replacementPer36: number;
   /**
@@ -627,7 +628,8 @@ export function getHoopsMeta(): HoopsMeta {
       `SELECT param_version, blob, generated_at, imported_at, import_source,
               hca_pts, replacement_per36, replacement_tilt_per36, value_as_of,
               schedule_complete, schedule_n_pending, schedule_pending_from,
-              schedule_pending_to, schedule_pending_why, schedule_season_start_year
+              schedule_pending_to, schedule_pending_why, schedule_season_start_year,
+              three_rate_league
        FROM hoops_params WHERE id = 1`,
     )
     .get() as
@@ -647,6 +649,7 @@ export function getHoopsMeta(): HoopsMeta {
         schedule_pending_to: string | null;
         schedule_pending_why: string | null;
         schedule_season_start_year: number | null;
+        three_rate_league: number | null;
       }
     | undefined;
   if (!row) throw new Error("hoops_params is empty — the import did not run");
@@ -668,6 +671,7 @@ export function getHoopsMeta(): HoopsMeta {
     fittedAt: blob.parameter_set.fitted_at,
     hcaPts: row.hca_pts,
     avgPossPerTeamGame: blob.parameter_set.avg_poss_per_team_game,
+    threeRateLeague: row.three_rate_league ?? null,
     replacementPer36: row.replacement_per36,
     replacementTiltPer36: row.replacement_tilt_per36 ?? null,
     valueAsOf: row.value_as_of,

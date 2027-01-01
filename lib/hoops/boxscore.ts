@@ -77,11 +77,10 @@
 // injury. Multinomial-over-a-fixed-share times a team total is the whole
 // mechanism. A projected 24 is a centre of mass, not a forecast of the night.
 
-import { randomMultinomial } from "./binomial.ts";
 import { simulateGame } from "./engine.ts";
 import type { GameSimResult } from "./engine.ts";
 import type { DecodedParams } from "./params.ts";
-import { stream } from "./rng.ts";
+import { randomMultinomial, stream } from "./rng.ts";
 import type { RawPlayerGameRates, RawPlayerPer36 } from "./types.ts";
 
 /** hoops.minutesmodel.allocate_minutes — proportional renormalization to the
