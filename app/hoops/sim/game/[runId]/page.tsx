@@ -8,6 +8,7 @@ import {
   VarianceNote,
 } from "@/components/hoops/BoxScoreTable";
 import HoopsNav from "@/components/hoops/HoopsNav";
+import NotesDrawer from "@/components/hoops/NotesDrawer";
 import { encodeRunId, parseRunId } from "@/lib/hoops/matchup";
 import { getResultsWindow, isRatingMode, resolveRatingMode } from "@/lib/hoops/queries";
 import { teamName } from "@/lib/hoops/rating";
@@ -114,17 +115,13 @@ export default function HoopsGamePage({
         </div>
 
         <p className="mt-4 border-l-2 border-cat-hoops/50 pl-3 text-body text-cream-dim">
-          This is <em>one specific night</em> — a single simulated game, not an average. The lines
-          below are whole numbers and they add up to the score above exactly. Reload and you get
-          this same game again, forever — the link <em>is</em> the game. For what a{" "}
-          <em>typical</em> night looks like, the{" "}
+          One simulated game — whole-number lines, permanent link.{" "}
           <Link
             href={`/hoops/sim/matchup?home=${coords.home}&away=${coords.away}&mode=${coords.ratingMode}`}
             className="text-cat-hoops underline decoration-cat-hoops/40 underline-offset-2"
           >
-            matchup screen
-          </Link>{" "}
-          averages a thousand of them.
+            Matchup averages →
+          </Link>
         </p>
       </header>
 
@@ -135,26 +132,24 @@ export default function HoopsGamePage({
       </div>
 
       <VarianceNote />
-      <BoxScoreCaveats />
 
-      <RunProvenance
-        box={box}
-        extra={
-          <>
-            <dt>Ratings</dt>
-            <dd className="text-right text-cream-dim">{coords.ratingMode}</dd>
-            <dt>Court</dt>
-            <dd className="text-right text-cream-dim">
-              {coords.neutralSite ? "neutral" : `${coords.home} home`}
-            </dd>
-          </>
-        }
-      />
-
-      <p className="mt-3 text-meta leading-relaxed text-cream-dimmer">
-        This link replays this exact game until the model is refreshed from the Mac Mini, which is
-        why the fit and the date it was built sit right next to the id.
-      </p>
+      <NotesDrawer summaryMeta={box.dataAsOf}>
+        <BoxScoreCaveats />
+        <p>Replays this exact game until the model is refreshed.</p>
+        <RunProvenance
+          box={box}
+          extra={
+            <>
+              <dt>Ratings</dt>
+              <dd className="text-right text-cream-dim">{coords.ratingMode}</dd>
+              <dt>Court</dt>
+              <dd className="text-right text-cream-dim">
+                {coords.neutralSite ? "neutral" : `${coords.home} home`}
+              </dd>
+            </>
+          }
+        />
+      </NotesDrawer>
 
       <Link
         href={rerollHref}

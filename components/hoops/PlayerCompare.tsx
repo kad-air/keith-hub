@@ -1,4 +1,5 @@
 import Link from "next/link";
+import NotesDrawer from "@/components/hoops/NotesDrawer";
 import { STAT_COPY } from "@/components/hoops/PlayerExplain";
 import {
   LEDGER_ORDER,
@@ -78,7 +79,7 @@ function PlayerColumn({
         {p.rank.rank > 0 ? (
           <>
             #{p.rank.rank} of {p.rank.of}
-            <span className="block">by value a game</span>
+            <span className="block">by Value/G</span>
           </>
         ) : (
           "unranked"
@@ -253,9 +254,8 @@ export default function PlayerCompare({
       <>
         {header}
         <p className="mt-6 border-l-2 border-cat-hoops pl-3 text-body text-cream-dim">
-          We can put their ratings next to each other, but not the working: this bundle carries no
-          breakdown for {missing}. Push a fresh bundle from the Mini (after{" "}
-          <span className="font-mono">hoops tape-refresh</span>) and the ledger appears.
+          Breakdown missing for {missing} — run{" "}
+          <span className="font-mono">hoops tape-refresh</span> and republish.
         </p>
       </>
     );
@@ -294,11 +294,10 @@ export default function PlayerCompare({
 
       {/* ── The ledger ───────────────────────────────────────────────── */}
       <section className="mt-7">
-        <h3 className="font-display text-lg text-cream">How each rating was built</h3>
-        <p className="mt-1 text-body text-cream-dim">
-          The same ledger the player pages print, one row per line — a scouting report written
-          before the tape is watched, then every possession since {first}
-          {last && ` through ${last}`} pulling each man away from it.
+        <h3 className="font-display text-lg text-cream">Rating breakdown</h3>
+        <p className="mt-1 text-meta text-cream-dimmer">
+          Prior blended with possessions from {first}
+          {last && `–${last}`}.
         </p>
 
         <div className="mt-3 overflow-x-auto">
@@ -385,11 +384,9 @@ export default function PlayerCompare({
       {/* ── The wage sheet, paired ───────────────────────────────────── */}
       {maxAbs > 0 && (
         <section className="mt-8">
-          <h3 className="font-display text-lg text-cream">What their lines are paid for</h3>
-          <p className="mt-1 text-body text-cream-dim">
-            Each man&rsquo;s box score against the league, rate by rate, and what it earns on the
-            wage sheet. Both sets of bars are drawn to one scale, so a longer bar really is a
-            bigger number.
+          <h3 className="font-display text-lg text-cream">Box score breakdown</h3>
+          <p className="mt-1 text-meta text-cream-dimmer">
+            Per-36 rates vs league on a shared bar scale.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule/60 pb-2 font-mono text-kicker uppercase tracking-kicker">
             <span className={`flex min-w-0 items-center gap-1.5 ${A_TONE}`}>
@@ -402,7 +399,7 @@ export default function PlayerCompare({
             </span>
           </div>
           <p className="mt-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
-            Offence · {fmtSigned(ae.box?.off ?? 0, 2)} vs {fmtSigned(be.box?.off ?? 0, 2)}
+            Offense · {fmtSigned(ae.box?.off ?? 0, 2)} vs {fmtSigned(be.box?.off ?? 0, 2)}
           </p>
           <ol className="mt-1">
             {statsOn("off").map((s) => (
@@ -410,48 +407,43 @@ export default function PlayerCompare({
             ))}
           </ol>
           <p className="mt-3 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
-            Defence · {fmtSigned(ae.box?.def ?? 0, 2)} vs {fmtSigned(be.box?.def ?? 0, 2)}
+            Defense · {fmtSigned(ae.box?.def ?? 0, 2)} vs {fmtSigned(be.box?.def ?? 0, 2)}
           </p>
           <ol className="mt-1">
             {statsOn("def").map((s) => (
               <ItemPair key={s} stat={s} a={aItems.get(s)} b={bItems.get(s)} maxAbs={maxAbs} />
             ))}
           </ol>
-          <p className="mt-3 text-meta leading-relaxed text-cream-dimmer">
-            The sheet cannot see most of defence — help rotations, deterrence, switching — so a
-            defensive box line earns little either way for either man, and it is the tape that
-            decides defence for anyone it has watched.
-          </p>
         </section>
       )}
 
       {/* ── The verdict ──────────────────────────────────────────────── */}
       <section className="mt-8 border-l-2 border-cat-hoops pl-3">
-        <h3 className="font-display text-lg text-cream">The short version</h3>
+        <h3 className="font-display text-lg text-cream">Summary</h3>
         <p className="mt-1 text-sm leading-relaxed text-cream-dim">{monoNumbers(sentence)}</p>
         {v.shapesDiffer && (
           <p className="mt-2 text-xs text-cream-dimmer">
-            The two are priced from different ingredients — one has a plus-minus history to mix in
-            and the other does not — so the reason above is picked on the coarser split both of
-            them have: the scouting report against the tape.
+            Compared on the shared prior-vs-tape split (only one has plus-minus history).
           </p>
         )}
       </section>
 
-      <p className="mt-6 text-xs leading-relaxed text-cream-dimmer">
-        A positive defence is <em>good</em> defence — points he stops — and offence and defence add
-        to a man&rsquo;s net. Every number above is read off the model&rsquo;s own fit, and the
-        build checks that the rows add up to the rating on every player.
-        {lam != null && (
-          <>
-            {" "}
-            The tape&rsquo;s pull is set by one constant: at about{" "}
-            <span className="font-mono">{lam.toLocaleString()}</span> possessions the model
-            believes a man&rsquo;s own numbers and his scouting report equally; at ten times that,
-            almost only him.
-          </>
-        )}
-      </p>
+      <NotesDrawer>
+        <p>
+          Box score stats miss most of defense (rotations, switching, deterrence), so the tape
+          carries most defensive credit.
+        </p>
+        <p>
+          Positive defense means points stopped; offense + defense = net.
+          {lam != null && (
+            <>
+              {" "}
+              Prior and tape get equal weight around{" "}
+              <span className="font-mono text-cream-dim">{lam.toLocaleString()}</span> possessions.
+            </>
+          )}
+        </p>
+      </NotesDrawer>
     </>
   );
 }

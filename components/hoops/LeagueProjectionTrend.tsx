@@ -714,23 +714,20 @@ export default function LeagueProjectionTrend({
       <p className="mt-3 max-w-[80ch] text-meta text-cream-dimmer">
         {model === "pace" ? (
           <>
-            Raw record pace (winning percentage stretched to 82 games) after each night&rsquo;s games, one line per
-            team; the dashed line is a .500 season (41 wins).{compPath ? " Focus shows the sim's projected wins as a dashed line." : " Tap one team to compare it against the sim's line."}
+            Win% × 82 after each night · dashed = .500.
+            {compPath ? " Dashed overlay = sim wins." : " Tap a team to compare against the sim."}
           </>
         ) : (
           <>
-            {metricLong} after each night&rsquo;s games, one line per team
-            {activeMetric === "wins" ? "; the dashed line is a .500 season (41 wins)" : ""}.
-            {compPath ? " The dashed line beside the focused team is its raw record pace." : ""} The step each line
-            takes in late October lands on that team&rsquo;s third game, when the model first lets this season&rsquo;s
-            results count.
+            {metricLong} · {activeMetric === "wins" ? "dashed = .500 · " : ""}
+            {compPath ? "dashed overlay = raw pace · " : ""}
+            click any team for its{" "}
+            <Link href="/hoops/sim/teams" className="text-cat-hoops hover:text-cream">
+              80% range
+            </Link>
+            .
           </>
-        )}{" "}
-        Each team&rsquo;s own line, with its 80% range, is on its{" "}
-        <Link href="/hoops/sim/teams" className="text-cat-hoops hover:text-cream">
-          team page
-        </Link>
-        .
+        )}
       </p>
     </section>
   );

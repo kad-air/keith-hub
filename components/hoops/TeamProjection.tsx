@@ -224,17 +224,13 @@ export default function TeamProjection({
           </div>
 
           <p className="mt-2 text-meta text-cream-dimmer">
-            Full 0–{GAMES_PER_TEAM} season scale, from {fmtAsOf(summary.first.date)} to{" "}
-            {fmtAsOf(summary.last.date)}. The shaded band is the 80% win range; banked wins step up
-            from 0 with each victory, and the dashed ceiling drops from {GAMES_PER_TEAM} with each
-            loss. A line climbing above its start means {tri} has been winning more than its
-            ratings said it would.
+            0–{GAMES_PER_TEAM} win scale ({fmtAsOf(summary.first.date)} –{" "}
+            {fmtAsOf(summary.last.date)}).
             {summary.rebuiltThrough && (
               <>
                 {" "}
-                Nights through {fmtAsOf(summary.rebuiltThrough)} were re-run afterwards with today&rsquo;s
-                model, using only the games and injury list known that night; later nights are as the
-                nightly ran them.
+                Through {fmtAsOf(summary.rebuiltThrough)}: re-run with today&rsquo;s model using
+                only data known each night.
               </>
             )}
           </p>

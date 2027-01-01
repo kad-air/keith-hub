@@ -163,15 +163,8 @@ export function TeamBoxTable({
  */
 export function VarianceNote() {
   return (
-    <p className="mt-5 border-l-2 border-cat-hoops pl-3 text-body text-cream-dim">
-      <span className="font-mono text-kicker uppercase tracking-kicker text-cat-hoops">
-        Variance honesty
-      </span>
-      <br />
-      Player-level spread here <em>understates</em> real game-to-game variance. There are no hot or
-      cold shooting nights in this model, no minutes variance, and no usage response to matchup or
-      injury — a multinomial over fixed shares is the whole mechanism. A projected 24 is a centre of
-      mass, not a forecast of the night.
+    <p className="mt-4 border-l-2 border-cat-hoops pl-3 text-meta text-cream-dim">
+      Box scores use fixed shooting and minutes shares — real game-to-game swings are wider.
     </p>
   );
 }
@@ -179,17 +172,15 @@ export function VarianceNote() {
 /** How the stat lines were built, in the terms the model actually works in. */
 export function BoxScoreCaveats() {
   return (
-    <p className="mt-3 text-meta leading-relaxed text-cream-dimmer">
-      Minutes are a mechanical renormalisation of season-typical minutes onto a 240-minute team
-      game, not a rotation or coach-decision model. Points come from the possession engine;
-      rebounds, assists, steals, blocks and turnovers are per-possession rates times{" "}
-      <em>this game&rsquo;s own</em> simulated possession count, so pace flows through every column.
-      The engine itself only models points directly.
+    <p>
+      Minutes are renormalized onto 240 team minutes (not a coach rotation model). Points come from
+      the possession engine; rebounds, assists, steals, blocks, and turnovers scale per-possession
+      rates by this game&rsquo;s simulated possessions.
     </p>
   );
 }
 
-/** run_id + fit provenance. Always on screen — reproducibility for free. */
+/** run_id + fit provenance for the NotesDrawer. */
 export function RunProvenance({
   box,
   extra,
@@ -198,7 +189,7 @@ export function RunProvenance({
   extra?: React.ReactNode;
 }) {
   return (
-    <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-rule/60 pt-3 font-mono text-kicker text-cream-dimmer">
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-rule/60 pt-2.5 font-mono text-kicker text-cream-dimmer">
       <dt>run_id</dt>
       <dd className="break-all text-right text-cream-dim">{box.runId}</dd>
       <dt>Fit</dt>
