@@ -14,6 +14,7 @@ import {
   PLAYER_SORTS,
   defaultSortFor,
   filterPlayers,
+  normalizePlayerBasis,
   normalizePlayerSort,
   playerRowsFromBundle,
   rankPlayers,
@@ -407,6 +408,14 @@ function checkRanking(rows: ReturnType<typeof playerRowsFromBundle>): void {
       normalizePlayerSort("def") === "def",
     "normalizePlayerSort must map legacy value/net deep links cleanly to overall",
   );
+  check(
+    normalizePlayerBasis("season") === "season" &&
+      normalizePlayerBasis("per_game") === "per_game" &&
+      normalizePlayerBasis("per-game") === "per_game" &&
+      normalizePlayerBasis("pg") === "per_game" &&
+      normalizePlayerBasis("bogus") === null,
+    "normalizePlayerBasis must normalize valid bases and reject unknown strings",
+  );
 
   const ranked = rankPlayers(rows, "overall", floor);
   check(ranked.length === rows.length, "rankPlayers dropped players — every roster spot must survive");
@@ -490,6 +499,50 @@ function checkRanking(rows: ReturnType<typeof playerRowsFromBundle>): void {
   const named = (p: RankedPlayer | undefined): string =>
     p ? `${p.name} (${p.tri}) ${(p.overall as number).toFixed(2)}` : "—";
   notes.push(`overall #1 ${named(rankable[0])} · #2 ${named(rankable[1])} · #3 ${named(rankable[2])}`);
+
+  if (rows.some((r) => r.mvp != null)) {
+    const pgRanked = rankPlayers(rows, "overall", floor, null, "per_game", players?.mvp_meta ?? null);
+    const pgRankable = pgRanked.filter((p) => p.rank > 0);
+    const pgUnranked = pgRanked.filter((p) => p.rank === 0);
+    check(
+      pgRankable.findIndex((p, i) => p.rank !== i + 1) === -1,
+      "rankPlayers(per_game): ranks must be dense 1..n",
+    );
+    check(
+      pgRankable.every((p, i) => i === 0 || (pgRankable[i - 1].overall as number) >= (p.overall as number)),
+      "rankPlayers(per_game): not in descending overall order",
+    );
+    check(
+      pgRankable.every((p) => Math.round(((p.off as number) + (p.def as number)) * 100) / 100 === p.overall),
+      "rankPlayers(per_game): off + def must equal overall to 2 decimals",
+    );
+    const seasonUnrankedIds = unranked.map((p) => p.athlete_id).sort((a, b) => a - b).join(",");
+    const pgUnrankedIds = pgUnranked.map((p) => p.athlete_id).sort((a, b) => a - b).join(",");
+    check(
+      seasonUnrankedIds === pgUnrankedIds,
+      "rankPlayers(per_game): unranked set must match season mode",
+    );
+    const seasonById = new Map(rankable.map((p) => [p.athlete_id, p]));
+    let bigJumper = false;
+    for (const p of pgRankable) {
+      const s = seasonById.get(p.athlete_id);
+      if (!s || !p.mvp) continue;
+      if (p.mvp.gp === p.mvp.team_gp) {
+        check(
+          Math.abs((p.overall as number) - (s.overall as number)) <= 0.02,
+          `rankPlayers(per_game): full-availability ${p.name} (${p.overall}) drifted from season (${s.overall})`,
+        );
+      } else if (p.mvp.gp < p.mvp.team_gp && (s.overall as number) > 0) {
+        check(
+          (p.overall as number) >= (s.overall as number) - 0.02,
+          `rankPlayers(per_game): missed-game positive ${p.name} (${p.overall}) fell below season (${s.overall})`,
+        );
+        if ((p.overall as number) - (s.overall as number) > 0.5) bigJumper = true;
+      }
+    }
+    check(bigJumper, "rankPlayers(per_game): expected at least one injured positive player to jump > 0.5 pts");
+    notes.push(`per-game #1 ${named(pgRankable[0])} · #2 ${named(pgRankable[1])} · #3 ${named(pgRankable[2])}`);
+  }
 }
 
 // ─────────────────────────────────────── 5. absence tolerance (committed) ──
@@ -698,6 +751,25 @@ function checkStackFieldsSynthetic(fixture: PlayerRow[]): void {
 
   const defRanked = rankPlayers(fixture, "def", null);
   check(defRanked[0]?.name === "Synthetic Stack Bravo", "rankPlayers(def): expected Bravo #1 on defense (1.8 > 1.5)");
+
+  // Per-game fallback mode (without mvpMeta): Alpha (30/32, 3.5 + 1.5 = 5.0) -> 3.73 + 1.60 = 5.33
+  const pgRanked = rankPlayers(fixture, "overall", null, null, "per_game");
+  const pgAlpha = pgRanked.find((p) => p.name === "Synthetic Stack Alpha");
+  const pgUnranked = pgRanked.filter((p) => p.rank === 0);
+  check(
+    pgAlpha != null && pgAlpha.off === 3.73 && pgAlpha.def === 1.6 && pgAlpha.overall === 5.33,
+    `rankPlayers(per_game fallback): expected Alpha 3.73 + 1.60 = 5.33, got ${pgAlpha?.off} + ${pgAlpha?.def} = ${pgAlpha?.overall}`,
+  );
+  check(
+    pgUnranked.length === 1 && pgUnranked[0]?.name === "Synthetic No Stack",
+    "rankPlayers(per_game fallback): expected 0-GP No Stack unranked",
+  );
+  check(
+    pgRanked
+      .filter((p) => p.rank > 0)
+      .every((p) => Math.round(((p.off as number) + (p.def as number)) * 100) / 100 === p.overall),
+    "rankPlayers(per_game fallback): off + def must equal overall to 2 decimals",
+  );
 
   // Predictive roster ranking (`rankRosterByPredictive`)
   const ranked = rankRosterByPredictive(fixture, null);
