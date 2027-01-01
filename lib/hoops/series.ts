@@ -1,15 +1,16 @@
-// Best-of-seven series odds from two single-game win probabilities.
-//
-// Pure — no fs, no db, no engine. The matchup screen already knows how often
-// team A beats team B on A's floor (one sim) and can ask for the mirror image
-// (a second sim, A on B's floor); everything a series needs beyond that is
-// arithmetic, and arithmetic should not be re-simulated.
-//
-// 🔴 What this deliberately does NOT know: playoff basketball. hoops-sim
-// measured that a top-heavy team plays ABOVE its regular-season rating in May
-// because its rotation shortens (docs/milestones/may-risers.md), and that
-// channel is not ported here. So these are "seven regular-season games in the
-// NBA's 2-2-1-1-1 home-court pattern", and the UI must say so.
+// Best-of-seven series odds from two single-game win probabilities, with
+// optional playoff rotation-shortening adjustment from hoops-sim's
+// `playoff_concentration_delta` (+delta/2 to offense, -delta/2 to defense).
+
+/** Approximate regular-season game win probability shift for a playoff margin delta (normal link, sigma ~11.5). */
+export function adjustWinProbForPlayoffs(baseWinProb: number, marginDelta: number, sigma = 11.5): number {
+  if (!Number.isFinite(marginDelta) || Math.abs(marginDelta) < 1e-6) return baseWinProb;
+  const p = Math.min(0.9999, Math.max(0.0001, baseWinProb));
+  // Logit approximation to normal probit (sigma=11.5 -> logit scale ~sigma/1.7)
+  const logit = Math.log(p / (1 - p));
+  const shifted = logit + marginDelta / (sigma / 1.7);
+  return 1 / (1 + Math.exp(-shifted));
+}
 
 /**
  * Court pattern of an NBA series: whose floor each game is on, in order.

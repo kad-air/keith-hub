@@ -71,6 +71,14 @@ export interface DecodedParams {
   marginFeedbackPpp: Float64Array; // nMarginBuckets
   marginFeedbackN: Float64Array; // nMarginBuckets
 
+  /** Optional Wave 4B subsampled 3PA shot-diet grid. */
+  dietGrid?: {
+    rateGrid: Float64Array;
+    baseProbs: Matrix[];
+    thetaGrid: Matrix[];
+    leagueRate: number;
+  };
+
   constants: HoopsConstants;
 }
 
@@ -265,6 +273,23 @@ export function decodeParams(file: RawParamsFile, options: DecodeOptions = {}): 
     ),
     marginFeedbackPpp: vector(ps.margin_feedback_ppp, "margin_feedback_ppp", ps.n_margin_buckets),
     marginFeedbackN: vector(ps.margin_feedback_n, "margin_feedback_n", ps.n_margin_buckets),
+
+    dietGrid: ps.diet_grid
+      ? (() => {
+          const dg = ps.diet_grid;
+          const g2 = dg.diet_rate_grid.length;
+          return {
+            rateGrid: vector(dg.diet_rate_grid, "diet_rate_grid", g2),
+            baseProbs: dg.diet_base_probs.map((m, i) =>
+              flatten(m, `diet_base_probs[${i}]`, ps.n_tables, nCategories),
+            ),
+            thetaGrid: dg.diet_theta_grid.map((m, i) =>
+              flatten(m, `diet_theta_grid[${i}]`, ps.n_tables, gridSize),
+            ),
+            leagueRate: dg.diet_league_rate,
+          };
+        })()
+      : undefined,
 
     constants: file.constants,
   };

@@ -58,6 +58,15 @@ interface Resolved {
   homeDef: number;
   awayOff: number;
   awayDef: number;
+  expectedPossPerTeam?: number;
+  threeRateHome?: number;
+  threeRateAway?: number;
+  playoffConcentrationHome?: number;
+  playoffConcentrationAway?: number;
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
 }
 
 function resolve(input: MatchupInput): Resolved {
@@ -71,27 +80,47 @@ function resolve(input: MatchupInput): Resolved {
   if (!homeRow) throw new UnknownTeamError(home);
   if (!awayRow) throw new UnknownTeamError(away);
 
-  // 🔴 With no mode asked for, take the best read available tonight: the
-  // nightly one where the bundle carries a complete set and the sender vouched
-  // for it, otherwise the blend — which is what every caller got before hub-v2.
-  // The chosen mode is baked into the run_id and printed on every result
-  // surface, so this is never a silent substitution.
   const ratingMode = input.ratingMode ?? resolveRatingMode(rows);
   const neutralSite = input.neutralSite ?? false;
   const coords: RunCoordinates = { home, away, neutralSite, ratingMode };
 
   const h = offDefOf(homeRow, ratingMode);
   const a = offDefOf(awayRow, ratingMode);
+  const meta = getHoopsMeta();
+
+  // Wave 5: live pace (sum rule clamped [0.90, 1.10]) and 3PA shot diet with opponent defense.
+  const hPace = homeRow.pace_rel ?? 1.0;
+  const aPace = awayRow.pace_rel ?? 1.0;
+  const paceFactor = clamp(1.0 + (hPace - 1.0) + (aPace - 1.0), 0.9, 1.1);
+  const expectedPossPerTeam =
+    homeRow.pace_rel != null || awayRow.pace_rel != null
+      ? meta.avgPossPerTeamGame * paceFactor
+      : undefined;
+
+  const lg3 = meta.threeRateLeague ?? 0.4297;
+  const threeRateHome =
+    homeRow.three_rate != null
+      ? clamp(homeRow.three_rate + 0.5 * ((awayRow.three_rate_def_allowed ?? lg3) - lg3), 0.3, 0.55)
+      : undefined;
+  const threeRateAway =
+    awayRow.three_rate != null
+      ? clamp(awayRow.three_rate + 0.5 * ((homeRow.three_rate_def_allowed ?? lg3) - lg3), 0.3, 0.55)
+      : undefined;
 
   return {
     coords,
     runId: input.runId ?? encodeRunId(coords, input.nonce ?? "0"),
     rows,
-    meta: getHoopsMeta(),
+    meta,
     homeOff: h.off,
     homeDef: h.def,
     awayOff: a.off,
     awayDef: a.def,
+    expectedPossPerTeam,
+    threeRateHome,
+    threeRateAway,
+    playoffConcentrationHome: homeRow.playoff_concentration_delta ?? 0,
+    playoffConcentrationAway: awayRow.playoff_concentration_delta ?? 0,
   };
 }
 
@@ -119,6 +148,9 @@ export function runMatchup(input: MatchupInput): MatchupRun {
     hcaPts: r.meta.hcaPts,
     nSims,
     neutralSite: r.coords.neutralSite,
+    expectedPossPerTeam: r.expectedPossPerTeam,
+    threeRateHome: r.threeRateHome,
+    threeRateAway: r.threeRateAway,
   });
 
   const box = buildBoxscore({

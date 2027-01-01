@@ -30,16 +30,12 @@ export const metadata: Metadata = { title: "Hoops · Matchup — hub" };
 export default function HoopsMatchupPage({
   searchParams,
 }: {
-  searchParams: { home?: string; away?: string; mode?: string; neutral?: string };
+  searchParams: { home?: string; away?: string; neutral?: string };
 }) {
   const rows = getTeamRows();
   const meta = getHoopsMeta();
-  // Same lenses, same default, as /hoops/sim/teams — the matchup used to offer
-  // three lenses and default to the blend while the teams page offered four
-  // and defaulted to the nightly read the sim actually prices with.
   const modes = availableRatingModes(rows);
-  const asked = isRatingMode(searchParams.mode) ? searchParams.mode : null;
-  const mode = asked && modes.includes(asked) ? asked : resolveRatingMode(rows);
+  const mode = resolveRatingMode(rows);
 
   // Default to the two best teams by the chosen rating — the matchup someone
   // opening this screen cold is most likely to want, and it makes the shape of

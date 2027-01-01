@@ -203,6 +203,33 @@ function cumPick(cum: Matrix, row: number, u: number): number {
 
 // ── Public API ───────────────────────────────────────────────────────────
 
+function dietInterpolatedMatrices(
+  params: DecodedParams,
+  rate: number | undefined,
+): { baseProbs: Matrix; thetaGrid: Matrix } | null {
+  const dg = params.dietGrid;
+  if (rate == null || !dg || dg.rateGrid.length < 2) return null;
+  const rg = dg.rateGrid;
+  const r = clamp(rate, rg[0], rg[rg.length - 1]);
+  const hi = clamp(searchsortedLeft(rg, r), 1, rg.length - 1);
+  const lo = hi - 1;
+  const f = (r - rg[lo]) / Math.max(rg[hi] - rg[lo], 1e-12);
+  if (f <= 0) return { baseProbs: dg.baseProbs[lo], thetaGrid: dg.thetaGrid[lo] };
+  if (f >= 1) return { baseProbs: dg.baseProbs[hi], thetaGrid: dg.thetaGrid[hi] };
+  const bpLo = dg.baseProbs[lo];
+  const bpHi = dg.baseProbs[hi];
+  const bpData = new Float64Array(bpLo.data.length);
+  for (let i = 0; i < bpData.length; i++) bpData[i] = (1 - f) * bpLo.data[i] + f * bpHi.data[i];
+  const thLo = dg.thetaGrid[lo];
+  const thHi = dg.thetaGrid[hi];
+  const thData = new Float64Array(thLo.data.length);
+  for (let i = 0; i < thData.length; i++) thData[i] = (1 - f) * thLo.data[i] + f * thHi.data[i];
+  return {
+    baseProbs: { data: bpData, rows: bpLo.rows, cols: bpLo.cols },
+    thetaGrid: { data: thData, rows: thLo.rows, cols: thLo.cols },
+  };
+}
+
 export interface SimulateGameInput {
   params: DecodedParams;
   runId: string;
@@ -216,6 +243,11 @@ export interface SimulateGameInput {
   hcaPts: number;
   nSims: number;
   neutralSite?: boolean;
+  /** Optional matchup-level expected possessions per team (live pace ON). */
+  expectedPossPerTeam?: number;
+  /** Optional per-team 3PA shot-diet rates (used when params.dietGrid is present). */
+  threeRateHome?: number;
+  threeRateAway?: number;
 }
 
 export interface GameSimResult {
@@ -268,9 +300,18 @@ export function simulateGame(input: SimulateGameInput): GameSimResult {
     hcaPts,
     nSims: n,
     neutralSite = false,
+    expectedPossPerTeam,
+    threeRateHome,
+    threeRateAway,
   } = input;
 
-  const avgPoss = params.avgPossPerTeamGame;
+  const avgPoss =
+    expectedPossPerTeam != null && Number.isFinite(expectedPossPerTeam) && expectedPossPerTeam > 50
+      ? expectedPossPerTeam
+      : params.avgPossPerTeamGame;
+  const durationPaceScale = params.avgPossPerTeamGame / avgPoss;
+  const homeDiet = dietInterpolatedMatrices(params, threeRateHome);
+  const awayDiet = dietInterpolatedMatrices(params, threeRateAway);
   const hcaEff = neutralSite ? 0.0 : hcaPts;
 
   // Game-level latents, drawn once and shared by every possession this game.
@@ -382,9 +423,15 @@ export function simulateGame(input: SimulateGameInput): GameSimResult {
           params.baseMeanPpp[tableIdx] + teamDelta + efficiencyLatent[i] + marginFeedback;
         targetPpp = clamp(targetPpp, params.gridPpp[0], params.gridPpp[params.gridPpp.length - 1]);
 
-        const theta = gridInterp(params.gridPpp, params.thetaGrid, tableIdx, targetPpp);
+        const activeBaseProbs = isHomeOff
+          ? (homeDiet ? homeDiet.baseProbs : params.baseProbs)
+          : (awayDiet ? awayDiet.baseProbs : params.baseProbs);
+        const activeThetaGrid = isHomeOff
+          ? (homeDiet ? homeDiet.thetaGrid : params.thetaGrid)
+          : (awayDiet ? awayDiet.thetaGrid : params.thetaGrid);
+        const theta = gridInterp(params.gridPpp, activeThetaGrid, tableIdx, targetPpp);
         const catIdx = tiltedCategory(
-          params.baseProbs,
+          activeBaseProbs,
           params.points,
           tableIdx,
           theta,
@@ -414,7 +461,7 @@ export function simulateGame(input: SimulateGameInput): GameSimResult {
           tableMeanDur + params.durationDispersionScale * (rawDuration - tableMeanDur),
           0.0,
         );
-        const freshDuration = (shrunk * params.durationLevelScale) / paceLatent[i];
+        const freshDuration = (shrunk * params.durationLevelScale * durationPaceScale) / paceLatent[i];
         const actualDuration = hasPending[i] ? pendingDuration[i] : freshDuration;
 
         const resolves = active && actualDuration <= clock[i];

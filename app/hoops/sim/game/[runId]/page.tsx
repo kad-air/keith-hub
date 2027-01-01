@@ -45,7 +45,7 @@ export default function HoopsGamePage({
         home,
         away,
         neutralSite: searchParams.neutral === "1",
-        ratingMode: isRatingMode(searchParams.mode) ? searchParams.mode : resolveRatingMode(),
+        ratingMode: resolveRatingMode(),
       },
       // A wall-clock nonce is the whole point here: each visit to /new mints a
       // DIFFERENT game. The id it lands on is then permanent.

@@ -483,7 +483,11 @@ export function getDb(): Database.Database {
       -- (lib/hoops/movers.ts), which is what every such bundle was.
       nightly_movers_baseline TEXT,
       nightly_movers_state TEXT,
-      nightly_games_played INTEGER
+      nightly_games_played INTEGER,
+      three_rate REAL,
+      three_rate_def_allowed REAL,
+      pace_rel REAL,
+      playoff_concentration_delta REAL
     );
 
     -- value_off_per36/value_def_per36 are the genuine offence/defence split of
@@ -1018,6 +1022,10 @@ export function getDb(): Database.Database {
     "nightly_movers_baseline TEXT",
     "nightly_movers_state TEXT",
     "nightly_games_played INTEGER",
+    "three_rate REAL",
+    "three_rate_def_allowed REAL",
+    "pace_rel REAL",
+    "playoff_concentration_delta REAL",
   ]) {
     const name = col.split(" ")[0];
     if (!hoopsTeamEarlyCols.includes(name)) {
@@ -1029,6 +1037,9 @@ export function getDb(): Database.Database {
   ).map((c) => c.name);
   if (!hoopsParamsEarlyCols.includes("nightly_movers_last_season_teams")) {
     dbInstance.exec(`ALTER TABLE hoops_params ADD COLUMN nightly_movers_last_season_teams INTEGER`);
+  }
+  if (!hoopsParamsEarlyCols.includes("three_rate_league")) {
+    dbInstance.exec(`ALTER TABLE hoops_params ADD COLUMN three_rate_league REAL`);
   }
 
   return dbInstance;

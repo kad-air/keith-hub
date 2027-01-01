@@ -33,21 +33,16 @@ export function generateMetadata({ params }: { params: { tri: string } }): Metad
 
 export default function HoopsTeamPage({
   params,
-  searchParams,
 }: {
   params: { tri: string };
-  searchParams: { mode?: string };
 }) {
   const tri = params.tri.toUpperCase();
   const rows = getTeamRows();
   if (!rows.some((r) => r.tri === tri)) notFound();
 
-  // The same lenses and default as /hoops/sim/teams and /hoops — four cards when
-  // the bundle carries a nightly read, and the default is the one the sim
-  // prices with.
+  // Single unified model: nightly in-season, preseason blend in offseason.
   const modes = availableRatingModes(rows);
-  const asked = isRatingMode(searchParams.mode) ? searchParams.mode : null;
-  const mode = asked && modes.includes(asked) ? asked : resolveRatingMode(rows);
+  const mode = resolveRatingMode(rows);
   const byMode = Object.fromEntries(
     modes.map((m) => [m, rankTeams(rows, m).find((t) => t.tri === tri)!]),
   );
@@ -107,38 +102,34 @@ export default function HoopsTeamPage({
 
       <div className="xl:grid xl:grid-cols-2 xl:gap-x-12">
       <div className="min-w-0">
-      <div className={`mt-5 grid gap-2 ${modes.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
-        {modes.map((m) => {
-          const t = byMode[m];
-          const active = m === mode;
-          return (
-            <Link
-              key={m}
-              href={`/hoops/sim/teams/${tri}?mode=${m}`}
-              className={`border px-3 py-2 transition-colors ${
-                active
-                  ? "border-cat-hoops/70 bg-cat-hoops/10"
-                  : "border-rule/60 hover:border-cat-hoops/40"
-              }`}
-            >
-              <p className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
-                {MODE_COPY[m].label}
-              </p>
-              <p
-                className={`mt-1 font-display text-xl ${active ? "text-cat-hoops" : "text-cream"}`}
-              >
-                {fmtSigned(t.net)}
-              </p>
-              <p className="font-mono text-kicker text-cream-dimmer">
-                #{t.rank} · {fmtSigned(t.off)} / {fmtSigned(t.def)}
-              </p>
-            </Link>
-          );
-        })}
+      <div className="mt-5 grid grid-cols-3 gap-2">
+        <div className="border border-cat-hoops/70 bg-cat-hoops/10 px-3 py-2">
+          <p className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
+            Net
+          </p>
+          <p className="mt-1 font-display text-xl text-cat-hoops">{fmtSigned(team.net)}</p>
+          <p className="font-mono text-kicker text-cream-dimmer">#{team.rank} in NBA</p>
+        </div>
+        <div className="border border-rule/60 px-3 py-2">
+          <p className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
+            Offense
+          </p>
+          <p className="mt-1 font-display text-xl text-cream">{fmtSigned(team.off)}</p>
+          <p className="font-mono text-kicker text-cream-dimmer">pts / 100</p>
+        </div>
+        <div className="border border-rule/60 px-3 py-2">
+          <p className="font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
+            Defense
+          </p>
+          <p className="mt-1 font-display text-xl text-cream">{fmtSigned(team.def)}</p>
+          <p className="font-mono text-kicker text-cream-dimmer">allowed / 100</p>
+        </div>
       </div>
 
       <p className="mt-3 border-l-2 border-cat-hoops/50 pl-3 text-body text-cream-dim">
-        {MODE_COPY[mode].blurb}
+        {mode === "nightly"
+          ? `Nightly model · last ${nightly.lastNGames ?? 10} games blended with season ratings.`
+          : "Preseason blend · roster ratings mixed with prior results."}
       </p>
       {team.modeDisagreement >= 5 && (
         <p className="mt-2 border-l-2 border-cat-hoops pl-3 text-body text-cream-dim">
