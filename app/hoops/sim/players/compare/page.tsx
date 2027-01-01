@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import ComparePickers from "@/components/hoops/ComparePicker";
 import type { PickOption } from "@/components/hoops/ComparePicker";
 import HoopsNav from "@/components/hoops/HoopsNav";
+import NotesDrawer from "@/components/hoops/NotesDrawer";
 import PlayerCompare from "@/components/hoops/PlayerCompare";
 import type { ComparePlayer } from "@/components/hoops/PlayerCompare";
 import { rankPlayers, replacementLevelsOf } from "@/lib/hoops/playervalue";
@@ -91,16 +92,10 @@ export default function HoopsComparePage({
 
       <header className="mt-3">
         <h2 className="font-display text-2xl text-cream">Side by side</h2>
-        <p className="mt-1 text-body text-cream-dim">
-          Two players&rsquo; ratings with the working shown — where each man&rsquo;s number came
-          from, and which part of it puts one above the other.
+        <p className="mt-1 text-meta text-cream-dim">
+          Rating breakdown side by side
+          {levels ? ` · 0 = replacement (${fmtSigned(levels.net, 2)}/36 vs avg)` : ""}.
         </p>
-        {levels && (
-          <p className="mt-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
-            0 = a replacement-level player ({fmtSigned(levels.net, 2)} per 36 below the league
-            average this season)
-          </p>
-        )}
       </header>
 
       <div className="mt-4">
@@ -109,7 +104,7 @@ export default function HoopsComparePage({
 
       {same && (
         <p className="mt-6 border-l-2 border-cat-hoops pl-3 text-body text-cream-dim">
-          That is the same man on both sides — pick two different players.
+          Pick two different players.
         </p>
       )}
 
@@ -117,18 +112,18 @@ export default function HoopsComparePage({
 
       {!same && !(a && b) && (
         <p className="mt-6 text-body text-cream-dimmer">
-          {a || b
-            ? "Pick the second player and the two ledgers appear side by side."
-            : "Pick two players and their ledgers appear side by side."}
+          {a || b ? "Pick a second player." : "Pick two players to compare."}
         </p>
       )}
 
-      <dl className="mt-8 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-rule/60 pt-3 font-mono text-kicker text-cream-dimmer">
-        <dt>Value as of</dt>
-        <dd className="text-right text-cream-dim">{meta.valueAsOf.slice(0, 10)}</dd>
-        <dt>Fit</dt>
-        <dd className="text-right text-cream-dim">{meta.paramVersion}</dd>
-      </dl>
+      <NotesDrawer summaryMeta={`as of ${meta.valueAsOf.slice(0, 10)}`}>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-kicker text-cream-dimmer">
+          <dt>Value as of</dt>
+          <dd className="text-right text-cream-dim">{meta.valueAsOf.slice(0, 10)}</dd>
+          <dt>Fit</dt>
+          <dd className="text-right text-cream-dim">{meta.paramVersion}</dd>
+        </dl>
+      </NotesDrawer>
     </article>
   );
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import NotesDrawer from "@/components/hoops/NotesDrawer";
 import { ledgerLines, seasonLabel, shiftExplainToReplacement } from "@/lib/hoops/compare";
 import type { ReplacementLevels } from "@/lib/hoops/playervalue";
 import { fmtSigned } from "@/lib/hoops/rating";
@@ -165,36 +166,28 @@ export function PlayerExplainBlock({
     <>
       {/* ── 1. The number ─────────────────────────────────────────────── */}
       <section className="mt-6">
-        <h3 className="font-display text-lg text-cream">The number</h3>
-        <p className="mt-1 text-body text-cream-dim">
-          {name} is worth <span className="font-mono text-cream">{fmtSigned(net, 2)}</span> points
-          per 36 minutes {hasReplacementScale ? (
-            <>above a REPLACEMENT-level player — the last man a team could find</>
-          ) : (
-            <>against an average NBA player</>
-          )}{" "}
-          — <span className="font-mono">{fmtSigned(e.final.off, 2)}</span> of it on offence and{" "}
-          <span className="font-mono">{fmtSigned(e.final.def, 2)}</span> on defence.
+        <p className="text-body text-cream-dim">
+          <span className="font-mono text-cream">{fmtSigned(net, 2)}</span> pts/36{" "}
+          {hasReplacementScale ? "above replacement" : "vs. league average"} (
+          <span className="font-mono">{fmtSigned(e.final.off, 2)}</span> off,{" "}
+          <span className="font-mono">{fmtSigned(e.final.def, 2)}</span> def)
           {valuePg != null && expectedMinutes != null && (
             <>
-              {" "}
-              Over the <span className="font-mono">{expectedMinutes.toFixed(1)}</span> minutes we
-              expect him to play, that is{" "}
-              <span className="font-mono text-cream">{fmtSigned(valuePg, 2)}</span> points of
-              margin a game{hasReplacementScale ? " above a replacement player" : ""}.
+              {" · "}
+              <span className="font-mono text-cream">{fmtSigned(valuePg, 2)}</span> pts/g at{" "}
+              <span className="font-mono">{expectedMinutes.toFixed(1)}</span> expected min
             </>
           )}
+          .
         </p>
       </section>
 
       {/* ── 2. The ledger ─────────────────────────────────────────────── */}
       <section className="mt-6">
         <h3 className="font-display text-lg text-cream">How we got there</h3>
-        <p className="mt-1 text-body text-cream-dim">
-          Two things make the rating: a <em>scouting report</em> written before the tape is
-          watched, and the <em>tape</em> — every possession he has played since {first}
-          {last && ` through ${last}`}, which pulls him away from the report in proportion to how
-          much of him it has seen.
+        <p className="mt-1 text-meta text-cream-dimmer">
+          Pre-tape prior blended with every possession from {first}
+          {last && `–${last}`}.
         </p>
 
         <ol className="mt-3">
@@ -217,36 +210,17 @@ export function PlayerExplainBlock({
             />
           ))}
         </ol>
-
-        <p className="mt-3 text-meta leading-relaxed text-cream-dimmer">
-          A positive defence is <em>good</em> defence — points he stops. Offence and defence add
-          to his net. Every row above is read off the model&rsquo;s own fit, and the build checks
-          that the rows add up to the rating on every player.
-          {lam != null && (
-            <>
-              {" "}
-              The tape&rsquo;s pull is set by one constant: at about{" "}
-              <span className="font-mono">{lam.toLocaleString()}</span> possessions the model
-              believes his own numbers and his scouting report equally; at ten times that, almost
-              only him.
-            </>
-          )}
-        </p>
       </section>
 
-      {/* ── 3. The wage sheet, itemised ───────────────────────────────── */}
+      {/* ── 3. Box score breakdown ────────────────────────────────────── */}
       {e.box && items.length > 0 && (
         <section className="mt-8">
-          <h3 className="font-display text-lg text-cream">What his line is paid for</h3>
-          <p className="mt-1 text-body text-cream-dim">
-            His box score, rate by rate, against the league — and what each one earns on the wage
-            sheet. Rates are per 36 minutes, shrunk toward the league&rsquo;s the fewer minutes
-            they rest on.
-            {groupPriced &&
-              " Prices are HIS OWN position group's — a rebound or an assist is not worth the same at every position, so the ×-figure beside each rate can differ from the league-wide sheet below."}
+          <h3 className="font-display text-lg text-cream">Box score breakdown</h3>
+          <p className="mt-1 text-meta text-cream-dimmer">
+            Per-36 rates vs. league, priced by {groupPriced ? "position group" : "league"} weights.
           </p>
           <p className="mt-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
-            Offence · earns {fmtSigned(e.box.off, 2)} a game per 36
+            Offense · {fmtSigned(e.box.off, 2)}/36
           </p>
           <ol className="mt-1">
             {offItems.map((it) => (
@@ -254,91 +228,86 @@ export function PlayerExplainBlock({
             ))}
           </ol>
           <p className="mt-3 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
-            Defence · earns {fmtSigned(e.box.def, 2)} a game per 36
+            Defense · {fmtSigned(e.box.def, 2)}/36
           </p>
           <ol className="mt-1">
             {defItems.map((it) => (
               <ItemRow key={it.stat} item={it} maxAbs={maxAbs} />
             ))}
           </ol>
-          <p className="mt-3 text-meta leading-relaxed text-cream-dimmer">
-            {hasReplacementScale ? (
-              <>
-                A perfectly REPLACEMENT-level line earns{" "}
-                <span className="font-mono">{fmtSigned(e.box.baseline_off, 2)}</span> on offence
-                and <span className="font-mono">{fmtSigned(e.box.baseline_def, 2)}</span> on
-                defence here; the bars are what {name} earns above or below that.
-              </>
-            ) : (
-              <>
-                A perfectly league-average line earns{" "}
-                <span className="font-mono">{fmtSigned(e.box.baseline_off, 2)}</span> on offence
-                and <span className="font-mono">{fmtSigned(e.box.baseline_def, 2)}</span> on
-                defence here; the bars are what {name} earns above or below that.
-              </>
-            )}{" "}
-            The sheet cannot see most of defence — help rotations, deterrence, switching — so a
-            defensive box line earns little either way, and it is the tape that decides defence
-            for anyone it has watched.
-          </p>
         </section>
       )}
 
-      {/* ── 4. The wage sheet itself ──────────────────────────────────── */}
-      {model && Object.keys(model.wage_sheet).length > 0 && (
-        <section className="mt-8">
-          <h3 className="font-display text-lg text-cream">The wage sheet</h3>
-          <p className="mt-1 text-body text-cream-dim">
-            What this model pays a full-season starter for each event, in points. A made shot
-            earns its points back on top of the possession it cost; a turnover costs the
-            possession and then some.
-            {groupPriced &&
-              " This is the LEAGUE-WIDE reference — the reading above is priced at his own position group's rates instead, which is what he actually earned."}
-          </p>
-          <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-data sm:grid-cols-3">
-            {WAGE_COPY.filter(([k]) => model.wage_sheet[k] != null).map(([k, label]) => (
-              <div key={k} className="flex items-baseline justify-between border-b border-rule/30 py-1.5">
-                <dt className="text-cream-dimmer">{label}</dt>
-                <dd className={(model.wage_sheet[k] ?? 0) >= 0 ? "text-cream" : "text-cream-dim"}>
-                  {fmtSigned(model.wage_sheet[k] ?? 0, 2)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
+      {/* ── 4. Notes, wage sheet & tape ───────────────────────────────── */}
+      <NotesDrawer label="Notes, wage sheet & tape">
+        <p>
+          Positive defense means points stopped; offense + defense = net.
+          {lam != null && (
+            <>
+              {" "}
+              Prior and tape get equal weight around{" "}
+              <span className="font-mono text-cream-dim">{lam.toLocaleString()}</span> possessions.
+            </>
+          )}
+        </p>
 
-      {/* ── 5. The tape ───────────────────────────────────────────────── */}
-      {model && (
-        <section className="mt-8">
-          <h3 className="font-display text-lg text-cream">The tape</h3>
-          <p className="mt-1 text-body leading-relaxed text-cream-dim">
-            Every possession from {first} through {last}, with all ten men on the floor named,
-            solved together so a player is credited for what happened with him out there against
-            who he was out there with and against. Recent seasons weigh most.
-            {model.playoffs_included && " A playoff possession counts as exactly one possession."}
-            {model.luck_adjusted &&
-              " On defence, opponents' three-point makes are replaced by what those shots usually go in at — a hot-shooting opponent is a coin flip, not a defensive failing."}{" "}
-            {name} has{" "}
-            <span className="font-mono text-cream">{e.tape.n_off_poss.toLocaleString()}</span>{" "}
-            possessions on it
-            {e.tape.n_def_poss !== e.tape.n_off_poss && (
-              <>
-                {" "}
-                (<span className="font-mono">{e.tape.n_def_poss.toLocaleString()}</span> on defence)
-              </>
-            )}
-            .
+        {e.box && items.length > 0 && (
+          <p>
+            {hasReplacementScale ? "Replacement" : "League-average"} baseline:{" "}
+            <span className="font-mono text-cream-dim">{fmtSigned(e.box.baseline_off, 2)}</span> off
+            / <span className="font-mono text-cream-dim">{fmtSigned(e.box.baseline_def, 2)}</span>{" "}
+            def. Box stats miss most of defense (rotations, switching, deterrence), so the tape
+            carries most defensive credit.
           </p>
-        </section>
-      )}
+        )}
 
-      <p className="mt-6 text-meta text-cream-dimmer">
-        Compare him on the{" "}
+        {model && Object.keys(model.wage_sheet).length > 0 && (
+          <div className="border-t border-rule/60 pt-2.5">
+            <p className="font-mono text-kicker uppercase tracking-kicker text-cream-dim">
+              Wage sheet{groupPriced ? " (league-wide reference)" : ""}
+            </p>
+            <p className="mt-1">
+              Points value per event for a starter.{groupPriced ? " Breakdown above uses position-group rates." : ""}
+            </p>
+            <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-data sm:grid-cols-3">
+              {WAGE_COPY.filter(([k]) => model.wage_sheet[k] != null).map(([k, label]) => (
+                <div key={k} className="flex items-baseline justify-between border-b border-rule/30 py-1.5">
+                  <dt className="text-cream-dimmer">{label}</dt>
+                  <dd className={(model.wage_sheet[k] ?? 0) >= 0 ? "text-cream" : "text-cream-dim"}>
+                    {fmtSigned(model.wage_sheet[k] ?? 0, 2)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+
+        {model && (
+          <div className="border-t border-rule/60 pt-2.5">
+            <p className="font-mono text-kicker uppercase tracking-kicker text-cream-dim">Tape</p>
+            <p className="mt-1">
+              All 10-man possessions from {first}–{last} (recent seasons weighted highest).
+              {model.playoffs_included && " Playoff possessions count 1×."}
+              {model.luck_adjusted && " Opponent 3PT defense is luck-adjusted."}{" "}
+              {name}: <span className="font-mono text-cream-dim">{e.tape.n_off_poss.toLocaleString()}</span>{" "}
+              possessions
+              {e.tape.n_def_poss !== e.tape.n_off_poss && (
+                <>
+                  {" "}
+                  (<span className="font-mono text-cream-dim">{e.tape.n_def_poss.toLocaleString()}</span>{" "}
+                  defense)
+                </>
+              )}
+              .
+            </p>
+          </div>
+        )}
+      </NotesDrawer>
+
+      <p className="mt-4 text-meta text-cream-dimmer">
         <Link href="/hoops/sim/players" className="underline hover:text-cream-dim">
-          league ranking
+          ← League ranking
         </Link>
-        .
       </p>
     </>
   );

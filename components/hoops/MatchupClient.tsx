@@ -10,6 +10,7 @@ import {
   VarianceNote,
 } from "@/components/hoops/BoxScoreTable";
 import MarginHistogram from "@/components/hoops/MarginHistogram";
+import NotesDrawer from "@/components/hoops/NotesDrawer";
 import type { BoxscoreResult } from "@/lib/hoops/boxscore";
 import {
   favouriteView,
@@ -415,38 +416,25 @@ export default function MatchupClient({
               meanMargin={view.meanMargin}
             />
 
-            <p className="mt-3 border-l-2 border-rule/60 pl-3 text-body text-cream-dim">
-              The answer is a <em>distribution</em>, not a number.{" "}
-              <span className="font-mono">{marginLabel(view.meanMargin, view.fav, view.dog, 1)}</span>{" "}
-              is the middle of a cloud about{" "}
-              <span className="font-mono">{(summary.sdMargin * 2).toFixed(0)}</span> points wide —
-              half of these games land between{" "}
-              <span className="font-mono">{marginLabel(view.margin.p25, view.fav, view.dog)}</span>{" "}
-              and{" "}
-              <span className="font-mono">{marginLabel(view.margin.p75, view.fav, view.dog)}</span>,
-              and one in ten finishes outside{" "}
-              <span className="font-mono">
-                {marginLabel(view.margin.p5, view.fav, view.dog)} …{" "}
-                {marginLabel(view.margin.p95, view.fav, view.dog)}
-              </span>
-              .
+            <p className="mt-3 border-l-2 border-rule/60 pl-3 font-mono text-meta text-cream-dim">
+              50%: {marginLabel(view.margin.p25, view.fav, view.dog)} to{" "}
+              {marginLabel(view.margin.p75, view.fav, view.dog)} · 90%:{" "}
+              {marginLabel(view.margin.p5, view.fav, view.dog)} to{" "}
+              {marginLabel(view.margin.p95, view.fav, view.dog)}
             </p>
 
             {lastLined && lastLineFromFav != null && (
-              <p className="mt-3 border-l-2 border-rule/60 pl-3 text-meta text-cream-dimmer">
-                We make it{" "}
-                <span className="font-mono text-cream-dim">
-                  {view.fav} {fmtSigned(view.favSpread)}
-                </span>
-                . The market closed{" "}
+              <p className="mt-2 border-l-2 border-rule/60 pl-3 text-meta text-cream-dimmer">
+                Last meeting ({fmtDate(lastLined.date)}
+                {lastLined.home !== summary.home && !lastLined.neutral && `, at ${lastLined.home}`}):
+                market{" "}
                 <span className="font-mono text-cream-dim">
                   {view.fav} {fmtSigned(lastLineFromFav, 1)}
                 </span>{" "}
-                the last time these two met ({fmtDate(lastLined.date)}
-                {lastLined.home !== summary.home && !lastLined.neutral && `, at ${lastLined.home}`}) —
-                a different night and a different roster. The market&rsquo;s typical miss is
-                smaller than ours, so a gap here says something about the model, not about the
-                game.
+                · sim{" "}
+                <span className="font-mono text-cream-dim">
+                  {view.fav} {fmtSigned(view.favSpread)}
+                </span>
               </p>
             )}
 
@@ -477,28 +465,32 @@ export default function MatchupClient({
           {/* ── Expected box score ─────────────────────────────────── */}
           <section className="mt-8">
             <h2 className="font-display text-xl text-cream">Expected box score</h2>
-            <p className="mt-1 text-body text-cream-dim">
-              What a <em>typical</em> night looks like — every line is a mean over{" "}
-              {summary.nSims.toLocaleString()} simulated games, so the numbers are fractional on
-              purpose. For one specific night with a real final score, sim a single game below.
+            <p className="mt-1 text-meta text-cream-dimmer">
+              Mean over {summary.nSims.toLocaleString()} simulated games.
             </p>
 
             <TeamBoxTable box={result.box.away} mode="expected" poss={result.box.possAway} />
             <TeamBoxTable box={result.box.home} mode="expected" poss={result.box.possHome} />
 
             <VarianceNote />
-            <BoxScoreCaveats />
-            <RunProvenance
-              box={result.box}
-              extra={
-                <>
-                  <dt>Ratings</dt>
-                  <dd className="text-right text-cream-dim">{summary.ratingMode}</dd>
-                  <dt>Elapsed</dt>
-                  <dd className="text-right text-cream-dim">{result.elapsedMs} ms</dd>
-                </>
-              }
-            />
+            <NotesDrawer summaryMeta={`${summary.nSims.toLocaleString()} sims · ${result.elapsedMs} ms`}>
+              <BoxScoreCaveats />
+              <p>
+                Lines are fractional means across simulated nights. Use the button below for one
+                whole-number game.
+              </p>
+              <RunProvenance
+                box={result.box}
+                extra={
+                  <>
+                    <dt>Ratings</dt>
+                    <dd className="text-right text-cream-dim">{summary.ratingMode}</dd>
+                    <dt>Elapsed</dt>
+                    <dd className="text-right text-cream-dim">{result.elapsedMs} ms</dd>
+                  </>
+                }
+              />
+            </NotesDrawer>
 
             <Link
               href={`/hoops/sim/game/new?home=${summary.home}&away=${summary.away}&mode=${summary.ratingMode}${summary.neutralSite ? "&neutral=1" : ""}`}
@@ -555,11 +547,11 @@ function SeriesBlock({
       </p>
       <p className="mt-2 text-meta text-cream-dimmer">
         {neutral
-          ? `Seven games at ${(pHomeEff * 100).toFixed(0)}% each, no home floor.`
-          : `${home} wins ${(pHomeEff * 100).toFixed(0)}% at home and ${(pAwayEff * 100).toFixed(0)}% at ${away}, in the 2-2-1-1-1 pattern.`}{" "}
+          ? `Neutral court (${(pHomeEff * 100).toFixed(0)}% each)`
+          : `${home} ${(pHomeEff * 100).toFixed(0)}% home / ${(pAwayEff * 100).toFixed(0)}% away · 2-2-1-1-1`}
         {hasConc
-          ? `Includes playoff rotation shortening (${home} ${playoffEdge >= 0 ? "+" : ""}${playoffEdge.toFixed(1)} pts/g vs ${away}).`
-          : "Playoff rotation shortening included (near-even here)."}
+          ? ` · playoff rotation ${home} ${playoffEdge >= 0 ? "+" : ""}${playoffEdge.toFixed(1)} pts/g`
+          : " · playoff rotation near-even"}
       </p>
     </div>
   );

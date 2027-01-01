@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import HoopsNav from "@/components/hoops/HoopsNav";
+import NotesDrawer from "@/components/hoops/NotesDrawer";
 import TeamProjection from "@/components/hoops/TeamProjection";
 import {
   availableRatingModes,
@@ -128,15 +129,13 @@ export default function HoopsTeamPage({
 
       <p className="mt-3 border-l-2 border-cat-hoops/50 pl-3 text-body text-cream-dim">
         {mode === "nightly"
-          ? `Nightly model · last ${nightly.lastNGames ?? 10} games blended with season ratings.`
+          ? `Nightly · last ${nightly.lastNGames ?? 10} games blended with season ratings.`
           : "Preseason blend · roster ratings mixed with prior results."}
       </p>
       {team.modeDisagreement >= 5 && (
         <p className="mt-2 border-l-2 border-cat-hoops pl-3 text-body text-cream-dim">
-          Results and roster disagree by{" "}
-          <span className="font-mono">{team.modeDisagreement.toFixed(1)}</span> points on this team
-          — well above the league median. The two ratings are seeing different things here; neither
-          one is the correction.
+          Results and roster ratings disagree by{" "}
+          <span className="font-mono">{team.modeDisagreement.toFixed(1)}</span> pts.
         </p>
       )}
 
@@ -160,16 +159,15 @@ export default function HoopsTeamPage({
             <span className="font-mono text-cream-dim">
               {form.wins}–{form.losses}
             </span>{" "}
-            over the bundle&rsquo;s results window ({form.windowFrom} to {form.windowTo} — the last
-            200 completed games league-wide, not the full season) · scoring{" "}
+            ({form.windowFrom} – {form.windowTo}) ·{" "}
             <span className="font-mono text-cream-dim">
               {avg(form.games.map((g) => g.teamScore))}
             </span>{" "}
-            and allowing{" "}
+            for,{" "}
             <span className="font-mono text-cream-dim">
               {avg(form.games.map((g) => g.oppScore))}
             </span>{" "}
-            a game.
+            against.
           </p>
 
           <div className="mt-3 flex flex-wrap gap-1" aria-label="Recent form, oldest to newest">
@@ -195,9 +193,7 @@ export default function HoopsTeamPage({
           </ol>
 
           <p className="mt-3 text-meta text-cream-dimmer">
-            <em>Line</em> is the closing market spread from {tri}&rsquo;s side — negative means the
-            market had {tri} favoured. <em>Covered</em> / <em>missed</em> is the final margin
-            against that number, which is a check on the market, not on this model.
+            Line = closing spread from {tri}&rsquo;s side (negative = favored).
           </p>
         </section>
       )}
@@ -219,18 +215,8 @@ export default function HoopsTeamPage({
 
       <h3 className="mt-8 font-display text-lg text-cream">Roster</h3>
       <p className="mt-1 text-meta text-cream-dimmer">
-        {roster.length} players, best first by what each one is worth to {tri} on a night he plays.{" "}
-        <em>Val/G</em> is that: his rating times the minutes we expect him to get. <em>Rate</em> is
-        the same rating stated per 36 minutes on the floor, so a bench man who plays well in short
-        bursts reads high there and small on Val/G. Both are the same model that ranks the league on{" "}
-        <Link href="/hoops/sim/players" className="underline hover:text-cream-dim">
-          Players
-        </Link>
-        , as of {meta.valueAsOf.slice(0, 10)} — what we expect of him, not a measurement of this
-        season. A dash means we have no read on him at all.{" "}
-        {hasReplacementScale
-          ? `0 = replacement level (${meta.replacementPer36.toFixed(2)}/36) — the last man a team could realistically find.`
-          : `Replacement level is ${meta.replacementPer36.toFixed(2)}, so a fringe player sits a little below zero rather than at it.`}
+        {roster.length} players · Value/G vs {hasReplacementScale ? "replacement" : "average"} · Min =
+        expected when active.
       </p>
 
       <ol className="mt-4">
@@ -290,12 +276,28 @@ export default function HoopsTeamPage({
         })}
       </ol>
 
-      <p className="mt-4 text-meta text-cream-dimmer">
-        Min is the minutes we expect each man to play on a night he plays — they add to{" "}
-        <span className="font-mono">{totalMinutes.toFixed(0)}</span> here, more than the 240 a game
-        has to give out, because not everybody is available every night. The simulator shares out
-        the real 240 when it plays the game.
-      </p>
+      <NotesDrawer summaryMeta={`values as of ${meta.valueAsOf.slice(0, 10)}`}>
+        <p>
+          Min sums to <span className="font-mono">{totalMinutes.toFixed(0)}</span> because it counts
+          expected minutes when active; simulations renormalize to 240 team minutes.
+        </p>
+        <p>
+          {hasReplacementScale
+            ? `0 = replacement level (${meta.replacementPer36.toFixed(2)}/36).`
+            : `Replacement level is ${meta.replacementPer36.toFixed(2)}/36.`}{" "}
+          Same model as{" "}
+          <Link href="/hoops/sim/players" className="underline hover:text-cream-dim">
+            Players
+          </Link>
+          ; dashes indicate no rating on file.
+        </p>
+        {form.games.length > 0 && (
+          <p>
+            Recent games reflect the bundle&rsquo;s last-200-games window ({form.windowFrom} –{" "}
+            {form.windowTo}), not the full season. Covered/missed tracks the closing market spread.
+          </p>
+        )}
+      </NotesDrawer>
       </div>
       </div>
     </article>

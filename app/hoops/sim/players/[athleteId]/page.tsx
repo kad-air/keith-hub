@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { CompareWithPicker } from "@/components/hoops/ComparePicker";
 import type { PickOption } from "@/components/hoops/ComparePicker";
 import HoopsNav from "@/components/hoops/HoopsNav";
+import NotesDrawer from "@/components/hoops/NotesDrawer";
 import { PlayerExplainBlock } from "@/components/hoops/PlayerExplain";
 import { rankPlayers, replacementLevelsOf, stackDisplay } from "@/lib/hoops/playervalue";
 import {
@@ -92,9 +93,9 @@ export default function HoopsPlayerPage({ params }: { params: { athleteId: strin
         </p>
         <h2 className="mt-1 font-display text-3xl text-cream">{p.name}</h2>
         <p className="mt-1 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
-          {rValue.rank > 0 ? `#${rValue.rank} of ${rValue.of} by value a game` : "unranked"}
-          {rOff.rank > 0 && ` · offence #${rOff.rank}`}
-          {rDef.rank > 0 && ` · defence #${rDef.rank}`}
+          {rValue.rank > 0 ? `#${rValue.rank} of ${rValue.of} by Value/G` : "unranked"}
+          {rOff.rank > 0 && ` · offense #${rOff.rank}`}
+          {rDef.rank > 0 && ` · defense #${rDef.rank}`}
         </p>
         <p className="mt-2 font-mono text-kicker uppercase tracking-kicker">
           <Link href={`/hoops/scores/players/${id}`} className="text-cat-hoops hover:text-cream">
@@ -122,32 +123,29 @@ export default function HoopsPlayerPage({ params }: { params: { athleteId: strin
         />
       </dl>
       {levels && (
-        <p className="mt-2 text-meta text-cream-dimmer">
-          0 = a replacement-level player ({fmtSigned(levels.net, 2)} per 36 below the league
-          average this season), everywhere on this page.
+        <p className="mt-2 font-mono text-kicker text-cream-dimmer">
+          0 = replacement ({fmtSigned(levels.net, 2)}/36 vs league avg)
         </p>
       )}
 
       {gr && (
-        <p className="mt-3 text-body text-cream-dim">
-          This season: <span className="font-mono">{gr.pts.toFixed(1)}</span> points,{" "}
-          <span className="font-mono">{gr.reb.toFixed(1)}</span> rebounds,{" "}
-          <span className="font-mono">{gr.ast.toFixed(1)}</span> assists a game in{" "}
-          <span className="font-mono">{gr.gp}</span> games
+        <p className="mt-3 text-meta text-cream-dim">
+          <span className="font-mono">{gr.pts.toFixed(1)}</span> pts ·{" "}
+          <span className="font-mono">{gr.reb.toFixed(1)}</span> reb ·{" "}
+          <span className="font-mono">{gr.ast.toFixed(1)}</span> ast ({gr.gp} gp)
           {p.per36 && (
             <>
-              {" "}
-              — per 36, <span className="font-mono">{p.per36.fg3m.toFixed(1)}</span> threes,{" "}
-              <span className="font-mono">{p.per36.stl.toFixed(1)}</span> steals,{" "}
-              <span className="font-mono">{p.per36.blk.toFixed(1)}</span> blocks,{" "}
-              <span className="font-mono">{p.per36.tov.toFixed(1)}</span> turnovers
+              {" · per 36: "}
+              <span className="font-mono">{p.per36.fg3m.toFixed(1)}</span> 3PM,{" "}
+              <span className="font-mono">{p.per36.stl.toFixed(1)}</span> stl,{" "}
+              <span className="font-mono">{p.per36.blk.toFixed(1)}</span> blk,{" "}
+              <span className="font-mono">{p.per36.tov.toFixed(1)}</span> tov
             </>
           )}
-          .
         </p>
       )}
       {!gr && (
-        <p className="mt-3 text-body text-cream-dimmer">No games this season.</p>
+        <p className="mt-3 text-meta text-cream-dimmer">No games this season.</p>
       )}
 
       {p.explain && net != null ? (
@@ -161,19 +159,21 @@ export default function HoopsPlayerPage({ params }: { params: { athleteId: strin
       ) : (
         <p className="mt-6 border-l-2 border-cat-hoops pl-3 text-body text-cream-dim">
           {p.stack_net_per36 == null
-            ? "The model has no rating for him — nothing to explain yet."
-            : "This bundle carries the rating but not the ingredients behind it. Push a fresh bundle from the Mini (after `hoops tape-refresh`) and the breakdown appears."}
+            ? "No rating available yet."
+            : "Breakdown missing from this bundle — run `hoops tape-refresh` and publish again."}
         </p>
       )}
 
-      <dl className="mt-8 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-rule/60 pt-3 font-mono text-kicker text-cream-dimmer">
-        <dt>Value as of</dt>
-        <dd className="text-right text-cream-dim">{meta.valueAsOf.slice(0, 10)}</dd>
-        <dt>Fit</dt>
-        <dd className="text-right text-cream-dim">{meta.paramVersion}</dd>
-        <dt>Athlete id</dt>
-        <dd className="text-right text-cream-dim">{p.athlete_id}</dd>
-      </dl>
+      <NotesDrawer summaryMeta={`as of ${meta.valueAsOf.slice(0, 10)}`}>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-kicker text-cream-dimmer">
+          <dt>Value as of</dt>
+          <dd className="text-right text-cream-dim">{meta.valueAsOf.slice(0, 10)}</dd>
+          <dt>Fit</dt>
+          <dd className="text-right text-cream-dim">{meta.paramVersion}</dd>
+          <dt>Athlete id</dt>
+          <dd className="text-right text-cream-dim">{p.athlete_id}</dd>
+        </dl>
+      </NotesDrawer>
     </article>
   );
 }

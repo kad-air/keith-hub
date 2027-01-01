@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import HoopsNav from "@/components/hoops/HoopsNav";
 import LeagueProjectionTrend from "@/components/hoops/LeagueProjectionTrend";
+import NotesDrawer from "@/components/hoops/NotesDrawer";
 import ProjectionTable from "@/components/hoops/ProjectionTable";
 import { FRANCHISES } from "@/lib/hoops/nba-franchises";
 import type { TeamSeries } from "@/lib/hoops/leagueTrend";
@@ -55,9 +56,8 @@ export default function HoopsProjectionsPage({
             No projection has been received yet.
           </p>
           <p className="mt-2 font-mono text-kicker leading-relaxed text-cream-dimmer">
-            The Mac Mini publishes one nightly once hoops-sim declares{" "}
-            <span className="text-cream-dim">season_projection</span> on its bundle. Until then the
-            real table is on{" "}
+            Published nightly once hoops-sim sends{" "}
+            <span className="text-cream-dim">season_projection</span>. Real standings are on{" "}
             <Link href="/hoops/scores/standings" className="text-cat-hoops hover:text-cream">
               Standings
             </Link>
@@ -68,7 +68,8 @@ export default function HoopsProjectionsPage({
         <>
           <p className="mb-3 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
             as of {fmtAsOf(projection.meta.asOfDate)} ·{" "}
-            {projection.meta.seasonStartYear}–{String(projection.meta.seasonStartYear + 1).slice(2)}
+            {projection.meta.seasonStartYear}–{String(projection.meta.seasonStartYear + 1).slice(2)} ·{" "}
+            {projection.meta.replicates.toLocaleString("en-US")} sims
           </p>
 
           <div className="mb-3 flex max-w-[340px] gap-2" role="tablist" aria-label="Projection model">
@@ -96,8 +97,8 @@ export default function HoopsProjectionsPage({
 
           <p className="mb-5 border-l-2 border-cat-hoops/50 pl-3 text-body text-cream-dim">
             {model === "sim"
-              ? "Sim plays out every remaining game using each team's rating, schedule, rest, and listed injuries. vs Pace shows how many wins higher or lower that lands than current win% stretched to 82 games."
-              : "Record pace stretches each team's current winning percentage straight to 82 games — ignoring who is left on the schedule, point margin, and injuries. Set next to the sim to show where a team's record and its projection part ways."}
+              ? "Remaining games simulated with current ratings, schedule, rest, and injuries."
+              : "Current win% stretched to 82 games — no schedule or injury adjustments."}
           </p>
 
           {series.length > 0 && <LeagueProjectionTrend series={series} model={model} />}
@@ -108,36 +109,26 @@ export default function HoopsProjectionsPage({
             <ProjectionTable conference="West" rows={projection.teams} model={model} />
           </div>
 
-          <div className="mt-5 grid max-w-[100ch] gap-2 font-mono text-kicker leading-relaxed text-cream-dimmer">
+          <NotesDrawer summaryMeta={`${projection.meta.replicates.toLocaleString("en-US")} sims`}>
             {model === "pace" && (
               <p>
-                <span className="text-cream-dim">Record pace.</span> Just wins divided by games played,
-                times 82 — no schedule strength, no scoring margin, no injuries, and no playoff or title
-                odds. Because teams do not all have the same number of games played on any given night,
-                the league&apos;s pace wins do not have to sum to 1,230.
+                <span className="text-cream-dim">Record pace:</span> win% × 82 (no schedule, margin,
+                or injury adjustments; league totals may not sum to 1,230 mid-season).
               </p>
             )}
             <p>
-              <span className="text-cream-dim">What this is.</span> Simulated{" "}
-              {projection.meta.replicates.toLocaleString("en-US")} times from the standings after the games
-              of {fmtAsOf(projection.meta.asOfDate)}: every remaining game is played out by the model,
-              and each team&apos;s row is what happened across those seasons. Method, in the sender&apos;s
-              words: {projection.meta.method}
+              <span className="text-cream-dim">Columns:</span> W-L actual record · Proj mean final ·
+              vs Pace sim minus raw pace · 80% win band (4 of 5 seasons) · Playoffs top-6 or
+              play-in win · Title championship odds.
             </p>
             <p>
-              <span className="text-cream-dim">Reading the columns.</span> W-L is the real record so far;
-              Proj is the average final record; vs Pace is the sim minus raw record pace (negative means
-              the sim expects a cooler finish than the record alone); 80% is the band the win total landed
-              in four seasons out of five; Playoffs is a top-6 seed or a play-in win; Title is winning it
-              all. On a narrow screen the play-in, conference-finals and finals columns are folded away.
+              <span className="text-cream-dim">Method:</span> {projection.meta.method}
             </p>
             <p>
-              Rules under 6th and 10th mark the projected playoff and play-in lines by{" "}
-              {model === "pace" ? "pace wins" : "projected wins"} only — the real tiebreakers are not
-              applied here. A projection is a distribution, not a prediction: a 40% title chance loses
-              the title six times in ten.
+              Lines under 6th and 10th sort by{" "}
+              {model === "pace" ? "pace wins" : "projected wins"} without tiebreakers.
             </p>
-          </div>
+          </NotesDrawer>
         </>
       )}
     </article>

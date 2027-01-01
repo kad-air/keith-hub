@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
+import NotesDrawer from "@/components/hoops/NotesDrawer";
 import {
   PLAYER_SORTS,
   SORT_COPY,
@@ -153,57 +154,45 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
       </p>
       {!hasSplit && (
         <p className="mt-2 border-l-2 border-cat-hoops pl-3 text-body text-cream-dim">
-          This bundle carries no offence/defence split, so only the net ranking is available. The
-          values are there in the export — push a fresh bundle from the Mini and the two halves
-          appear.
+          No offense/defense split in this bundle — showing net only.
         </p>
       )}
-      {/* Where the number comes from, folded under a visible summary line —
-          the same shape /hoops/sim/teams uses for "How this rating is built".
-          Three explanatory blocks before rank 1 was most of a phone screen.
-          The summary still carries the two facts that date and qualify every
-          row below it: when the model last looked, and how many men it could
-          not price at all. */}
-      <details className="mt-2 border-l-2 border-rule/60 pl-3">
-        <summary className="cursor-pointer font-mono text-kicker uppercase tracking-kicker text-cream-dimmer hover:text-cream-dim">
-          Where this number comes from · model as of{" "}
-          <span className="text-cream-dim">{meta.valueAsOf.slice(0, 10)}</span>
-          {coverage.valued < coverage.total && (
-            <>
-              {" · "}
-              <span className="text-cream-dim">{coverage.total - coverage.valued}</span> of{" "}
-              {coverage.total} unpriced
-            </>
-          )}
-        </summary>
-        <p className="mt-2 text-meta text-cream-dimmer">
+      <NotesDrawer
+        className="mt-2 border-l-2 border-rule/60 pl-3"
+        label="Notes & method"
+        summaryMeta={`model as of ${meta.valueAsOf.slice(0, 10)}${
+          coverage.valued < coverage.total
+            ? ` · ${coverage.total - coverage.valued} unpriced`
+            : ""
+        }`}
+      >
+        <p>
           {hasReplacementScale ? (
             <>
-              Points per 36 minutes from the Mini&rsquo;s value model as of{" "}
-              <span className="font-mono text-cream-dim">{meta.valueAsOf.slice(0, 10)}</span> — a
-              model estimate, not a measurement of this season. Every number on this page is priced
-              against a REPLACEMENT-level player — the last man a team could realistically find, at{" "}
-              <span className="font-mono text-cream-dim">{meta.replacementPer36.toFixed(2)}</span>{" "}
-              points per 36 minutes this season — so 0 means replacement level everywhere, not a
-              league-average player.
+              Per-36 model estimates as of{" "}
+              <span className="font-mono text-cream-dim">{meta.valueAsOf.slice(0, 10)}</span>. 0 =
+              replacement level (
+              <span className="font-mono text-cream-dim">{meta.replacementPer36.toFixed(2)}</span>/36
+              this season).
             </>
           ) : (
             <>
-              Points per 36 minutes against an average player, from the Mini&rsquo;s value model as
-              of <span className="font-mono text-cream-dim">{meta.valueAsOf.slice(0, 10)}</span> — a
-              model estimate, not a measurement of this season. Replacement level is{" "}
-              <span className="font-mono text-cream-dim">{meta.replacementPer36.toFixed(2)}</span>,
-              so an end-of-bench player sits a little below zero rather than at it.
+              Per-36 model estimates vs. league average as of{" "}
+              <span className="font-mono text-cream-dim">{meta.valueAsOf.slice(0, 10)}</span>.
+              Replacement level:{" "}
+              <span className="font-mono text-cream-dim">{meta.replacementPer36.toFixed(2)}</span>
+              /36.
             </>
-          )}{" "}
+          )}
           {coverage.valued < coverage.total && (
             <>
-              {coverage.total - coverage.valued} of {coverage.total} players have no value estimate
-              at all — no history to price them from — and sit unranked at the bottom.
+              {" "}
+              {coverage.total - coverage.valued} of {coverage.total} players lack prior data and
+              sit unranked.
             </>
           )}
         </p>
-      </details>
+      </NotesDrawer>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor="team-filter">
@@ -269,9 +258,9 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
           here. Same shape as the TeamsClient disagreement flag. */}
       {floor != null && coverage.thin > 0 && (
         <p className="mt-3 text-meta text-cream-dimmer">
-          <span className="text-cat-hoops">!</span> marks the {coverage.thin} players expected under{" "}
-          <span className="font-mono">{floor.toFixed(0)}</span> minutes a night —{" "}
-          <em>Rotation only</em> hides them. Read the minutes and games on each row before the rank.
+          <span className="text-cat-hoops">!</span> = under{" "}
+          <span className="font-mono">{floor.toFixed(0)}</span> expected min/g ({coverage.thin}{" "}
+          players) — use <em>Rotation only</em> to filter.
         </p>
       )}
 

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
+import NotesDrawer from "@/components/hoops/NotesDrawer";
 import {
   fmtSigned,
   modeDisagreement,
@@ -51,8 +52,8 @@ export default function TeamsClient({
   const flagged = teams.filter((t) => t.modeDisagreement >= DISAGREEMENT_FLAG_PTS);
   const modelCaption =
     mode === "nightly"
-      ? `Nightly model · last ${nightly.lastNGames ?? 10} games blended with season ratings`
-      : "Preseason blend · roster ratings mixed with last season's results";
+      ? `Nightly · last ${nightly.lastNGames ?? 10} games blended with season ratings.`
+      : "Preseason blend · roster ratings mixed with prior results.";
 
   return (
     <>
@@ -60,63 +61,13 @@ export default function TeamsClient({
         {modelCaption}
       </p>
 
-      {/* The one nightly fact that is correctness, not polish, stays outside
-          the fold: who the read abstained on. */}
       {mode === "nightly" && nightly.present && nightly.abstained.length > 0 && (
         <p className="mt-2 border-l-2 border-cat-hoops pl-3 text-body text-cream-dim">
           No nightly read yet for{" "}
-          <span className="font-mono">{nightly.abstained.join(" ")}</span> — too few games so far,
-          so they keep their Results rating unchanged rather than showing a number we did not work
-          out.
+          <span className="font-mono">{nightly.abstained.join(" ")}</span> — keeping results rating
+          until enough games are played.
         </p>
       )}
-
-      {/* Provenance and the disagreement note, folded under a visible summary
-          line: they used to be three paragraphs between the buttons and rank
-          1, most of a phone screen before the first team. The summary line
-          still carries the number that matters. */}
-      <details className="mt-2 border-l-2 border-rule/60 pl-3">
-        <summary className="cursor-pointer font-mono text-kicker uppercase tracking-kicker text-cream-dimmer hover:text-cream-dim">
-          How this rating is built · results and roster disagree by{" "}
-          <span className="text-cream-dim">{spread.median.toFixed(1)}</span> pts (median), up to{" "}
-          <span className="text-cream-dim">{spread.max.toFixed(1)}</span> for {spread.maxTeam}
-        </summary>
-      {mode === "nightly" && nightly.present && (
-        <p className="mt-2 text-meta text-cream-dimmer">
-          Built from each team&rsquo;s last{" "}
-          <span className="font-mono text-cream-dim">{nightly.lastNGames ?? 10}</span> games, with
-          player ratings as of{" "}
-          <span className="font-mono text-cream-dim">{nightly.asOf ?? "—"}</span>. It is a{" "}
-          <em>margin</em> read only: a team&rsquo;s contribution to a game&rsquo;s total points is
-          carried straight over from the Results rating, so switching to this lens never changes
-          how high-scoring we expect a game to be, only who we expect to win it.
-          {nightly.priced ? (
-            <> This is also the rating a simulated game is priced with unless you pick another.</>
-          ) : (
-            <>
-              {" "}
-              It is shown here but <em>not</em> used to price a simulated game — the model has not
-              yet vouched for this read as a pricing input.
-            </>
-          )}
-        </p>
-      )}
-      <p className="mt-2 text-meta text-cream-dimmer">
-        Results and roster ratings currently disagree by{" "}
-        <span className="font-mono text-cream-dim">{spread.median.toFixed(1)}</span> points for the
-        median team, and by as much as{" "}
-        <span className="font-mono text-cream-dim">{spread.max.toFixed(1)}</span> for {spread.maxTeam}
-        . The bottom-up roster rating is the noisier of the two — treat a big gap as{" "}
-        <em>these two views disagree</em>, not as a correction.
-        {flagged.length > 0 && (
-          <>
-            {" "}
-            Flagged below (<span className="text-cat-hoops">!</span>):{" "}
-            <span className="font-mono">{flagged.map((t) => t.tri).join(" ")}</span>.
-          </>
-        )}
-      </p>
-      </details>
 
       <ol className="mt-5">
         <li className="flex items-baseline gap-2 border-b border-rule/60 pb-2 font-mono text-kicker uppercase tracking-kicker text-cream-dimmer">
@@ -190,43 +141,64 @@ export default function TeamsClient({
       </ol>
 
       <p className="mt-4 text-meta text-cream-dimmer">
-        Net is points per 100 possessions (off − def). A positive <em>Def</em> means points allowed
-        above league average, so a good defence reads negative — that is hoops-sim&rsquo;s own
-        convention, carried through unchanged.
-        {resultsWindow && (
+        Net = Off − Def (pts / 100); lower Def is better.
+        {flagged.length > 0 && (
           <>
             {" "}
-            The win–loss figure is recent form, not a season record: the bundle carries the last
-            200 completed games league-wide (
-            <span className="font-mono">{resultsWindow.from}</span> to{" "}
-            <span className="font-mono">{resultsWindow.to}</span>), about thirteen per team.
+            <span className="text-cat-hoops">!</span> = results and roster differ by 5+ pts.
           </>
         )}
       </p>
 
-      <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-rule/60 pt-3 font-mono text-kicker text-cream-dimmer">
-        <dt>Fit</dt>
-        <dd className="text-right text-cream-dim">{meta.paramVersion}</dd>
-        <dt>Data as of</dt>
-        <dd className="text-right text-cream-dim">{meta.dataAsOf}</dd>
-        <dt>Exported</dt>
-        <dd className="text-right text-cream-dim">{meta.generatedAt.slice(0, 10)}</dd>
-        <dt>Rows</dt>
-        <dd className="text-right text-cream-dim">
-          {meta.teams} teams · {meta.players} players · {meta.scheduledGames} games
-          {!meta.schedule.complete && " scheduled"}
-        </dd>
-      </dl>
-      {/* PARTIAL SCHEDULE: the league draws the NBA Cup knockout week from the
-          group results, so the stored slate can be short. Worded from the
-          stored count and dates (lib/hoops/schedule.ts's pendingNote), never
-          hardcoded — the sender's own `why` follows it verbatim. */}
-      {pendingNote(meta.schedule) && (
-        <p className="mt-2 font-mono text-kicker text-cream-dimmer">
-          Schedule: {pendingNote(meta.schedule)}
-          {meta.schedule.pendingWindow?.why ? ` — ${meta.schedule.pendingWindow.why}` : ""}.
+      <NotesDrawer summaryMeta={`as of ${meta.dataAsOf}`}>
+        {mode === "nightly" && nightly.present && (
+          <p>
+            Nightly uses each team&rsquo;s last{" "}
+            <span className="font-mono text-cream-dim">{nightly.lastNGames ?? 10}</span> games with
+            player values as of{" "}
+            <span className="font-mono text-cream-dim">{nightly.asOf ?? "—"}</span>.
+            {!nightly.priced && " Display only — not yet used to price simulated games."}
+          </p>
+        )}
+        <p>
+          Results and roster ratings disagree by{" "}
+          <span className="font-mono text-cream-dim">{spread.median.toFixed(1)}</span> pts (median),
+          max <span className="font-mono text-cream-dim">{spread.max.toFixed(1)}</span> for{" "}
+          {spread.maxTeam}.
+          {flagged.length > 0 && (
+            <>
+              {" "}
+              Flagged: <span className="font-mono">{flagged.map((t) => t.tri).join(" ")}</span>.
+            </>
+          )}
         </p>
-      )}
+        {resultsWindow && (
+          <p>
+            W–L is recent form over the last 200 completed games league-wide (
+            <span className="font-mono">{resultsWindow.from}</span> –{" "}
+            <span className="font-mono">{resultsWindow.to}</span>), not the full season record.
+          </p>
+        )}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 border-t border-rule/60 pt-2.5 font-mono text-kicker text-cream-dimmer">
+          <dt>Fit</dt>
+          <dd className="text-right text-cream-dim">{meta.paramVersion}</dd>
+          <dt>Data as of</dt>
+          <dd className="text-right text-cream-dim">{meta.dataAsOf}</dd>
+          <dt>Exported</dt>
+          <dd className="text-right text-cream-dim">{meta.generatedAt.slice(0, 10)}</dd>
+          <dt>Rows</dt>
+          <dd className="text-right text-cream-dim">
+            {meta.teams} teams · {meta.players} players · {meta.scheduledGames} games
+            {!meta.schedule.complete && " scheduled"}
+          </dd>
+        </dl>
+        {pendingNote(meta.schedule) && (
+          <p className="font-mono text-kicker text-cream-dimmer">
+            Schedule: {pendingNote(meta.schedule)}
+            {meta.schedule.pendingWindow?.why ? ` — ${meta.schedule.pendingWindow.why}` : ""}.
+          </p>
+        )}
+      </NotesDrawer>
     </>
   );
 }

@@ -418,72 +418,48 @@ export function valueCoverage(ranked: RankedPlayer[]): ValueCoverage {
 export const SORT_LABELS: Record<PlayerSort, { label: string; short: string }> = {
   value: { label: "Value/G", short: "Val/G" },
   net: { label: "Net", short: "Net" },
-  off: { label: "Offence", short: "Off" },
-  def: { label: "Defence", short: "Def" },
+  off: { label: "Offense", short: "Off" },
+  def: { label: "Defense", short: "Def" },
 };
 
 /**
- * `SORT_COPY[sort].blurb` — kept for backward compatibility (a bundle with no
- * replacement scale at all renders exactly this, unchanged). Superseded by
- * `sortBlurb` below wherever a page knows whether the replacement scale is
- * live; new code should call that, not this, directly.
+ * `SORT_COPY[sort].blurb` — average-zero fallback for bundles without a
+ * replacement scale. New callers should use `sortBlurb` below.
  */
 export const SORT_COPY: Record<PlayerSort, { label: string; short: string; blurb: string }> = {
   value: {
     ...SORT_LABELS.value,
-    blurb:
-      "Points of team margin per game vs. an average player — the stack rating times how many minutes he's expected to play, divided by 36. This is what a roster decision actually turns on.",
+    blurb: "Points per game vs. league average (rate × expected minutes / 36).",
   },
   net: {
     ...SORT_LABELS.net,
-    blurb:
-      "Everything a player is worth per 36 minutes, offence and defence added together, against an average player.",
+    blurb: "Total impact per 36 minutes vs. league average (offense + defense).",
   },
   off: {
     ...SORT_LABELS.off,
-    blurb:
-      "The offensive half only — points per 36 minutes his offence is worth above an average player's.",
+    blurb: "Offensive impact per 36 minutes vs. league average.",
   },
   def: {
     ...SORT_LABELS.def,
-    blurb:
-      "The defensive half only. Higher is better here: it is points per 36 minutes he stops, so a rim protector reads big and positive.",
+    blurb: "Defensive impact per 36 minutes vs. league average — positive is better.",
   },
 };
 
 /**
- * The blurb a page actually prints under a sort button — the OWNER'S
- * 2026-09-04 decision that 0 should mean a REPLACEMENT-level player
- * everywhere a player's level is shown, not just the "value" headline round 1
- * shipped (issue #70 F5 round 2: "he saw the ledger... and, correctly, read
- * the page as still average-zero with a conversion bolted on" — one scale,
- * not two). Falls back to `SORT_COPY[sort].blurb` (the OLD, average-zero
- * wording) whenever `hasReplacementScale` is false, so a bundle without
- * `replacement_tilt_per36` never shows a promise the page cannot keep.
+ * Single-line blurb shown under the active sort tab. Uses replacement-zero
+ * wording whenever `hasReplacementScale` is true, falling back to
+ * `SORT_COPY[sort].blurb` otherwise.
  */
 export function sortBlurb(sort: PlayerSort, hasReplacementScale: boolean): string {
   if (!hasReplacementScale) return SORT_COPY[sort].blurb;
   switch (sort) {
     case "value":
-      return (
-        "Points of team margin per game above a REPLACEMENT-level player — the last man a team " +
-        "could realistically find — the stack rating times how many minutes he's expected to " +
-        "play, divided by 36. This is what a roster decision actually turns on."
-      );
+      return "Points per game above replacement (rate × expected minutes / 36).";
     case "net":
-      return (
-        "Everything a player is worth per 36 minutes, offence and defence added together, above " +
-        "a REPLACEMENT-level player — the last man a team could realistically find."
-      );
+      return "Total impact per 36 minutes above replacement (offense + defense).";
     case "off":
-      return (
-        "The offensive half only — points per 36 minutes his offence is worth above a " +
-        "replacement-level player's."
-      );
+      return "Offensive impact per 36 minutes above replacement.";
     case "def":
-      return (
-        "The defensive half only, above a replacement-level player. Higher is better here: it is " +
-        "points per 36 minutes he stops beyond what the last man a team could find would."
-      );
+      return "Defensive impact per 36 minutes above replacement — positive is better.";
   }
 }
