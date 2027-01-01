@@ -48,6 +48,7 @@ export default function PlanView() {
   const svBox = useBoxSize();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [svHoverIdx, setSvHoverIdx] = useState<number | null>(null);
+  const [vestFilter, setVestFilter] = useState<"all" | "awarded" | "projected">("all");
   const pointerTypeRef = useRef("mouse");
   const lastTapRef = useRef<string | null>(null);
 
@@ -1036,6 +1037,263 @@ export default function PlanView() {
           </div>
         </div>
       </SectionBand>
+
+      {/* RSU Vest Schedule — every future vest through horizon */}
+      {model.vests && (() => {
+        const vb = model.vests;
+        const allItems = vb.items;
+        const awardedItems = allItems.filter((v) => v.tier === "awarded");
+        const projectedItems = allItems.filter((v) => v.tier !== "awarded");
+        const filtered =
+          vestFilter === "awarded"
+            ? awardedItems
+            : vestFilter === "projected"
+              ? projectedItems
+              : allItems;
+        const awardedNet = awardedItems.reduce((s, v) => s + v.net, 0);
+        const projectedNet = projectedItems.reduce((s, v) => s + v.net, 0);
+        const nextVest = allItems[0] ?? null;
+        const cutoffMs = series.asOf.getTime() + 365 * DAY_MS;
+        const next12 = allItems.filter((v) => Date.parse(v.date + "T00:00:00") <= cutoffMs);
+        const next12Filtered = filtered.filter(
+          (v) => Date.parse(v.date + "T00:00:00") <= cutoffMs,
+        );
+        const next12Net = next12.reduce((s, v) => s + v.net, 0);
+        const next12Shares = next12.reduce((s, v) => s + v.shares, 0);
+        const filteredGrants =
+          vestFilter === "all"
+            ? vb.grants
+            : vb.grants.filter((g) =>
+                vestFilter === "awarded" ? g.tier === "awarded" : g.tier !== "awarded",
+              );
+        const roleMeta = (role: string) =>
+          role === "debt"
+            ? { label: "Debt paydown", cls: "text-[var(--money-debt)]" }
+            : role === "cushion"
+              ? { label: "Fidelity cushion", cls: "text-[var(--money-warn)]" }
+              : { label: "Cash & college", cls: "text-[var(--money-cash)]" };
+        const renderVestRows = (rows: typeof filtered) =>
+          rows.map((v, i) => {
+            const rm = roleMeta(v.role);
+            return (
+              <tr
+                key={`${v.date}-${v.grant}-${i}`}
+                className="border-b border-rule tabular-nums text-cream-dim"
+              >
+                <td className="py-1.5 pr-2 font-medium text-cream">{dayShort(v.date)}</td>
+                <td className="px-2 py-1.5 font-mono text-[11px] text-cream-dimmer">
+                  {dayShort(v.cash)}
+                </td>
+                <td className="px-2 py-1.5 text-cream">{v.grant}</td>
+                <td className="px-2 py-1.5">
+                  <span
+                    className={`border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-kicker ${
+                      v.tier === "awarded"
+                        ? "border-cat-money/60 bg-cat-money/10 text-cat-money"
+                        : "border-rule text-cream-dimmer"
+                    }`}
+                  >
+                    {v.tier === "awarded" ? "Awarded" : "Projected"}
+                  </span>
+                </td>
+                <td className="px-2 py-1.5 text-right">{num(v.shares)}</td>
+                <td className="px-2 py-1.5 text-right text-cream">{num(v.net)}</td>
+                <td className={`py-1.5 pl-2 text-right font-medium ${rm.cls}`}>{rm.label}</td>
+              </tr>
+            );
+          });
+
+        return (
+          <SectionBand id="vests" className="mt-8 scroll-mt-16">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h3 className="font-display text-xl font-bold text-cream">RSU Vest Schedule</h3>
+                <p className="mt-0.5 font-mono text-[11px] text-cream-dimmer">
+                  All vests through {model.horizon.slice(0, 4)} · at ${vb.price.toFixed(2)} (
+                  {Math.round(vb.net_fraction * 1000) / 10}% net)
+                </p>
+              </div>
+              <div
+                role="group"
+                aria-label="Filter vests by tier"
+                className="flex flex-wrap gap-1 border border-rule bg-ink-raised/40 p-1"
+              >
+                {(
+                  [
+                    ["all", `All (${allItems.length})`],
+                    ["awarded", `Awarded (${awardedItems.length})`],
+                    ["projected", `Projected (${projectedItems.length})`],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={vestFilter === key}
+                    onClick={() => setVestFilter(key)}
+                    className={`whitespace-nowrap px-2.5 py-1 font-mono text-[10px] uppercase tracking-kicker transition-colors sm:text-[11px] ${
+                      vestFilter === key
+                        ? "bg-cat-money/15 text-cat-money ring-1 ring-inset ring-cat-money/60"
+                        : "text-cream-dim hover:text-cream"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="border border-rule bg-ink-raised/30 p-3">
+                <div className="font-mono text-[10px] uppercase tracking-kicker text-cream-dimmer">
+                  Awarded remaining
+                </div>
+                <div className="mt-1 font-display text-xl font-bold tabular-nums text-cream">
+                  {num(vb.awarded_shares)} sh
+                </div>
+                <div className="text-[11px] text-cream-dimmer">
+                  {num(awardedNet)} net ({awardedItems.length} vests)
+                </div>
+              </div>
+              <div className="border border-rule bg-ink-raised/30 p-3">
+                <div className="font-mono text-[10px] uppercase tracking-kicker text-cream-dimmer">
+                  Projected refreshers
+                </div>
+                <div className="mt-1 font-display text-xl font-bold tabular-nums text-cream">
+                  {num(vb.projected_shares)} sh
+                </div>
+                <div className="text-[11px] text-cream-dimmer">
+                  {num(projectedNet)} net ({projectedItems.length} vests)
+                </div>
+              </div>
+              <div className="border border-rule bg-ink-raised/30 p-3">
+                <div className="font-mono text-[10px] uppercase tracking-kicker text-cream-dimmer">
+                  Next vest
+                </div>
+                <div className="mt-1 font-display text-xl font-bold tabular-nums text-cream">
+                  {nextVest ? dayShort(nextVest.date) : "—"}
+                </div>
+                <div className="text-[11px] text-cream-dimmer">
+                  {nextVest
+                    ? `${nextVest.grant} · ${nextVest.shares} sh · ${num(nextVest.net)} net`
+                    : "None remaining"}
+                </div>
+              </div>
+              <div className="border border-rule bg-ink-raised/30 p-3">
+                <div className="font-mono text-[10px] uppercase tracking-kicker text-cream-dimmer">
+                  Next 12 months
+                </div>
+                <div className="mt-1 font-display text-xl font-bold tabular-nums text-[var(--money-cash)]">
+                  {num(next12Net)}
+                </div>
+                <div className="text-[11px] text-cream-dimmer">
+                  {next12.length} vests ({num(next12Shares)} sh)
+                </div>
+              </div>
+            </div>
+
+            {next12Filtered.length > 0 && (
+              <div className="mt-4">
+                <p className="font-mono text-[11px] text-cream-dimmer">
+                  Upcoming 12 months ({next12Filtered.length})
+                </p>
+                <div className="mt-1.5 overflow-x-auto">
+                  <table className="w-full min-w-[520px] border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-cream text-cream-dimmer">
+                        <th className="py-1.5 pr-2 text-left font-medium">Vest date</th>
+                        <th className="px-2 py-1.5 text-left font-medium">Lands</th>
+                        <th className="px-2 py-1.5 text-left font-medium">Grant</th>
+                        <th className="px-2 py-1.5 text-left font-medium">Tier</th>
+                        <th className="px-2 py-1.5 text-right font-medium">Shares</th>
+                        <th className="px-2 py-1.5 text-right font-medium">Est. net</th>
+                        <th className="py-1.5 pl-2 text-right font-medium">Use</th>
+                      </tr>
+                    </thead>
+                    <tbody>{renderVestRows(next12Filtered)}</tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            <details className="mt-3 text-xs">
+              <summary className="cursor-pointer py-1 font-mono uppercase tracking-kicker text-cream-dim hover:text-cream">
+                All vests through {model.horizon.slice(0, 4)} ({filtered.length})
+              </summary>
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full min-w-[520px] border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-cream text-cream-dimmer">
+                      <th className="py-1.5 pr-2 text-left font-medium">Vest date</th>
+                      <th className="px-2 py-1.5 text-left font-medium">Lands</th>
+                      <th className="px-2 py-1.5 text-left font-medium">Grant</th>
+                      <th className="px-2 py-1.5 text-left font-medium">Tier</th>
+                      <th className="px-2 py-1.5 text-right font-medium">Shares</th>
+                      <th className="px-2 py-1.5 text-right font-medium">Est. net</th>
+                      <th className="py-1.5 pl-2 text-right font-medium">Use</th>
+                    </tr>
+                  </thead>
+                  <tbody>{renderVestRows(filtered)}</tbody>
+                </table>
+              </div>
+            </details>
+
+            <details className="mt-2 text-xs">
+              <summary className="cursor-pointer py-1 font-mono uppercase tracking-kicker text-cream-dim hover:text-cream">
+                By grant ({filteredGrants.length})
+              </summary>
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full min-w-[540px] border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-cream text-cream-dimmer">
+                      <th className="py-1.5 pr-2 text-left font-medium">Grant</th>
+                      <th className="px-2 py-1.5 text-left font-medium">Tier</th>
+                      <th className="px-2 py-1.5 text-left font-medium">Granted</th>
+                      <th className="px-2 py-1.5 text-right font-medium">Total sh</th>
+                      <th className="px-2 py-1.5 text-right font-medium">Remaining</th>
+                      <th className="px-2 py-1.5 text-right font-medium">Est. net</th>
+                      <th className="px-2 py-1.5 text-right font-medium">Tranches</th>
+                      <th className="py-1.5 pl-2 text-right font-medium">Last vest</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredGrants.map((g) => {
+                      const estNet = Math.round(g.remaining_shares * vb.price * vb.net_fraction);
+                      return (
+                        <tr key={g.id} className="border-b border-rule tabular-nums text-cream-dim">
+                          <td className="py-1.5 pr-2 font-medium text-cream">{g.id}</td>
+                          <td className="px-2 py-1.5">
+                            <span
+                              className={`border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-kicker ${
+                                g.tier === "awarded"
+                                  ? "border-cat-money/60 bg-cat-money/10 text-cat-money"
+                                  : "border-rule text-cream-dimmer"
+                              }`}
+                            >
+                              {g.tier === "awarded" ? "Awarded" : "Projected"}
+                            </span>
+                          </td>
+                          <td className="px-2 py-1.5 font-mono text-[11px] text-cream-dimmer">
+                            {dayShort(g.grant_date)}
+                          </td>
+                          <td className="px-2 py-1.5 text-right">{num(g.units)}</td>
+                          <td className="px-2 py-1.5 text-right text-cream">
+                            {num(g.remaining_shares)}
+                          </td>
+                          <td className="px-2 py-1.5 text-right text-cream">{num(estNet)}</td>
+                          <td className="px-2 py-1.5 text-right">{g.remaining_tranches}</td>
+                          <td className="py-1.5 pl-2 text-right font-mono text-[11px] text-cream-dimmer">
+                            {dayShort(g.last_vest)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </SectionBand>
+        );
+      })()}
 
       {/* Card strategy (moved from Overview) */}
       {spend && (

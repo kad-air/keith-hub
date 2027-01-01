@@ -541,4 +541,16 @@ assert.ok(
   "must reject tampered college.totals.total_from_fidelity",
 );
 
-console.log("check:money OK (fixture, leaks, arithmetic, quotes, liveMerge, monarchPure, sqlite, auth, view, tokenUpload, accuracy, alerts, college)");
+// 14. Vest schedule block validation (tampered awarded_shares rejected)
+assert.ok(
+  validateMoneyModel({
+    ...fixture,
+    vests: {
+      ...fixture.vests!,
+      awarded_shares: fixture.vests!.awarded_shares + 10,
+    },
+  }).some((p) => p.includes("vests.awarded_shares")),
+  "must reject tampered vests.awarded_shares",
+);
+
+console.log("check:money OK (fixture, leaks, arithmetic, quotes, liveMerge, monarchPure, sqlite, auth, view, tokenUpload, accuracy, alerts, college, vests)");

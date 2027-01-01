@@ -183,6 +183,45 @@ export function validateMoneyModel(model: unknown): string[] {
     }
   }
 
+  if (m.vests !== undefined && m.vests !== null) {
+    const vs = m.vests as Record<string, unknown>;
+    if (typeof vs !== "object" || Array.isArray(vs)) {
+      problems.push("vests must be an object or null");
+    } else {
+      if (!Array.isArray(vs.items)) problems.push("vests.items must be an array");
+      if (!Array.isArray(vs.grants)) problems.push("vests.grants must be an array");
+      if (typeof vs.awarded_shares !== "number" || !Number.isFinite(vs.awarded_shares)) {
+        problems.push("vests.awarded_shares must be a finite number");
+      }
+      if (typeof vs.projected_shares !== "number" || !Number.isFinite(vs.projected_shares)) {
+        problems.push("vests.projected_shares must be a finite number");
+      }
+      if (
+        Array.isArray(vs.items) &&
+        typeof vs.awarded_shares === "number" &&
+        typeof vs.projected_shares === "number"
+      ) {
+        let aw = 0;
+        let pr = 0;
+        for (const item of vs.items as Array<Record<string, unknown>>) {
+          const sh = typeof item?.shares === "number" ? item.shares : NaN;
+          if (!Number.isFinite(sh)) {
+            problems.push("vests.items[].shares must be a finite number");
+            break;
+          }
+          if (item.tier === "awarded") aw += sh;
+          else pr += sh;
+        }
+        if (aw !== vs.awarded_shares) {
+          problems.push(`vests.awarded_shares (${vs.awarded_shares}) != sum(awarded items) (${aw})`);
+        }
+        if (pr !== vs.projected_shares) {
+          problems.push(`vests.projected_shares (${vs.projected_shares}) != sum(projected items) (${pr})`);
+        }
+      }
+    }
+  }
+
   const leaks = leakProblems(model);
   if (leaks.length > 0) {
     problems.push(`privacy leak detected: ${leaks.slice(0, 6).join("; ")}`);

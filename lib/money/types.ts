@@ -453,6 +453,39 @@ export interface MoneyCollegeBlock {
   tiers: MoneyCollegeTier[];
 }
 
+export type MoneyVestRole = "debt" | "cushion" | "cash";
+
+export interface MoneyVestGrant {
+  id: string;
+  tier: "awarded" | "projected" | string;
+  grant_date: string;
+  units: number;
+  remaining_shares: number;
+  remaining_tranches: number;
+  last_vest: string;
+}
+
+export interface MoneyVestItem {
+  date: string;
+  cash: string;
+  pay: string;
+  grant: string;
+  tier: "awarded" | "projected" | string;
+  shares: number;
+  gross: number;
+  net: number;
+  role: MoneyVestRole;
+}
+
+export interface MoneyVestsBlock {
+  price: number;
+  net_fraction: number;
+  awarded_shares: number;
+  projected_shares: number;
+  grants: MoneyVestGrant[];
+  items: MoneyVestItem[];
+}
+
 export interface MoneyReadModel {
   v: 1;
   as_of: string;
@@ -489,6 +522,7 @@ export interface MoneyReadModel {
   first?: { as_of: string; months: Array<[string, number, ...unknown[]]> } | null;
   accuracy?: MoneyAccuracyBlock | null;
   college?: MoneyCollegeBlock | null;
+  vests?: MoneyVestsBlock | null;
 }
 
 export interface StoredMoneyModel {

@@ -418,5 +418,66 @@
         ]
       }
     ]
+  },
+  "vests": {
+    "price": 200,
+    "net_fraction": 0.665,
+    "awarded_shares": 100,
+    "projected_shares": 50,
+    "grants": [
+      {
+        "id": "G1",
+        "tier": "awarded",
+        "grant_date": "2025-01-31",
+        "units": 200,
+        "remaining_shares": 100,
+        "remaining_tranches": 2,
+        "last_vest": "2027-07-31"
+      },
+      {
+        "id": "G2",
+        "tier": "projected",
+        "grant_date": "2027-02-27",
+        "units": 50,
+        "remaining_shares": 50,
+        "remaining_tranches": 1,
+        "last_vest": "2029-03-01"
+      }
+    ],
+    "items": [
+      {
+        "date": "2027-01-31",
+        "cash": "2027-02-03",
+        "pay": "2027-02-04",
+        "grant": "G1",
+        "tier": "awarded",
+        "shares": 40,
+        "gross": 8000,
+        "net": 5320,
+        "role": "cushion"
+      },
+      {
+        "date": "2027-02-28",
+        "cash": "2027-03-03",
+        "pay": "2027-03-04",
+        "grant": "G1",
+        "tier": "awarded",
+        "shares": 60,
+        "gross": 12000,
+        "net": 7980,
+        "role": "debt"
+      },
+      {
+        "date": "2029-03-01",
+        "cash": "2029-03-05",
+        "pay": "2029-03-06",
+        "grant": "G2",
+        "tier": "projected",
+        "shares": 50,
+        "gross": 10000,
+        "net": 6650,
+        "role": "cash"
+      }
+    ]
   }
 }
