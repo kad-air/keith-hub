@@ -17,13 +17,32 @@
 // the minus form on every build.
 // ───────────────────────────────────────────────────────────────────────────
 
-import type { PlayerRow, RawPlayer, RawPlayerMvp, RawPlayersFile } from "./types.ts";
+import type { PlayerRow, RawMvpMeta, RawPlayer, RawPlayerMvp, RawPlayersFile } from "./types.ts";
 
 export type PlayerSort = "overall" | "off" | "def";
 
 export const PLAYER_SORTS: PlayerSort[] = ["overall", "off", "def"];
 
 export const DEFAULT_PLAYER_SORT: PlayerSort = "overall";
+
+export type PlayerBasis = "season" | "per_game";
+
+export const PLAYER_BASES: PlayerBasis[] = ["season", "per_game"];
+
+export const DEFAULT_PLAYER_BASIS: PlayerBasis = "season";
+
+export function normalizePlayerBasis(v: string | null | undefined): PlayerBasis | null {
+  if (!v) return null;
+  const s = v.trim().toLowerCase();
+  if (s === "season") return "season";
+  if (s === "per_game" || s === "per-game" || s === "pg") return "per_game";
+  return null;
+}
+
+function round2(x: number): number {
+  const r = Math.round(x * 100) / 100;
+  return r === 0 ? 0 : r;
+}
 
 export function isPlayerSort(v: string | null | undefined): v is PlayerSort {
   return !!v && (PLAYER_SORTS as string[]).includes(v);
@@ -180,6 +199,8 @@ function buildRankedPlayer(
   hasMvpBundle: boolean,
   rotationFloorMinutes: number | null,
   levels: ReplacementLevels | null,
+  basis: PlayerBasis = DEFAULT_PLAYER_BASIS,
+  mvpMeta: RawMvpMeta | null = null,
 ): RankedPlayer {
   const shift = (side: "off" | "def" | "net", v: number | null): number | null =>
     v == null || levels == null ? v : toReplacementScale(side, v, levels);
@@ -198,9 +219,44 @@ function buildRankedPlayer(
         : null;
 
   const m = r.mvp;
-  const overall = hasMvpBundle ? (m ? m.overall : null) : (valuePg ?? stackNet ?? rateNet);
-  const off = hasMvpBundle ? (m ? m.off : null) : (stackOff ?? rateOff);
-  const def = hasMvpBundle ? (m ? m.def : null) : (stackDef ?? rateDef);
+  let overall: number | null;
+  let off: number | null;
+  let def: number | null;
+
+  if (hasMvpBundle) {
+    if (m == null) {
+      overall = null;
+      off = null;
+      def = null;
+    } else if (basis === "per_game") {
+      const avail = m.team_gp > 0 ? Math.min(m.gp / m.team_gp, 1) : 0;
+      if (m.gp > 0 && avail > 0) {
+        const rawOff =
+          mvpMeta != null
+            ? (m.off_per36 - mvpMeta.replacement_off_per36) * (m.mpg / 36) + m.goto_off / avail
+            : m.off / avail;
+        const rawDef =
+          mvpMeta != null
+            ? (m.def_per36 - mvpMeta.replacement_def_per36) * (m.mpg / 36)
+            : m.def / avail;
+        off = round2(rawOff);
+        def = round2(rawDef);
+        overall = round2(off + def);
+      } else {
+        off = null;
+        def = null;
+        overall = null;
+      }
+    } else {
+      overall = m.overall;
+      off = m.off;
+      def = m.def;
+    }
+  } else {
+    overall = valuePg ?? stackNet ?? rateNet;
+    off = stackOff ?? rateOff;
+    def = stackDef ?? rateDef;
+  }
 
   return {
     athlete_id: r.athlete_id,
@@ -251,9 +307,13 @@ export function rankPlayers(
   sort: PlayerSort,
   rotationFloorMinutes: number | null,
   levels: ReplacementLevels | null = null,
+  basis: PlayerBasis = DEFAULT_PLAYER_BASIS,
+  mvpMeta: RawMvpMeta | null = null,
 ): RankedPlayer[] {
   const hasMvpBundle = rows.some((r) => r.mvp != null);
-  const all = rows.map((r) => buildRankedPlayer(r, hasMvpBundle, rotationFloorMinutes, levels));
+  const all = rows.map((r) =>
+    buildRankedPlayer(r, hasMvpBundle, rotationFloorMinutes, levels, basis, mvpMeta),
+  );
 
   const rankable = all.filter((p) => sortKey(p, sort) != null);
   const unrankable = all.filter((p) => sortKey(p, sort) == null);
@@ -402,8 +462,21 @@ export function sortBlurb(
   sort: PlayerSort,
   hasMvpBundle: boolean,
   hasReplacementScale = true,
+  basis: PlayerBasis = DEFAULT_PLAYER_BASIS,
 ): string {
-  if (hasMvpBundle) return SORT_COPY[sort].blurb;
+  if (hasMvpBundle) {
+    if (basis === "per_game") {
+      switch (sort) {
+        case "overall":
+          return "Points added per game played above replacement this season (Offense + Defense) — holds aside missed games.";
+        case "off":
+          return "Offensive points added per game played above replacement this season — holds aside missed games.";
+        case "def":
+          return "Defensive points saved per game played above replacement this season — positive is better, holds aside missed games.";
+      }
+    }
+    return SORT_COPY[sort].blurb;
+  }
   const baseline = hasReplacementScale ? "above replacement" : "vs. league average";
   switch (sort) {
     case "overall":

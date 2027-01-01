@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
 import NotesDrawer from "@/components/hoops/NotesDrawer";
 import {
+  DEFAULT_PLAYER_BASIS,
   PLAYER_SORTS,
   SORT_COPY,
   filterPlayers,
@@ -14,7 +15,7 @@ import {
   sortBlurb,
   valueCoverage,
 } from "@/lib/hoops/playervalue";
-import type { PlayerSort, RankedPlayer } from "@/lib/hoops/playervalue";
+import type { PlayerBasis, PlayerSort, RankedPlayer } from "@/lib/hoops/playervalue";
 import type { HoopsMeta } from "@/lib/hoops/queries";
 import { fmtSigned, teamName } from "@/lib/hoops/rating";
 import type { PlayerRow } from "@/lib/hoops/types";
@@ -25,12 +26,21 @@ interface Props {
   meta: HoopsMeta;
   initialSort: PlayerSort;
   initialTeam: string | null;
+  initialBasis?: PlayerBasis;
 }
 
-export default function PlayersClient({ rows, tris, meta, initialSort, initialTeam }: Props) {
+export default function PlayersClient({
+  rows,
+  tris,
+  meta,
+  initialSort,
+  initialTeam,
+  initialBasis = DEFAULT_PLAYER_BASIS,
+}: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [sort, setSort] = useState<PlayerSort>(initialSort);
+  const [basis, setBasis] = useState<PlayerBasis>(initialBasis);
   const [team, setTeam] = useState<string | null>(initialTeam);
   const [rotationOnly, setRotationOnly] = useState(false);
   const [query, setQuery] = useState("");
@@ -39,6 +49,7 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
 
   const floor = meta.rotationFloorMinutes;
   const hasMvpBundle = useMemo(() => rows.some((r) => r.mvp != null), [rows]);
+  const activeBasis: PlayerBasis = hasMvpBundle ? basis : "season";
   const hasSplit = useMemo(
     () =>
       hasMvpBundle ||
@@ -58,8 +69,8 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
   const activeSort: PlayerSort = sorts.includes(sort) ? sort : "overall";
 
   const ranked = useMemo(
-    () => rankPlayers(rows, activeSort, floor, levels),
-    [rows, activeSort, floor, levels],
+    () => rankPlayers(rows, activeSort, floor, levels, activeBasis, meta.mvpMeta),
+    [rows, activeSort, floor, levels, activeBasis, meta.mvpMeta],
   );
   const shown = useMemo(() => {
     const base = filterPlayers(ranked, { team, rotationOnly });
@@ -71,14 +82,19 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
   const coverage = useMemo(() => valueCoverage(ranked), [ranked]);
 
   const syncUrl = useCallback(
-    (next: { sort?: PlayerSort; team?: string | null }) => {
+    (next: { sort?: PlayerSort; team?: string | null; basis?: PlayerBasis }) => {
       const params = new URLSearchParams(searchParams.toString());
       if (next.sort) params.set("sort", next.sort);
       if (next.team !== undefined) {
         if (next.team) params.set("team", next.team);
         else params.delete("team");
       }
-      router.replace(`/hoops/sim/players?${params.toString()}`, { scroll: false });
+      if (next.basis !== undefined) {
+        if (next.basis === "per_game") params.set("basis", "per_game");
+        else params.delete("basis");
+      }
+      const qs = params.toString();
+      router.replace(qs ? `/hoops/sim/players?${qs}` : "/hoops/sim/players", { scroll: false });
     },
     [router, searchParams],
   );
@@ -88,6 +104,19 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
       setSort(s);
       syncUrl({ sort: s });
       setStatusAnnouncement(`Sorted by ${SORT_COPY[s].label}, descending`);
+    },
+    [syncUrl],
+  );
+
+  const pickBasis = useCallback(
+    (b: PlayerBasis) => {
+      setBasis(b);
+      syncUrl({ basis: b });
+      setStatusAnnouncement(
+        b === "per_game"
+          ? "Showing per-game values, holding aside missed games"
+          : "Showing season values per team game",
+      );
     },
     [syncUrl],
   );
@@ -116,29 +145,61 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
         {statusAnnouncement}
       </p>
 
-      <div className="flex gap-2" role="group" aria-label="Sort players by">
-        {sorts.map((s) => {
-          const selected = s === activeSort;
-          return (
-            <button
-              key={s}
-              type="button"
-              onClick={() => pickSort(s)}
-              aria-pressed={selected}
-              className={`relative flex-1 whitespace-nowrap border px-2.5 py-2 font-mono text-kicker uppercase tracking-kicker transition-colors sm:px-3 sm:text-meta ${
-                selected
-                  ? "border-cat-hoops/80 bg-cat-hoops/10 text-cat-hoops after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-cat-hoops"
-                  : "border-rule/60 text-cream-dim hover:border-cat-hoops/40 hover:text-cream"
-              }`}
-            >
-              {SORT_COPY[s].label}
-            </button>
-          );
-        })}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+        <div className="flex flex-1 gap-2" role="group" aria-label="Sort players by">
+          {sorts.map((s) => {
+            const selected = s === activeSort;
+            return (
+              <button
+                key={s}
+                type="button"
+                onClick={() => pickSort(s)}
+                aria-pressed={selected}
+                className={`relative flex-1 whitespace-nowrap border px-2.5 py-2 font-mono text-kicker uppercase tracking-kicker transition-colors sm:px-3 sm:text-meta ${
+                  selected
+                    ? "border-cat-hoops/80 bg-cat-hoops/10 text-cat-hoops after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-cat-hoops"
+                    : "border-rule/60 text-cream-dim hover:border-cat-hoops/40 hover:text-cream"
+                }`}
+              >
+                {SORT_COPY[s].label}
+              </button>
+            );
+          })}
+        </div>
+
+        {hasMvpBundle && (
+          <div className="flex shrink-0" role="group" aria-label="Value scale">
+            {(
+              [
+                ["season", "Season"],
+                ["per_game", "Per game"],
+              ] as const
+            ).map(([b, label], idx) => {
+              const selected = b === activeBasis;
+              return (
+                <button
+                  key={b}
+                  type="button"
+                  onClick={() => pickBasis(b)}
+                  aria-pressed={selected}
+                  className={`relative flex-1 whitespace-nowrap border px-3 py-2 font-mono text-kicker uppercase tracking-kicker transition-colors focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cat-hoops sm:flex-initial sm:text-meta ${
+                    idx > 0 ? "-ml-px" : ""
+                  } ${
+                    selected
+                      ? "z-[1] border-cat-hoops/80 bg-cat-hoops/10 text-cat-hoops after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-cat-hoops"
+                      : "border-rule/60 text-cream-dim hover:border-cat-hoops/40 hover:text-cream"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <p className="mt-3 border-l-2 border-cat-hoops/50 pl-3 text-body text-cream-dim">
-        {sortBlurb(activeSort, hasMvpBundle, hasReplacementScale)}
+        {sortBlurb(activeSort, hasMvpBundle, hasReplacementScale, activeBasis)}
       </p>
 
       <NotesDrawer
@@ -171,7 +232,9 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
               <Link href="/hoops/sim/teams" className="underline hover:text-cream-dim">
                 Teams
               </Link>
-              , where positive defense means points allowed).
+              , where positive defense means points allowed). Switch to Per game to hold aside
+              missed games (keeping the same minutes per game and preseason ramp for low-minute
+              players).
             </p>
           </>
         ) : (
@@ -276,7 +339,9 @@ export default function PlayersClient({ rows, tris, meta, initialSort, initialTe
           >
             Overall
           </span>
-          <span className="w-14 text-right max-sm:hidden">Wins</span>
+          <span className="w-14 text-right max-sm:hidden" title="Season wins added so far">
+            Wins
+          </span>
           <span className="w-14 text-right text-cat-hoops sm:hidden">
             {SORT_COPY[activeSort].short}
           </span>
