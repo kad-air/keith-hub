@@ -37,6 +37,7 @@ interface SpoilerApi {
   /** Each takes the day the game is listed under: the choice is stored with
    *  that day, so last night's sync stays last night's. */
   reveal: (id: string, date: string) => void;
+  revealMany: (ids: string[], date: string) => void;
   syncTo: (id: string, offsetMs: number, date: string) => void;
   unsync: (id: string, date: string) => void;
   /** "I'm at `clockSec` left in `period`" → the server's resolution. */
@@ -48,6 +49,7 @@ const NO_SPOILER: SpoilerApi = {
   protect: false,
   spoiler: {},
   reveal: () => {},
+  revealMany: () => {},
   syncTo: () => {},
   unsync: () => {},
   resolve: async () => ({ ok: false, reason: "no-plays" }),
@@ -136,6 +138,7 @@ export default function LiveProvider({
   const spoilerRef = useRef<SpoilerMap>({});
   const statesRef = useRef(states);
   const busy = useRef(false);
+  const dirty = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
   const loopRef = useRef<() => void>(() => {});
@@ -232,7 +235,13 @@ export default function LiveProvider({
       clear();
       if (document.visibilityState !== "visible") return;
       const next = await tick();
-      if (!alive.current || next === null || document.visibilityState !== "visible") return;
+      if (!alive.current || document.visibilityState !== "visible") return;
+      if (dirty.current) {
+        dirty.current = false;
+        void loop();
+        return;
+      }
+      if (next === null) return;
       timer.current = setTimeout(loop, next);
     };
     loopRef.current = () => void loop();
@@ -250,6 +259,11 @@ export default function LiveProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tick, guardKey, merge]);
 
+  const kick = () => {
+    if (busy.current) dirty.current = true;
+    else loopRef.current();
+  };
+
   /** Store one choice with its day, show the merge, tick at once. */
   const choose = (id: string, day: string, entry: SpoilerMap[string] | null) => {
     const d = home(day);
@@ -259,13 +273,25 @@ export default function LiveProvider({
     byDayRef.current = { ...byDayRef.current, [d]: next };
     saveSpoiler(d, next);
     merge();
-    loopRef.current();
+    kick();
+  };
+
+  const revealMany = (ids: string[], day: string) => {
+    if (ids.length === 0) return;
+    const d = home(day);
+    const next = { ...(byDayRef.current[d] ?? {}) };
+    for (const id of ids) next[id] = { mode: "revealed" };
+    byDayRef.current = { ...byDayRef.current, [d]: next };
+    saveSpoiler(d, next);
+    merge();
+    kick();
   };
 
   const api: SpoilerApi = {
     protect,
     spoiler,
     reveal: (id, day) => choose(id, day, { mode: "revealed" }),
+    revealMany,
     syncTo: (id, offsetMs, day) => choose(id, day, { mode: "synced", offsetMs }),
     unsync: (id, day) => choose(id, day, null),
     resolve: async (id, period, clockSec, day) => {
