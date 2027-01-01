@@ -1,4 +1,5 @@
 import GameCard from "./GameCard";
+import SpoilerBanner from "./SpoilerBanner";
 import { veilGame } from "@/lib/hoops/scores/spoiler";
 import type { Game } from "@/lib/hoops/scores/types";
 
@@ -24,17 +25,15 @@ export default function GamesSection({
   protect?: boolean;
 }) {
   const list = games ?? [];
-  const started = list.filter((g) => g.state !== "pre").length;
+  const startedIds = list.filter((g) => g.state !== "pre").map((g) => g.id);
   return (
     <section className="mt-6 first:mt-0">
       <h3 className="mb-3 font-mono text-meta uppercase tracking-kicker text-cat-hoops">
         {title}
         {list.length > 0 && <span className="text-cream-dimmer"> · {list.length}</span>}
       </h3>
-      {protect && started > 0 && (
-        <p className="mb-3 font-mono text-kicker uppercase tracking-kicker text-cream-dim">
-          Scores hidden · hold a game to reveal it · tap to sync to where you are
-        </p>
+      {protect && startedIds.length > 0 && (
+        <SpoilerBanner date={date} startedIds={startedIds} />
       )}
       {!games ? (
         <p className="font-display text-body text-cream-dim">Scores unavailable right now.</p>
