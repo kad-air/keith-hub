@@ -152,6 +152,7 @@ export const SECTION_SHORTCUTS: Record<string, ShortcutGroup[]> = {
         { keys: ["2"], label: "Matchup" },
         { keys: ["3"], label: "Teams" },
         { keys: ["4"], label: "Players" },
+        { keys: ["5"], label: "Awards" },
         { keys: ["s"], label: "Sim (matchup)" },
         { keys: ["x"], label: "Swap home and away (matchup)" },
         { keys: ["r"], label: "Surprise me (matchup)" },
