@@ -17,6 +17,7 @@
     "check:hoops:boxscore": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-hoops-boxscore.ts",
     "check:hoops:players": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-hoops-players.ts",
     "check:hoops:awards": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-hoops-awards.ts",
+    "hoops:lock:allstar": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/lock-hoops-awards.ts",
     "check:tracking-hidden": "node scripts/check-tracking-hidden.mjs",
     "check:hoops:mobile": "node scripts/check-hoops-mobile.mjs",
     "check:books:metadata": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-books-metadata.ts",
