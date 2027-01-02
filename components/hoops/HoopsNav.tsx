@@ -49,6 +49,7 @@ export const SIM_TABS: HoopsTab[] = [
   { key: "matchup", label: "Matchup", href: "/hoops/sim/matchup" },
   { key: "teams", label: "Teams", href: "/hoops/sim/teams" },
   { key: "players", label: "Players", href: "/hoops/sim/players" },
+  { key: "awards", label: "Awards", href: "/hoops/sim/awards" },
 ];
 
 const AREAS: Record<HoopsArea, { label: string; tabs: HoopsTab[]; other: HoopsArea }> = {
